@@ -79,3 +79,27 @@ export function buildBowlMatchups(
 export function bowlTeamName(team: Pick<BowlTeam, "shortName" | "name">) {
   return team.shortName ?? team.name ?? "Team";
 }
+
+/**
+ * Public paths. The season page shows the official lineup once published,
+ * else the newest projections; each projection has its own page.
+ */
+export function bowlPaths(sport: string, year: number) {
+  const season = `/college/${sport}/bowls/${year}`;
+  return {
+    landing: `/college/${sport}/bowls`,
+    season,
+    projection: (authorSlug: string, week: number) =>
+      `${season}/projections/${authorSlug}/week-${week}`,
+  };
+}
+
+/** "Week 14 projection" or "Official lineup". */
+export function bowlProjectionName(projection: {
+  kind: BowlProjectionKind;
+  weekNumber: number | null;
+}) {
+  return projection.kind === "official"
+    ? "Official lineup"
+    : `Week ${projection.weekNumber} projection`;
+}

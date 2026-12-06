@@ -1239,6 +1239,29 @@ export const activeBowlGamesQuery = defineQuery(/* groq */ `
   }
 `);
 
+/** Current writers, for the byline on a bowl projection. */
+export const bylineAuthorsQuery = defineQuery(/* groq */ `
+  *[_type == "author" && archived != true && defined(slug.current)]
+    | order(name asc){
+    _id,
+    name,
+    "slug": slug.current
+  }
+`);
+
+/** Byline authors by id, for the public bowl projection pages. */
+export const authorsByIdQuery = defineQuery(/* groq */ `
+  *[_type == "author" && _id in $ids]{
+    _id,
+    name,
+    "slug": slug.current,
+    image{
+      ...,
+      ${imageGeometryProjection}
+    }
+  }
+`);
+
 export const subdivisionsQuery = defineQuery(/* groq */ `
     *[_type == "sportSubgrouping"]{
     _id,

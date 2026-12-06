@@ -319,6 +319,27 @@ describe("POST /api/revalidate-tags", () => {
     );
   });
 
+  it("accepts bowl projection cache tags", async () => {
+    vi.resetModules();
+    const { POST } = await import("@/app/api/revalidate-tags/route");
+    const res = await POST(
+      new Request("https://example.com/api/revalidate-tags", {
+        method: "POST",
+        body: JSON.stringify({
+          secret: CACHE_SECRET,
+          cacheTags: ["bowls", "bowls:football:2026", "bowls:projection:p1"],
+        }),
+      }) as never,
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockRevalidateTag).toHaveBeenCalledWith("bowls", "max");
+    expect(mockRevalidateTag).toHaveBeenCalledWith(
+      "bowls:projection:p1",
+      "max",
+    );
+  });
+
   it("accepts transfer portal and player tags", async () => {
     vi.resetModules();
     const { POST } = await import("@/app/api/revalidate-tags/route");
