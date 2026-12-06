@@ -12,7 +12,7 @@ export const STAFF_ROLES = [
   "portal",
   "recruiting",
   "ballots",
-  "bowls",
+  "postseason",
 ] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
@@ -35,10 +35,10 @@ export const STAFF_ROLE_INFO: Record<
     description:
       "Read every poll's ballots, before and after publishing. Can't change anything.",
   },
-  bowls: {
-    label: "Bowl projections",
+  postseason: {
+    label: "Brackets & bowls",
     description:
-      "Make, edit and publish their own bowl projections. Can't touch anyone else's or the season's bowl list.",
+      "Build and publish playoff brackets, and make and publish their own bowl projections. Can't touch anyone else's projections or the season's bowl list.",
   },
 };
 

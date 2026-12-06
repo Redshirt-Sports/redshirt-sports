@@ -25,7 +25,7 @@ import {
 } from "@/lib/bracket-season";
 
 async function loadBracketsDesk() {
-  await requireArea("admin");
+  await requireArea("brackets");
   const year = currentFootballSeasonYear();
   const [editions, formats] = await Promise.all([
     listBracketEditions(),

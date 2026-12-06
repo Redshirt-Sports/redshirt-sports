@@ -54,7 +54,7 @@ export async function createBracketEditionAction(input: {
   weekId: string | null;
   copySlotsFrom: string | null;
 }): Promise<BracketActionResult> {
-  await requireArea("admin");
+  await requireArea("brackets");
   try {
     const editionId = await createBracketEdition(input);
     revalidatePath("/brackets");
@@ -71,7 +71,7 @@ export async function saveBracketSlotAction(input: {
   bidType: "auto" | "at-large" | null;
   bidLabel: string | null;
 }): Promise<BracketActionResult> {
-  await requireArea("admin");
+  await requireArea("brackets");
   try {
     const { swappedWith } = await setBracketSlot({
       ...input,
@@ -98,7 +98,7 @@ export async function saveBracketGameAction(input: {
   sideAScore: number | null;
   sideBScore: number | null;
 }): Promise<BracketActionResult> {
-  await requireArea("admin");
+  await requireArea("brackets");
   // A TBA time is stored as noon Eastern, so the day can't slip either way.
   const kickoffInput =
     input.kickoffAt && input.kickoffTimeTba
@@ -126,7 +126,7 @@ export async function saveBracketDetailsAction(input: {
   articleUrl: string;
   publicNote: string;
 }): Promise<BracketActionResult> {
-  await requireArea("admin");
+  await requireArea("brackets");
   try {
     await updateBracketEditionDetails({
       editionId: input.editionId,
@@ -144,7 +144,7 @@ export async function setBracketStatusAction(input: {
   editionId: string;
   status: BracketStatus;
 }): Promise<BracketActionResult> {
-  await requireArea("admin");
+  await requireArea("brackets");
   const { userId } = await auth();
   try {
     await setBracketEditionStatus({ ...input, userId: userId ?? null });
@@ -161,7 +161,7 @@ export async function setBracketStatusAction(input: {
 export async function deleteBracketEditionAction(
   editionId: string,
 ): Promise<BracketActionResult> {
-  await requireArea("admin");
+  await requireArea("brackets");
   try {
     await deleteDraftBracketEdition(editionId);
     revalidatePath("/brackets");

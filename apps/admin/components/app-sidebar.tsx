@@ -76,7 +76,7 @@ const NAV_ITEMS: {
     title: "Playoff brackets",
     url: "/brackets",
     icon: IconBinaryTree,
-    area: "admin",
+    area: "brackets",
   },
   {
     title: "Bowl projections",

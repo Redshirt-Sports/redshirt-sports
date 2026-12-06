@@ -146,7 +146,7 @@ export const usersTable = pgTable(
   (table) => [
     check(
       "users_table_roles_check",
-      sql`${table.roles} <@ array['portal', 'recruiting', 'ballots', 'bowls']::text[]`,
+      sql`${table.roles} <@ array['portal', 'recruiting', 'ballots', 'postseason']::text[]`,
     ),
   ],
 );

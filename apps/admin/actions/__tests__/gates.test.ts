@@ -11,6 +11,7 @@ const ACTIONS = path.resolve(__dirname, "..");
 const AREA_BY_FILE: Record<string, string> = {
   "ballots.ts": "ballots",
   "bowls.ts": "bowls",
+  "brackets.ts": "brackets",
   "portal.ts": "portal",
 };
 
@@ -54,6 +55,7 @@ describe("pages sit behind their area's layout", () => {
     expect(layoutArea("portal")).toBe("portal");
     expect(layoutArea("recruiting")).toBe("recruiting");
     expect(layoutArea("ballots")).toBe("ballots");
+    expect(layoutArea("brackets")).toBe("brackets");
     expect(layoutArea("bowls")).toBe("bowls");
   });
 
@@ -66,6 +68,7 @@ describe("pages sit behind their area's layout", () => {
       "(admin)",
       "ballots",
       "bowls",
+      "brackets",
       "portal",
       "recruiting",
     ]);

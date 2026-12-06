@@ -36,10 +36,15 @@ describe("nav", () => {
     expect(titles(["portal"])).toEqual(["Home", "Transfer portal"]);
     expect(titles(["recruiting"])).toEqual(["Home", "High school recruiting"]);
     expect(titles(["ballots"])).toEqual(["Home", "Ballots"]);
+    expect(titles(["brackets", "bowls"])).toEqual([
+      "Home",
+      "Playoff brackets",
+      "Bowl projections",
+    ]);
     expect(titles(["admin", "portal", "ballots"])).toContain("Staff");
-    expect(titles(["admin", "portal", "recruiting", "ballots"])).toHaveLength(
-      12,
-    );
+    expect(
+      titles(["admin", "portal", "recruiting", "ballots", "brackets", "bowls"]),
+    ).toHaveLength(13);
   });
 });
 
@@ -67,6 +72,22 @@ describe("staff home", () => {
       "/ballots",
     );
     expect(screen.queryByText(/ballots? (still )?out/i)).toBeNull();
+  });
+
+  it("links the brackets-and-bowls role to both desks", () => {
+    render(
+      <StaffHome
+        firstName={null}
+        areas={["brackets", "bowls"]}
+        portalPending={null}
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: /Playoff brackets/ }),
+    ).toHaveAttribute("href", "/brackets");
+    expect(
+      screen.getByRole("link", { name: /Bowl projections/ }),
+    ).toHaveAttribute("href", "/bowls");
   });
 
   it("leaves out areas they don't have", () => {

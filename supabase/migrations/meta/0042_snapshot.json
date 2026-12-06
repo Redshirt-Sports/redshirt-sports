@@ -7492,7 +7492,7 @@
       "checkConstraints": {
         "users_table_roles_check": {
           "name": "users_table_roles_check",
-          "value": "\"users_table\".\"roles\" <@ array['portal', 'recruiting', 'ballots', 'bowls']::text[]"
+          "value": "\"users_table\".\"roles\" <@ array['portal', 'recruiting', 'ballots', 'postseason']::text[]"
         }
       },
       "isRLSEnabled": false

@@ -22,8 +22,8 @@ vi.mock("@redshirt-sports/sanity/client", () => ({
 vi.mock("@/lib/access", () => ({
   requireArea: vi.fn(async () => ({
     ...access,
-    roles: ["bowls"],
-    areas: new Set(["bowls"]),
+    roles: ["postseason"],
+    areas: new Set(["brackets", "bowls"]),
   })),
 }));
 vi.mock("@/lib/bowls", async () => {

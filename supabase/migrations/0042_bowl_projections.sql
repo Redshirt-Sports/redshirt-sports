@@ -69,7 +69,7 @@ CREATE INDEX "bowl_projection_picks_replaces_school_id_index" ON "bowl_projectio
 CREATE INDEX "bowl_projections_week_id_index" ON "bowl_projections" USING btree ("week_id");--> statement-breakpoint
 CREATE INDEX "bowl_projections_created_by_user_id_index" ON "bowl_projections" USING btree ("created_by_user_id");--> statement-breakpoint
 CREATE INDEX "bowl_projections_published_by_user_id_index" ON "bowl_projections" USING btree ("published_by_user_id");--> statement-breakpoint
-ALTER TABLE "users_table" ADD CONSTRAINT "users_table_roles_check" CHECK ("users_table"."roles" <@ array['portal', 'recruiting', 'ballots', 'bowls']::text[]);--> statement-breakpoint
+ALTER TABLE "users_table" ADD CONSTRAINT "users_table_roles_check" CHECK ("users_table"."roles" <@ array['portal', 'recruiting', 'ballots', 'postseason']::text[]);--> statement-breakpoint
 -- Same as every table since 0020: deny-by-default for the Supabase data API.
 ALTER TABLE "bowl_season_games" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "bowl_projections" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
