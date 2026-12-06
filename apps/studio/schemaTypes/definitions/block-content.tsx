@@ -321,5 +321,6 @@ export const blockContent = defineType({
       components: { preview: SocialEmbedPreview },
     }),
     defineArrayMember({ type: "bracketEmbed" }),
+    defineArrayMember({ type: "bowlProjectionEmbed" }),
   ],
 });

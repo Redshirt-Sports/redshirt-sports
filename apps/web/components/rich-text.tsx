@@ -10,6 +10,7 @@ import {
   type PortableTextTypeComponentProps,
 } from "next-sanity";
 
+import { BowlEmbed } from "@/components/bowls/bowl-embed";
 import { BracketEmbed } from "@/components/bracket/bracket-embed";
 import CustomImage from "@/components/sanity-image";
 import { ReactTweet as Tweet } from "@/components/tweet";
@@ -25,6 +26,12 @@ type TwitterEmbedValue = {
 type BracketEmbedValue = {
   _type: "bracketEmbed";
   editionId: string;
+  caption?: string;
+};
+
+type BowlProjectionEmbedValue = {
+  _type: "bowlProjectionEmbed";
+  projectionId: string;
   caption?: string;
 };
 
@@ -260,6 +267,11 @@ export const richTextComponents: Partial<PortableTextReactComponents> = {
       value,
     }: PortableTextTypeComponentProps<BracketEmbedValue>) => (
       <BracketEmbed editionId={value.editionId} caption={value.caption} />
+    ),
+    bowlProjectionEmbed: ({
+      value,
+    }: PortableTextTypeComponentProps<BowlProjectionEmbedValue>) => (
+      <BowlEmbed projectionId={value.projectionId} caption={value.caption} />
     ),
     youtubeEmbed: ({
       value,

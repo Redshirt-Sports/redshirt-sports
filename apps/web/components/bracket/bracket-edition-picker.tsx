@@ -24,6 +24,8 @@ export function BracketEditionPicker({
   year,
   editions,
   currentHref,
+  editionLabel = "Bracket",
+  editionWidth = "w-44",
 }: {
   /** Newest first, each linking to that season's current bracket. */
   seasons: { year: number; href: string }[];
@@ -31,6 +33,10 @@ export function BracketEditionPicker({
   /** The shown season's brackets: official first, then newest week. */
   editions: BracketEditionOption[];
   currentHref: string;
+  /** What one edition is called: "Bracket", "Projection". */
+  editionLabel?: string;
+  /** Width class for that dropdown, sized to its longest label. */
+  editionWidth?: string;
 }) {
   const router = useRouter();
   const id = useId();
@@ -63,14 +69,14 @@ export function BracketEditionPicker({
         </Select>
       </div>
       <div className="grid gap-1">
-        <Label htmlFor={`${id}-bracket`}>Bracket</Label>
+        <Label htmlFor={`${id}-bracket`}>{editionLabel}</Label>
         <Select
           value={currentHref}
           onValueChange={whenSelected((value: string) => {
             if (value !== currentHref) go(value);
           })}
         >
-          <SelectTrigger id={`${id}-bracket`} className="w-44">
+          <SelectTrigger id={`${id}-bracket`} className={editionWidth}>
             <SelectValue>
               {editions.find((option) => option.href === currentHref)?.label}
             </SelectValue>

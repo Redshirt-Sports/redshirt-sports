@@ -24,6 +24,7 @@ const EMBED_TYPES = new Set([
   "youtubeEmbed",
   "socialEmbed",
   "bracketEmbed",
+  "bowlProjectionEmbed",
 ]);
 
 const headingLevel = (style: string | undefined): number | null => {

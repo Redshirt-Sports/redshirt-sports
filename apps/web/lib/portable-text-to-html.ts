@@ -94,6 +94,11 @@ function createComponents(baseUrl: string): PortableTextComponents {
   }) =>
     `<p><em>${escapeHTML(value.caption ?? "Playoff bracket")}: view the full bracket on Redshirt Sports.</em></p>`;
 
+  const bowlProjectionEmbed: PortableTextTypeComponent<
+    BodyMember<"bowlProjectionEmbed">
+  > = ({ value }) =>
+    `<p><em>${escapeHTML(value.caption ?? "Bowl projection")}: view every matchup on Redshirt Sports.</em></p>`;
+
   const pullQuote: PortableTextTypeComponent<BodyMember<"pullQuote">> = ({
     value,
   }) => {
@@ -136,6 +141,7 @@ function createComponents(baseUrl: string): PortableTextComponents {
       link: linkMark,
     },
     types: {
+      bowlProjectionEmbed,
       bracketEmbed,
       callout,
       image,

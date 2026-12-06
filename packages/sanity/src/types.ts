@@ -195,6 +195,12 @@ export type BracketEmbed = {
   caption?: string;
 };
 
+export type BowlProjectionEmbed = {
+  _type: "bowlProjectionEmbed";
+  projectionId: string;
+  caption?: string;
+};
+
 export type SanityImageAssetReference = {
   _ref: string;
   _type: "reference";
@@ -271,6 +277,9 @@ export type BlockContent = Array<
   | ({
       _key: string;
     } & BracketEmbed)
+  | ({
+      _key: string;
+    } & BowlProjectionEmbed)
 >;
 
 export type Settings = {
@@ -1167,6 +1176,7 @@ export type AllSanitySchemaTypes =
   | GameRef
   | CustomUrl
   | BracketEmbed
+  | BowlProjectionEmbed
   | SanityImageAssetReference
   | BlockContent
   | Settings
@@ -1385,6 +1395,13 @@ export type QueryPostSlugDataResult = {
         level?: number;
         _type: "block";
         _key: string;
+      }
+    | {
+        _key: string;
+        _type: "bowlProjectionEmbed";
+        projectionId: string;
+        caption?: string;
+        markDefs: null;
       }
     | {
         _key: string;
@@ -4249,6 +4266,13 @@ export type RssFeedQueryResult = Array<{
       }
     | {
         _key: string;
+        _type: "bowlProjectionEmbed";
+        projectionId: string;
+        caption?: string;
+        markDefs: null;
+      }
+    | {
+        _key: string;
         _type: "bracketEmbed";
         editionId: string;
         caption?: string;
@@ -4460,6 +4484,13 @@ export type RssFeedBySportQueryResult = Array<{
       }
     | {
         _key: string;
+        _type: "bowlProjectionEmbed";
+        projectionId: string;
+        caption?: string;
+        markDefs: null;
+      }
+    | {
+        _key: string;
         _type: "bracketEmbed";
         editionId: string;
         caption?: string;
@@ -4668,6 +4699,13 @@ export type RssFeedBySportAndDivisionQueryResult = Array<{
         level?: number;
         _type: "block";
         _key: string;
+      }
+    | {
+        _key: string;
+        _type: "bowlProjectionEmbed";
+        projectionId: string;
+        caption?: string;
+        markDefs: null;
       }
     | {
         _key: string;
