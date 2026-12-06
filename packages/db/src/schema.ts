@@ -146,7 +146,7 @@ export const usersTable = pgTable(
   (table) => [
     check(
       "users_table_roles_check",
-      sql`${table.roles} <@ array['portal', 'ballots']::text[]`,
+      sql`${table.roles} <@ array['portal', 'recruiting', 'ballots', 'bowls']::text[]`,
     ),
   ],
 );
@@ -890,6 +890,157 @@ export const bracketGamesTable = pgTable(
       sql`(${table.sideAScore} is null or ${table.sideAScore} >= 0) and (${table.sideBScore} is null or ${table.sideBScore} >= 0)`,
     ),
     index("bracket_games_game_id_index").on(table.gameId),
+  ],
+);
+
+/**
+ * A bowl played in a season, set up from its Sanity `bowl` document. Name,
+ * short name and logo are copied in when the season is set up, so a later
+ * rename in Sanity never changes how a past season shows the bowl.
+ */
+export const bowlSeasonGamesTable = pgTable(
+  "bowl_season_games",
+  {
+    ...defaultColumns,
+    seasonId: text("season_id")
+      .notNull()
+      .references(() => seasonsTable.id, { onDelete: "cascade" }),
+    bowlSanityId: text("bowl_sanity_id").notNull(),
+    name: text("name").notNull(),
+    shortName: text("short_name").notNull(),
+    /** Stays the same through sponsor changes. */
+    slug: text("slug").notNull(),
+    /** Sanity image, as `schools.image`. */
+    logo: jsonb("logo"),
+    siteLabel: text("site_label"),
+    kickoffAt: timestamp("kickoff_at", { withTimezone: true }),
+    /** As `bracket_games.kickoff_time_tba`: noon Eastern, time shows as TBA. */
+    kickoffTimeTba: boolean("kickoff_time_tba").notNull().default(false),
+    /** Conference abbreviations with a contracted spot, a hint for pickers. */
+    tieIns: text("tie_ins").array().notNull().default(sql`'{}'::text[]`),
+  },
+  (table) => [
+    unique("bowl_season_games_season_id_bowl_sanity_id_unique").on(
+      table.seasonId,
+      table.bowlSanityId,
+    ),
+    unique("bowl_season_games_season_id_slug_unique").on(
+      table.seasonId,
+      table.slug,
+    ),
+  ],
+);
+
+/**
+ * One writer's bowl projection for a week (`kind` "projection"), or the
+ * season's official matchups once the bowls announce them ("official", no
+ * writer or week). Published editions are edited in place, so every article
+ * that embeds one shows the fix.
+ */
+export const bowlProjectionsTable = pgTable(
+  "bowl_projections",
+  {
+    ...defaultColumns,
+    seasonId: text("season_id")
+      .notNull()
+      .references(() => seasonsTable.id),
+    kind: text("kind").notNull(),
+    status: text("status").notNull().default("draft"),
+    weekId: text("week_id").references(() => weeksTable.id),
+    /** The byline: a Sanity `author` document. */
+    authorSanityId: text("author_sanity_id"),
+    /** Who made it in admin; staff without admin can edit only their own. */
+    createdByUserId: text("created_by_user_id").references(
+      () => usersTable.id,
+      { onDelete: "set null" },
+    ),
+    articleUrl: text("article_url"),
+    publicNote: text("public_note"),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    publishedByUserId: text("published_by_user_id").references(
+      () => usersTable.id,
+      { onDelete: "set null" },
+    ),
+  },
+  (table) => [
+    check(
+      "bowl_projections_kind_check",
+      sql`${table.kind} in ('projection', 'official')`,
+    ),
+    check(
+      "bowl_projections_status_check",
+      sql`${table.status} in ('draft', 'published')`,
+    ),
+    check(
+      "bowl_projections_identity_check",
+      sql`(${table.kind} = 'projection') = (${table.weekId} is not null and ${table.authorSanityId} is not null) and (${table.kind} = 'projection' or (${table.weekId} is null and ${table.authorSanityId} is null))`,
+    ),
+    check(
+      "bowl_projections_published_at_check",
+      sql`${table.status} <> 'published' or ${table.publishedAt} is not null`,
+    ),
+    check(
+      "bowl_projections_article_url_check",
+      sql`${table.articleUrl} is null or ${table.articleUrl} ~ '^https?://'`,
+    ),
+    // One projection per writer per week and one official lineup per season.
+    unique("bowl_projections_identity_unique")
+      .on(table.seasonId, table.kind, table.authorSanityId, table.weekId)
+      .nullsNotDistinct(),
+    index("bowl_projections_week_id_index").on(table.weekId),
+    index("bowl_projections_created_by_user_id_index").on(
+      table.createdByUserId,
+    ),
+    index("bowl_projections_published_by_user_id_index").on(
+      table.publishedByUserId,
+    ),
+  ],
+);
+
+/**
+ * A school placed on one side of a bowl in a projection. `replacesSchoolId`
+ * is the team that declined the bid this school took ("Rice, replacing
+ * Kansas State").
+ */
+export const bowlProjectionPicksTable = pgTable(
+  "bowl_projection_picks",
+  {
+    ...defaultColumns,
+    projectionId: text("projection_id")
+      .notNull()
+      .references(() => bowlProjectionsTable.id, { onDelete: "cascade" }),
+    seasonGameId: text("season_game_id")
+      .notNull()
+      .references(() => bowlSeasonGamesTable.id, { onDelete: "cascade" }),
+    side: text("side").notNull(),
+    schoolId: text("school_id")
+      .notNull()
+      .references(() => schoolsTable.id),
+    replacesSchoolId: text("replaces_school_id").references(
+      () => schoolsTable.id,
+    ),
+  },
+  (table) => [
+    check("bowl_projection_picks_side_check", sql`${table.side} in ('a', 'b')`),
+    check(
+      "bowl_projection_picks_replaces_check",
+      sql`${table.replacesSchoolId} is null or ${table.replacesSchoolId} <> ${table.schoolId}`,
+    ),
+    unique("bowl_projection_picks_projection_game_side_unique").on(
+      table.projectionId,
+      table.seasonGameId,
+      table.side,
+    ),
+    // A team plays in one bowl.
+    unique("bowl_projection_picks_projection_school_unique").on(
+      table.projectionId,
+      table.schoolId,
+    ),
+    index("bowl_projection_picks_season_game_id_index").on(table.seasonGameId),
+    index("bowl_projection_picks_school_id_index").on(table.schoolId),
+    index("bowl_projection_picks_replaces_school_id_index").on(
+      table.replacesSchoolId,
+    ),
   ],
 );
 

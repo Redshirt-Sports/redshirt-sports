@@ -8,7 +8,12 @@
  * - `roles`: limited staff roles for helpers who shouldn't see everything.
  * - `isVoter`: voting on the web app. Separate from both.
  */
-export const STAFF_ROLES = ["portal", "recruiting", "ballots"] as const;
+export const STAFF_ROLES = [
+  "portal",
+  "recruiting",
+  "ballots",
+  "bowls",
+] as const;
 export type StaffRole = (typeof STAFF_ROLES)[number];
 
 export const STAFF_ROLE_INFO: Record<
@@ -29,6 +34,11 @@ export const STAFF_ROLE_INFO: Record<
     label: "Ballot viewer",
     description:
       "Read every poll's ballots, before and after publishing. Can't change anything.",
+  },
+  bowls: {
+    label: "Bowl projections",
+    description:
+      "Make, edit and publish their own bowl projections. Can't touch anyone else's or the season's bowl list.",
   },
 };
 

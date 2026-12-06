@@ -62,6 +62,7 @@ describe("staff roles", () => {
       "portal",
       "recruiting",
       "ballots",
+      "bowls",
     ]);
   });
 
@@ -71,7 +72,9 @@ describe("staff roles", () => {
       "portal",
       "recruiting",
       "ballots",
+      "bowls",
     ]);
+    expect([...areasFor(false, ["bowls"])]).toEqual(["bowls"]);
     expect([...areasFor(false, ["portal", "ballots"])]).toEqual([
       "portal",
       "ballots",

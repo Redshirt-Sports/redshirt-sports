@@ -17,7 +17,7 @@ import { TiersIcon } from "@sanity/icons/Tiers";
 import { UserIcon } from "@sanity/icons/User";
 import { UsersIcon } from "@sanity/icons/Users";
 import { WarningOutlineIcon } from "@sanity/icons/WarningOutline";
-import { GavelIcon, Megaphone, Settings2 } from "lucide-react";
+import { GavelIcon, Megaphone, Settings2, Trophy } from "lucide-react";
 import type { ComponentType } from "react";
 import type {
   DefaultDocumentNodeResolver,
@@ -502,6 +502,7 @@ export const structure = async (
             ),
           ]),
       ),
+    sortedTypeList(S, "bowl", "Bowls", Trophy),
     sortedTypeList(S, "tag", "Tags", TagIcon),
   ];
 

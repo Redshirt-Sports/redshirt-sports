@@ -1218,6 +1218,27 @@ export const schoolsQuery = defineQuery(/* groq */ `
   }
   `);
 
+/**
+ * A sport's bowls that are still played, for setting up a season's bowl list
+ * in the admin app (which copies name and logo into that season).
+ */
+export const activeBowlGamesQuery = defineQuery(/* groq */ `
+  *[_type == "bowl" && sport->slug.current == $sport && retired != true]
+    | order(name asc){
+    _id,
+    name,
+    shortName,
+    "slug": slug.current,
+    stadium,
+    city,
+    logo{
+      ...,
+      ${imageGeometryProjection}
+    },
+    "tieIns": tieIns[]->{ _id, shortName, abbreviation }
+  }
+`);
+
 export const subdivisionsQuery = defineQuery(/* groq */ `
     *[_type == "sportSubgrouping"]{
     _id,

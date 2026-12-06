@@ -1,5 +1,6 @@
 import { advertisement } from "./advertisement";
 import { author } from "./author";
+import { bowl } from "./bowl";
 import { breakingNews } from "./breaking-news";
 import { classification } from "./classification";
 import { collection } from "./collection";
@@ -22,6 +23,7 @@ const singletons = [breakingNews, footer, navbar, settings];
 export const documents = [
   advertisement,
   author,
+  bowl,
   conference,
   classification,
   collection,

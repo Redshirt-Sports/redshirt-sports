@@ -30,6 +30,8 @@
     "./utils/school-ranking-history": "./src/utils/school-ranking-history.ts",
     "./rankings-cache-tags": "./src/rankings-cache-tags.ts",
     "./keys": "./keys.ts",
+    "./bowl-projections": "./src/bowl-projections/index.ts",
+    "./bowl-projections/cache-tags": "./src/bowl-projections/cache-tags.ts",
     "./playoff-bracket": "./src/playoff-bracket/index.ts",
     "./playoff-bracket/cache-tags": "./src/playoff-bracket/cache-tags.ts",
     "./ratings": "./src/ratings/index.ts",
