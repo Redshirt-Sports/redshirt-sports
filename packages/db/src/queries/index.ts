@@ -2,6 +2,7 @@ import "server-only";
 
 export * from "./admin-dashboard";
 export * from "./auto-publish";
+export * from "./bowl-projections";
 export * from "./brackets";
 export * from "./conferences";
 export * from "./games";

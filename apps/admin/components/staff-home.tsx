@@ -1,5 +1,7 @@
 import {
   IconArrowRight,
+  IconBallAmericanFootball,
+  IconBinaryTree,
   IconChecklist,
   IconSchool,
   IconTransfer,
@@ -73,6 +75,42 @@ export function StaffHome({
                 <span className="font-medium">High school recruiting</span>
                 <span className="text-muted-foreground text-sm">
                   Add recruits and record their offers, visits and commitments.
+                </span>
+              </span>
+              <IconArrowRight className="text-muted-foreground size-4" />
+            </Link>
+          </li>
+        ) : null}
+        {areas.includes("brackets") ? (
+          <li>
+            <Link
+              href="/brackets"
+              prefetch={false}
+              className="hover:bg-muted/50 flex h-full items-start gap-4 rounded-xl border p-5 transition-colors"
+            >
+              <IconBinaryTree className="text-muted-foreground size-6 shrink-0" />
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="font-medium">Playoff brackets</span>
+                <span className="text-muted-foreground text-sm">
+                  Build and publish projected and official playoff brackets.
+                </span>
+              </span>
+              <IconArrowRight className="text-muted-foreground size-4" />
+            </Link>
+          </li>
+        ) : null}
+        {areas.includes("bowls") ? (
+          <li>
+            <Link
+              href="/bowls"
+              prefetch={false}
+              className="hover:bg-muted/50 flex h-full items-start gap-4 rounded-xl border p-5 transition-colors"
+            >
+              <IconBallAmericanFootball className="text-muted-foreground size-6 shrink-0" />
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="font-medium">Bowl projections</span>
+                <span className="text-muted-foreground text-sm">
+                  Make and publish your weekly bowl projections.
                 </span>
               </span>
               <IconArrowRight className="text-muted-foreground size-4" />

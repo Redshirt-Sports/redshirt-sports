@@ -321,6 +321,26 @@ describe("portableTextToHtml", () => {
       "<p><em>Playoff bracket: view the full bracket on Redshirt Sports.</em></p>",
     );
   });
+
+  it("renders a bowl projection embed as a caption", () => {
+    expect(
+      render([
+        {
+          _type: "bowlProjectionEmbed",
+          _key: "w1",
+          projectionId: "p",
+          caption: "Week <14>",
+        },
+      ]),
+    ).toBe(
+      "<p><em>Week &lt;14&gt;: view every matchup on Redshirt Sports.</em></p>",
+    );
+    expect(
+      render([{ _type: "bowlProjectionEmbed", _key: "w2", projectionId: "p" }]),
+    ).toBe(
+      "<p><em>Bowl projection: view every matchup on Redshirt Sports.</em></p>",
+    );
+  });
 });
 
 describe("portableTextToHtml editorial blocks", () => {

@@ -3,15 +3,6 @@
 import { Badge } from "@redshirt-sports/ui/components/badge";
 import { Button } from "@redshirt-sports/ui/components/button";
 import { Checkbox } from "@redshirt-sports/ui/components/checkbox";
-import {
-  Combobox,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxSearch,
-  ComboboxTrigger,
-} from "@redshirt-sports/ui/components/combobox";
 import { DateTimePicker } from "@redshirt-sports/ui/components/date-time-picker";
 import { Input } from "@redshirt-sports/ui/components/input";
 import { Label } from "@redshirt-sports/ui/components/label";
@@ -23,24 +14,19 @@ import {
   SelectValue,
 } from "@redshirt-sports/ui/components/select";
 import { toast } from "@redshirt-sports/ui/components/toast";
-import { cn, whenSelected } from "@redshirt-sports/ui/lib/utils";
-import {
-  IconCopy,
-  IconExternalLink,
-  IconSelector,
-  IconTrash,
-} from "@tabler/icons-react";
+import { whenSelected } from "@redshirt-sports/ui/lib/utils";
+import { IconCopy, IconExternalLink, IconTrash } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
-import { useId, useState, useTransition } from "react";
+import { useId, useState } from "react";
 
 import {
-  type BracketActionResult,
   deleteBracketEditionAction,
   saveBracketDetailsAction,
   saveBracketGameAction,
   saveBracketSlotAction,
   setBracketStatusAction,
 } from "@/actions/brackets";
+import { Picker, useAction } from "@/components/searchable-picker";
 
 export type EditorSlot = {
   key: string;
@@ -76,127 +62,6 @@ const CONFERENCE_LABELS: Record<string, string> = { Southern: "SoCon" };
 
 function conferenceLabel(conference: string | null) {
   return conference ? (CONFERENCE_LABELS[conference] ?? conference) : null;
-}
-
-type PickerOption = { value: string; label: string; hint?: string | null };
-
-const CLEAR = "__clear__";
-const CUSTOM = "__custom__";
-
-/**
- * Searchable picker. With `allowCustom`, typed text that matches no option
- * can be used as the value.
- */
-function Picker({
-  label,
-  value,
-  options,
-  placeholder,
-  emptyLabel,
-  allowCustom = false,
-  disabled,
-  className,
-  onChange,
-}: {
-  label: string;
-  value: string | null;
-  options: PickerOption[];
-  placeholder: string;
-  /** Adds a first item that clears the value. */
-  emptyLabel?: string;
-  allowCustom?: boolean;
-  disabled?: boolean;
-  className?: string;
-  onChange: (value: string | null) => void;
-}) {
-  const [button, setButton] = useState<HTMLButtonElement | null>(null);
-  const [search, setSearch] = useState("");
-  const selected = options.find((option) => option.value === value);
-  const typed = search.trim();
-  const canUseTyped =
-    allowCustom &&
-    typed !== "" &&
-    !options.some(
-      (option) => option.label.toLowerCase() === typed.toLowerCase(),
-    );
-
-  function pick(next: string | null) {
-    const resolved = next === CLEAR ? null : next === CUSTOM ? typed : next;
-    if (resolved !== value) onChange(resolved);
-  }
-
-  return (
-    <Combobox
-      value={value}
-      onValueChange={pick}
-      query={search}
-      onQueryChange={setSearch}
-      onOpenChange={(open) => open && setSearch("")}
-      onOpenChangeComplete={(open) => !open && button?.focus()}
-      disabled={disabled}
-    >
-      <ComboboxTrigger
-        ref={setButton}
-        aria-label={label}
-        className={cn("w-auto font-normal", className)}
-      >
-        <span className={cn("truncate", !value && "text-muted-foreground")}>
-          {selected?.label ?? value ?? placeholder}
-        </span>
-        <IconSelector className="text-muted-foreground" />
-      </ComboboxTrigger>
-      <ComboboxContent anchor={button} className="w-72">
-        <ComboboxSearch
-          autoFocus
-          aria-label={`Search ${label}`}
-          placeholder="Search…"
-        />
-        <ComboboxEmpty>No match.</ComboboxEmpty>
-        <ComboboxList>
-          {emptyLabel && value ? (
-            <ComboboxItem value={CLEAR} label={emptyLabel} indicator={false}>
-              <span className="text-muted-foreground">{emptyLabel}</span>
-            </ComboboxItem>
-          ) : null}
-          {canUseTyped ? (
-            <ComboboxItem value={CUSTOM} label={typed} indicator={false}>
-              Use “{typed}”
-            </ComboboxItem>
-          ) : null}
-          {options.map((option) => (
-            <ComboboxItem
-              key={option.value}
-              value={option.value}
-              label={option.label}
-              keywords={option.hint ? [option.hint] : undefined}
-            >
-              <span className="truncate">{option.label}</span>
-              {option.hint ? (
-                <span className="text-muted-foreground ml-auto text-xs">
-                  {option.hint}
-                </span>
-              ) : null}
-            </ComboboxItem>
-          ))}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
-  );
-}
-
-function useAction() {
-  const router = useRouter();
-  const [pending, startPending] = useTransition();
-  function run(action: () => Promise<BracketActionResult>, quiet = false) {
-    startPending(async () => {
-      const result = await action();
-      if (!result.ok) toast.error(result.message);
-      else if (!quiet || result.message !== "Saved")
-        toast.success(result.message);
-      router.refresh();
-    });
-  }
-  return { pending, run };
 }
 
 function SlotRow({

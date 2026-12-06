@@ -1,4 +1,5 @@
 import { blockContent } from "./block-content";
+import { bowlProjectionEmbed } from "./bowl-projection-embed";
 import { bracketEmbed } from "./bracket-embed";
 import { customUrl } from "./custom-url";
 import { gameRef, playerRef } from "./external-refs";
@@ -11,6 +12,7 @@ import { twitter } from "./twitter";
 
 export const definitions = [
   blockContent,
+  bowlProjectionEmbed,
   bracketEmbed,
   customUrl,
   gameRef,

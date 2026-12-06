@@ -10,6 +10,8 @@ import path from "node:path";
 const ACTIONS = path.resolve(__dirname, "..");
 const AREA_BY_FILE: Record<string, string> = {
   "ballots.ts": "ballots",
+  "bowls.ts": "bowls",
+  "brackets.ts": "brackets",
   "portal.ts": "portal",
 };
 
@@ -53,6 +55,8 @@ describe("pages sit behind their area's layout", () => {
     expect(layoutArea("portal")).toBe("portal");
     expect(layoutArea("recruiting")).toBe("recruiting");
     expect(layoutArea("ballots")).toBe("ballots");
+    expect(layoutArea("brackets")).toBe("brackets");
+    expect(layoutArea("bowls")).toBe("bowls");
   });
 
   it("has nothing but home outside a gated section", () => {
@@ -60,6 +64,13 @@ describe("pages sit behind their area's layout", () => {
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
       .sort();
-    expect(entries).toEqual(["(admin)", "ballots", "portal", "recruiting"]);
+    expect(entries).toEqual([
+      "(admin)",
+      "ballots",
+      "bowls",
+      "brackets",
+      "portal",
+      "recruiting",
+    ]);
   });
 });

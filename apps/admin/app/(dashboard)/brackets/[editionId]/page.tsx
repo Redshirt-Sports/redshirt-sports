@@ -44,7 +44,7 @@ function EditionFallback() {
 }
 
 async function EditionContent({ params }: { params: Params }) {
-  await requireArea("admin");
+  await requireArea("brackets");
   const { editionId } = await params;
   const detail = await getBracketEdition(editionId);
   if (!detail) notFound();

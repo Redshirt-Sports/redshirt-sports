@@ -195,6 +195,13 @@ export type BracketEmbed = {
   caption?: string;
 };
 
+export type BowlProjectionEmbed = {
+  _type: "bowlProjectionEmbed";
+  projectionId: string;
+  label?: string;
+  caption?: string;
+};
+
 export type SanityImageAssetReference = {
   _ref: string;
   _type: "reference";
@@ -271,6 +278,9 @@ export type BlockContent = Array<
   | ({
       _key: string;
     } & BracketEmbed)
+  | ({
+      _key: string;
+    } & BowlProjectionEmbed)
 >;
 
 export type Settings = {
@@ -716,22 +726,6 @@ export type SportSubgrouping = {
   definition?: string;
 };
 
-export type Sport = {
-  _id: string;
-  _type: "sport";
-  _createdAt: string;
-  _updatedAt: string;
-  _rev: string;
-  title: string;
-  slug: Slug;
-  polls?: Array<{
-    slug: "fbs" | "fcs" | "d2" | "d3" | "mid-major" | "power-conferences";
-    label?: string;
-    _type: "sportPoll";
-    _key: string;
-  }>;
-};
-
 export type GoverningBodyReference = {
   _ref: string;
   _type: "reference";
@@ -772,6 +766,50 @@ export type GoverningBody = {
     _type: "image";
   };
   active?: boolean;
+};
+
+export type Bowl = {
+  _id: string;
+  _type: "bowl";
+  _createdAt: string;
+  _updatedAt: string;
+  _rev: string;
+  name: string;
+  shortName: string;
+  slug: Slug;
+  sport: SportReference;
+  logo?: {
+    asset?: SanityImageAssetReference;
+    media?: unknown;
+    hotspot?: SanityImageHotspot;
+    crop?: SanityImageCrop;
+    alt?: string;
+    _type: "image";
+  };
+  stadium?: string;
+  city?: string;
+  tieIns?: Array<
+    {
+      _key: string;
+    } & ConferenceReference
+  >;
+  retired?: boolean;
+};
+
+export type Sport = {
+  _id: string;
+  _type: "sport";
+  _createdAt: string;
+  _updatedAt: string;
+  _rev: string;
+  title: string;
+  slug: Slug;
+  polls?: Array<{
+    slug: "fbs" | "fcs" | "d2" | "d3" | "mid-major" | "power-conferences";
+    label?: string;
+    _type: "sportPoll";
+    _key: string;
+  }>;
 };
 
 export type Author = {
@@ -1139,6 +1177,7 @@ export type AllSanitySchemaTypes =
   | GameRef
   | CustomUrl
   | BracketEmbed
+  | BowlProjectionEmbed
   | SanityImageAssetReference
   | BlockContent
   | Settings
@@ -1158,10 +1197,11 @@ export type AllSanitySchemaTypes =
   | Collection
   | Conference
   | SportSubgrouping
-  | Sport
   | GoverningBodyReference
   | Classification
   | GoverningBody
+  | Bowl
+  | Sport
   | Author
   | Advertisement
   | MediaFolderReference
@@ -1356,6 +1396,14 @@ export type QueryPostSlugDataResult = {
         level?: number;
         _type: "block";
         _key: string;
+      }
+    | {
+        _key: string;
+        _type: "bowlProjectionEmbed";
+        projectionId: string;
+        label?: string;
+        caption?: string;
+        markDefs: null;
       }
     | {
         _key: string;
@@ -4220,6 +4268,14 @@ export type RssFeedQueryResult = Array<{
       }
     | {
         _key: string;
+        _type: "bowlProjectionEmbed";
+        projectionId: string;
+        label?: string;
+        caption?: string;
+        markDefs: null;
+      }
+    | {
+        _key: string;
         _type: "bracketEmbed";
         editionId: string;
         caption?: string;
@@ -4431,6 +4487,14 @@ export type RssFeedBySportQueryResult = Array<{
       }
     | {
         _key: string;
+        _type: "bowlProjectionEmbed";
+        projectionId: string;
+        label?: string;
+        caption?: string;
+        markDefs: null;
+      }
+    | {
+        _key: string;
         _type: "bracketEmbed";
         editionId: string;
         caption?: string;
@@ -4639,6 +4703,14 @@ export type RssFeedBySportAndDivisionQueryResult = Array<{
         level?: number;
         _type: "block";
         _key: string;
+      }
+    | {
+        _key: string;
+        _type: "bowlProjectionEmbed";
+        projectionId: string;
+        label?: string;
+        caption?: string;
+        markDefs: null;
       }
     | {
         _key: string;
@@ -4930,6 +5002,83 @@ export type SchoolsQueryResult = Array<{
     sportId: string;
     subdivisionOverrideId: string | null;
   }> | null;
+}>;
+
+// Source: ../../packages/sanity/src/queries.ts
+// Variable: activeBowlGamesQuery
+// Query: *[_type == "bowl" && sport->slug.current == $sport && retired != true]    | order(name asc){    _id,    name,    shortName,    "slug": slug.current,    stadium,    city,    logo{      ...,        "id": asset._ref,  "alt": coalesce(alt, caption, asset->altText, asset->originalFilename, "Image-Broken"),  "width": asset->metadata.dimensions.width,  "height": asset->metadata.dimensions.height,  // height/width are required — projecting only x/y makes @sanity/image-url emit rect=...,NaN,...  hotspot {    x,    y,    height,    width  },  crop {    bottom,    left,    right,    top  }    },    "tieIns": tieIns[]->{ _id, shortName, abbreviation }  }
+export type ActiveBowlGamesQueryResult = Array<{
+  _id: string;
+  name: string;
+  shortName: string;
+  slug: string;
+  stadium: string | null;
+  city: string | null;
+  logo: {
+    asset?: SanityImageAssetReference;
+    media?: unknown;
+    hotspot: {
+      x: number;
+      y: number;
+      height: number;
+      width: number;
+    } | null;
+    crop: {
+      bottom: number;
+      left: number;
+      right: number;
+      top: number;
+    } | null;
+    alt: string | "Image-Broken";
+    _type: "image";
+    id: string | null;
+    width: number | null;
+    height: number | null;
+  } | null;
+  tieIns: Array<{
+    _id: string;
+    shortName: string;
+    abbreviation: string;
+  }> | null;
+}>;
+
+// Source: ../../packages/sanity/src/queries.ts
+// Variable: bylineAuthorsQuery
+// Query: *[_type == "author" && archived != true && defined(slug.current)]    | order(name asc){    _id,    name,    "slug": slug.current  }
+export type BylineAuthorsQueryResult = Array<{
+  _id: string;
+  name: string;
+  slug: string;
+}>;
+
+// Source: ../../packages/sanity/src/queries.ts
+// Variable: authorsByIdQuery
+// Query: *[_type == "author" && _id in $ids]{    _id,    name,    "slug": slug.current,    image{      ...,        "id": asset._ref,  "alt": coalesce(alt, caption, asset->altText, asset->originalFilename, "Image-Broken"),  "width": asset->metadata.dimensions.width,  "height": asset->metadata.dimensions.height,  // height/width are required — projecting only x/y makes @sanity/image-url emit rect=...,NaN,...  hotspot {    x,    y,    height,    width  },  crop {    bottom,    left,    right,    top  }    }  }
+export type AuthorsByIdQueryResult = Array<{
+  _id: string;
+  name: string;
+  slug: string;
+  image: {
+    asset?: SanityImageAssetReference;
+    media?: unknown;
+    hotspot: {
+      x: number;
+      y: number;
+      height: number;
+      width: number;
+    } | null;
+    crop: {
+      bottom: number;
+      left: number;
+      right: number;
+      top: number;
+    } | null;
+    _type: "image";
+    id: string | null;
+    alt: string | "Image-Broken";
+    width: number | null;
+    height: number | null;
+  };
 }>;
 
 // Source: ../../packages/sanity/src/queries.ts
@@ -5390,6 +5539,9 @@ declare global {
     '\n  *[_type == "classification"]{\n    _id,\n    _createdAt,\n    _updatedAt,\n    "name": shortName,\n    "title": name,\n    "longName": name,\n    "slug": slug.current,\n    description\n  }\n  ': DivisionsQueryResult;
     '\n  *[_type == "conference"]{\n    _id,\n    _createdAt,\n    _updatedAt,\n    name,\n    shortName,\n    abbreviation,\n    "slug": slug.current,\n    "divisionId": primaryClassification->_id,\n    \n  logo{\n    ...,\n    \n  \n  "id": asset._ref,\n  "alt": coalesce(alt, caption, asset->altText, asset->originalFilename, "Image-Broken"),\n  "width": asset->metadata.dimensions.width,\n  "height": asset->metadata.dimensions.height,\n  // height/width are required \u2014 projecting only x/y makes @sanity/image-url emit rect=...,NaN,...\n  hotspot {\n    x,\n    y,\n    height,\n    width\n  },\n  crop {\n    bottom,\n    left,\n    right,\n    top\n  }\n,\n  "preview": asset->metadata.lqip,\n  "dominantColor": asset->metadata.palette.dominant.background\n\n  }\n,\n    "sports": sports[]->_id,\n    "subdivisions": sportSubdivisionAffiliations[]{\n      "sportId": sport._ref,\n      "subdivisionId": subgrouping._ref\n    }\n  }\n  ': ConferencesQueryResult;
     '\n  *[_type == "school"]{\n    _id,\n    _createdAt,\n    _updatedAt,\n    name,\n    shortName,\n    abbreviation,\n    nickname,\n    "slug": slug.current,\n    top25VotingEligible,\n    \n  image{\n    ...,\n    \n  "id": asset._ref,\n  "alt": coalesce(alt, caption, asset->altText, asset->originalFilename, "Image-Broken"),\n  "width": asset->metadata.dimensions.width,\n  "height": asset->metadata.dimensions.height,\n  // height/width are required \u2014 projecting only x/y makes @sanity/image-url emit rect=...,NaN,...\n  hotspot {\n    x,\n    y,\n    height,\n    width\n  },\n  crop {\n    bottom,\n    left,\n    right,\n    top\n  }\n\n  }\n,\n    conferenceAffiliations[] {\n      "conferenceId": conference->_id,\n      "sportId": sport->_id,\n      "subdivisionOverrideId": subgroupingOverride._ref,\n    }\n  }\n  ': SchoolsQueryResult;
+    '\n  *[_type == "bowl" && sport->slug.current == $sport && retired != true]\n    | order(name asc){\n    _id,\n    name,\n    shortName,\n    "slug": slug.current,\n    stadium,\n    city,\n    logo{\n      ...,\n      \n  "id": asset._ref,\n  "alt": coalesce(alt, caption, asset->altText, asset->originalFilename, "Image-Broken"),\n  "width": asset->metadata.dimensions.width,\n  "height": asset->metadata.dimensions.height,\n  // height/width are required \u2014 projecting only x/y makes @sanity/image-url emit rect=...,NaN,...\n  hotspot {\n    x,\n    y,\n    height,\n    width\n  },\n  crop {\n    bottom,\n    left,\n    right,\n    top\n  }\n\n    },\n    "tieIns": tieIns[]->{ _id, shortName, abbreviation }\n  }\n': ActiveBowlGamesQueryResult;
+    '\n  *[_type == "author" && archived != true && defined(slug.current)]\n    | order(name asc){\n    _id,\n    name,\n    "slug": slug.current\n  }\n': BylineAuthorsQueryResult;
+    '\n  *[_type == "author" && _id in $ids]{\n    _id,\n    name,\n    "slug": slug.current,\n    image{\n      ...,\n      \n  "id": asset._ref,\n  "alt": coalesce(alt, caption, asset->altText, asset->originalFilename, "Image-Broken"),\n  "width": asset->metadata.dimensions.width,\n  "height": asset->metadata.dimensions.height,\n  // height/width are required \u2014 projecting only x/y makes @sanity/image-url emit rect=...,NaN,...\n  hotspot {\n    x,\n    y,\n    height,\n    width\n  },\n  crop {\n    bottom,\n    left,\n    right,\n    top\n  }\n\n    }\n  }\n': AuthorsByIdQueryResult;
     '\n    *[_type == "sportSubgrouping"]{\n    _id,\n    _createdAt,\n    _updatedAt,\n    name,\n    shortName,\n    "slug": slug.current,\n    "parentDivisionId": parentClassification->_id,\n    "applicableSports": applicableSports[]->_id\n  }\n': SubdivisionsQueryResult;
     '\n*[_type == "school" && _id in $ids]{\n  _id,\n  name,\n  shortName,\n  abbreviation,\n  \n  image{\n    ...,\n    \n  "id": asset._ref,\n  "alt": coalesce(alt, caption, asset->altText, asset->originalFilename, "Image-Broken"),\n  "width": asset->metadata.dimensions.width,\n  "height": asset->metadata.dimensions.height,\n  // height/width are required \u2014 projecting only x/y makes @sanity/image-url emit rect=...,NaN,...\n  hotspot {\n    x,\n    y,\n    height,\n    width\n  },\n  crop {\n    bottom,\n    left,\n    right,\n    top\n  }\n\n  }\n,\n}\n': SchoolsByIdsQueryResult;
     '\n*[_type == "post" && defined(publishedAt) && (\n  [title, excerpt] match text::query($q) ||\n  pt::text(body) match text::query($q) ||\n  array::intersects(teams[]._ref, *[_type == "school" && [name, shortName, abbreviation, nickname, aliases[]] match text::query($q)]._id) ||\n  array::intersects(conferences[]._ref, *[_type == "conference" && [name, shortName, abbreviation] match text::query($q)]._id) ||\n  array::intersects(tags[]._ref, *[_type == "tag" && name match text::query($q)]._id) ||\n  array::intersects(authors[]._ref, *[_type == "author" && name match text::query($q)]._id) ||\n  players[].ref match text::query($q)\n)] | score(\n  boost(title match text::query($q), 8),\n  boost(array::intersects(teams[]._ref, *[_type == "school" && [name, shortName, abbreviation, nickname, aliases[]] match text::query($q)]._id), 5),\n  boost(players[].ref match text::query($q), 4),\n  boost(excerpt match text::query($q), 3),\n  boost(array::intersects(conferences[]._ref, *[_type == "conference" && [name, shortName, abbreviation] match text::query($q)]._id), 2),\n  boost(array::intersects(tags[]._ref, *[_type == "tag" && name match text::query($q)]._id), 2),\n  boost(array::intersects(authors[]._ref, *[_type == "author" && name match text::query($q)]._id), 2),\n  boost(pt::text(body) match text::query($q), 1)\n) | order(_score desc, publishedAt desc)[0...20]{\n  _id,\n  title,\n  _score,\n  "slug": slug.current,\n  publishedAt,\n  "sportTitle": sport->title\n}': PostsSearchQueryResult;

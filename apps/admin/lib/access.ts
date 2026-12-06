@@ -15,13 +15,21 @@ import { timedStep } from "@/lib/slow-steps";
  * checks it with `requireArea`. Admins (`isAdmin`) get all of them; staff
  * roles get only their own.
  */
-const AREAS = ["admin", "portal", "recruiting", "ballots"] as const;
+const AREAS = [
+  "admin",
+  "portal",
+  "recruiting",
+  "ballots",
+  "brackets",
+  "bowls",
+] as const;
 export type Area = (typeof AREAS)[number];
 
 const ROLE_AREAS: Record<StaffRole, readonly Area[]> = {
   portal: ["portal"],
   recruiting: ["recruiting"],
   ballots: ["ballots"],
+  postseason: ["brackets", "bowls"],
 };
 
 export function areasFor(

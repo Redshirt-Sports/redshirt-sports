@@ -16,6 +16,9 @@ vi.mock("@/components/tweet", () => ({ ReactTweet: () => null }));
 vi.mock("@/components/youtube-embed", () => ({
   YouTubeEmbedComponent: () => null,
 }));
+vi.mock("@/components/bowls/bowl-embed", () => ({
+  BowlEmbed: () => null,
+}));
 vi.mock("@/components/bracket/bracket-embed", () => ({
   BracketEmbed: () => null,
 }));

@@ -171,6 +171,7 @@ export default defineConfig({
             "classification",
             "sportSubgrouping",
             "conference",
+            "bowl",
           ];
           return creatable.filter(
             (option) => !adminOnly.includes(option.templateId),

@@ -11,6 +11,7 @@ import {
 } from "@redshirt-sports/ui/components/sidebar";
 import {
   type Icon,
+  IconBallAmericanFootball,
   IconBinaryTree,
   IconChartBar,
   IconChecklist,
@@ -75,7 +76,13 @@ const NAV_ITEMS: {
     title: "Playoff brackets",
     url: "/brackets",
     icon: IconBinaryTree,
-    area: "admin",
+    area: "brackets",
+  },
+  {
+    title: "Bowl projections",
+    url: "/bowls",
+    icon: IconBallAmericanFootball,
+    area: "bowls",
   },
   { title: "Staff", url: "/staff", icon: IconUserShield, area: "admin" },
   {
