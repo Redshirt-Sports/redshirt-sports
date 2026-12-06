@@ -48,12 +48,18 @@ vi.mock("@/components/bracket/bracket-edition-picker", () => ({
     editions,
     seasons,
     currentHref,
+    editionLabel,
   }: {
     editions: { href: string; label: string }[];
     seasons: { year: number; href: string }[];
     currentHref: string;
+    editionLabel: string;
   }) => (
-    <div data-testid="picker" data-current={currentHref}>
+    <div
+      data-testid="picker"
+      data-current={currentHref}
+      data-label={editionLabel}
+    >
       {seasons.map((season) => `${season.year}=${season.href}`).join(",")}|
       {editions.map((edition) => edition.label).join(",")}
     </div>
@@ -238,6 +244,10 @@ describe("BowlPageView", () => {
       />,
     );
     expect(stat("New since Week 13")).toBe("1");
+    expect(screen.getByTestId("picker")).toHaveAttribute(
+      "data-label",
+      "Projection",
+    );
     // One badge, and the footnote that explains it.
     expect(screen.getAllByText("New")).toHaveLength(2);
     expect(
@@ -261,6 +271,10 @@ describe("BowlPageView", () => {
       />,
     );
     expect(screen.getByText("Bowl schedule")).toBeInTheDocument();
+    expect(screen.getByTestId("picker")).toHaveAttribute(
+      "data-label",
+      "Lineup",
+    );
     expect(
       screen.getByText(/^By Redshirt Sports · Published Dec 1$/),
     ).toBeInTheDocument();

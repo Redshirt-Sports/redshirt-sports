@@ -134,7 +134,9 @@ export function BowlPageView({
                 label: bowlEditionLabel(item),
               }))}
               currentHref={bowlEditionPath(edition)}
-              editionLabel="Projection"
+              editionLabel={
+                edition.kind === "official" ? "Lineup" : "Projection"
+              }
               editionWidth="w-72"
             />
             <BowlShareActions
