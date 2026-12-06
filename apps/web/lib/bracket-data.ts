@@ -40,6 +40,7 @@ const BRACKETS_CACHE_LIFE = {
 
 const EMPTY_STATS: BracketTeamStatsSet = {
   asOf: { pollWeek: null, ratingsWeek: null, ratingsPoolSize: null },
+  coverage: { level: null, games: false },
   teams: {},
 };
 

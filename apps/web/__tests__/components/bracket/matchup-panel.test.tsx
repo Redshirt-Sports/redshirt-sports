@@ -162,6 +162,7 @@ describe("MatchupPanel", () => {
     const view = buildBracketView(FCS_SPEC, bracketSlots(), []);
     renderPanel("final", view, {
       asOf: { pollWeek: null, ratingsWeek: null, ratingsPoolSize: null },
+      coverage: { level: "FCS", games: true },
       teams: {},
     });
     expect(screen.getByText("Date and time TBA")).toBeInTheDocument();
@@ -281,6 +282,59 @@ describe("MatchupPanel", () => {
     renderPanel("r1-16", view, stats);
     expect(rowOf("Top 25").getByText("#9")).toHaveClass("font-semibold");
     expect(screen.queryByRole("link", { name: "Computer ratings" })).toBeNull();
+  });
+
+  it("shows only the poll for a division whose games and ratings aren't tracked", () => {
+    const slots = bracketSlots();
+    for (const slot of slots) {
+      slot.bidLabel = "ACC";
+    }
+    const view = buildBracketView(FCS_SPEC, slots, []);
+    const stats = bracketStats();
+    stats.asOf = { pollWeek: 13, ratingsWeek: null, ratingsPoolSize: null };
+    stats.coverage = { level: "FBS", games: false };
+    for (const team of Object.values(stats.teams)) team.ratings = null;
+    renderPanel("r1-16", view, stats);
+
+    expect(rowOf("Top 25").getByText("#16")).toBeInTheDocument();
+    for (const label of [
+      "Record",
+      "vs. FBS",
+      "Power",
+      "Strength of record",
+      "Strength of schedule",
+    ]) {
+      expect(screen.queryByText(label)).toBeNull();
+    }
+    // Partial games: no records, recent results or rematch claims.
+    expect(screen.queryByText(/6-2/)).toBeNull();
+    expect(screen.queryByText(/last 5/)).toBeNull();
+    expect(screen.queryByText(/Rematch/)).toBeNull();
+    expect(screen.getByText(/Conference matchup/)).toBeInTheDocument();
+  });
+
+  it("hides possible teams' records and the division row when untracked", () => {
+    const view = buildBracketView(FCS_SPEC, bracketSlots(), []);
+    const stats = bracketStats();
+    stats.coverage = { level: null, games: false };
+    renderPanel("r2-1", view, stats);
+    expect(screen.getByText("16. School 16")).toBeInTheDocument();
+    expect(screen.queryByText("6-2")).toBeNull();
+    expect(screen.queryByText(/^vs\. /)).toBeNull();
+
+    stats.coverage = { level: null, games: true };
+    renderPanel("r1-16", view, stats);
+    expect(screen.getAllByText("Record").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/^vs\. (FCS|FBS)$/)).toBeNull();
+  });
+
+  it("labels the division record by the bracket's level", () => {
+    const view = buildBracketView(FCS_SPEC, bracketSlots(), []);
+    const stats = bracketStats();
+    stats.coverage = { level: "FBS", games: true };
+    renderPanel("r1-16", view, stats);
+    expect(rowOf("vs. FBS").getByText("5-1")).toBeInTheDocument();
+    expect(screen.queryByText("vs. FCS")).toBeNull();
   });
 
   it("shows TBA for an undecided game with no host and unknown feeders", () => {

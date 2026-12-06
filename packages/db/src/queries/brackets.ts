@@ -4,6 +4,7 @@ import { primaryDb as db } from "../client";
 import {
   type BracketTeamStats,
   type BracketTeamStatsSet,
+  divisionLevel,
   divisionWinLoss,
   type SeasonGameRow,
   teamResults,
@@ -810,8 +811,10 @@ export async function getBracketTeamStats(
 ): Promise<BracketTeamStatsSet | null> {
   const edition = await getBracketEditionSummary(editionId);
   if (!edition) return null;
+  const level = divisionLevel(edition.divisionSlug);
   const empty: BracketTeamStatsSet = {
     asOf: { pollWeek: null, ratingsWeek: null, ratingsPoolSize: null },
+    coverage: { level, games: false },
     teams: {},
   };
   const slots = await db
@@ -825,7 +828,7 @@ export async function getBracketTeamStats(
     edition.kind === "projection" ? edition.weekNumber : null,
   );
 
-  const [pollWeek, ratingsRun, games] = await Promise.all([
+  const [pollWeek, ratingsRun, gamePool, games] = await Promise.all([
     db
       .select({
         pollId: pollRankingsTable.pollId,
@@ -874,6 +877,19 @@ export async function getBracketTeamStats(
         ),
       )
       .orderBy(desc(ratingRunsTable.throughAt))
+      .limit(1),
+    // Games are synced per pool; public or not, an active pool for this
+    // division means every game its teams played is in the table.
+    db
+      .select({ id: ratingPoolsTable.id })
+      .from(ratingPoolsTable)
+      .where(
+        and(
+          eq(ratingPoolsTable.sportId, edition.sportId),
+          eq(ratingPoolsTable.slug, edition.divisionSlug),
+          eq(ratingPoolsTable.isActive, true),
+        ),
+      )
       .limit(1),
     db
       .select({
@@ -967,7 +983,9 @@ export async function getBracketTeamStats(
     teams[schoolId] = {
       schoolId,
       record: winLoss(results),
-      divisionRecord: divisionWinLoss(results),
+      divisionRecord: level
+        ? divisionWinLoss(results, level)
+        : { wins: 0, losses: 0 },
       poll:
         pollRow?.rank != null && pollRow.rank <= POLL_TOP_RANK
           ? {
@@ -994,6 +1012,7 @@ export async function getBracketTeamStats(
       ratingsWeek: run?.number ?? null,
       ratingsPoolSize: poolSize[0]?.total ?? null,
     },
+    coverage: { level, games: gamePool.length > 0 },
     teams,
   };
 }
