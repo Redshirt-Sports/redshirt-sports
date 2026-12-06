@@ -23,7 +23,7 @@ export type WinLoss = { wins: number; losses: number };
 export type BracketTeamStats = {
   schoolId: string;
   record: WinLoss;
-  /** Against FCS opponents only. */
+  /** Against opponents at the bracket's level only (see `coverage.level`). */
   divisionRecord: WinLoss;
   poll: {
     rank: number;
@@ -47,10 +47,31 @@ type BracketStatsAsOf = {
   ratingsPoolSize: number | null;
 };
 
+/** What the numbers can be trusted for in this bracket's division. */
+type BracketStatsCoverage = {
+  /** The bracket's level ("FCS", "FBS"…), for "vs. FCS"; null when it isn't one. */
+  level: string | null;
+  /**
+   * An active ratings pool syncs this division's games. Without one, the games
+   * table holds only the teams' games against another pool's teams, so records
+   * and results would be partial.
+   */
+  games: boolean;
+};
+
 export type BracketTeamStatsSet = {
   asOf: BracketStatsAsOf;
+  coverage: BracketStatsCoverage;
   teams: Record<string, BracketTeamStats>;
 };
+
+const LEVELS = ["FBS", "FCS", "DII", "DIII"];
+
+/** "fcs" → "FCS"; null for a division slug that isn't a game level. */
+export function divisionLevel(divisionSlug: string | null): string | null {
+  const level = divisionSlug?.toUpperCase() ?? null;
+  return level && LEVELS.includes(level) ? level : null;
+}
 
 /** A final game from the `games` table, either side. */
 export type SeasonGameRow = {
@@ -111,7 +132,7 @@ export function winLoss(results: TeamResult[]): WinLoss {
   return { wins, losses: results.length - wins };
 }
 
-export function divisionWinLoss(results: TeamResult[], level = "FCS"): WinLoss {
+export function divisionWinLoss(results: TeamResult[], level: string): WinLoss {
   return winLoss(results.filter((result) => result.opponentLevel === level));
 }
 

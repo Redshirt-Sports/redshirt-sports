@@ -76,7 +76,9 @@ function PossibleTeams({
       </span>
       {sides.map((side) => {
         const team = side.team!;
-        const record = stats.teams[team.schoolId]?.record;
+        const record = stats.coverage.games
+          ? stats.teams[team.schoolId]?.record
+          : undefined;
         return (
           <span key={team.schoolId} className="flex items-center gap-2">
             <TeamMark
@@ -105,10 +107,13 @@ function PossibleTeams({
 function TeamHeader({
   side,
   stats,
+  showRecord,
   final,
 }: {
   side: BracketSideView;
   stats: BracketTeamStats | undefined;
+  /** False when the division's games aren't synced, so the record is partial. */
+  showRecord: boolean;
   final: boolean;
 }) {
   const team = side.team;
@@ -148,7 +153,10 @@ function TeamHeader({
           </span>
         </div>
         <span className="text-muted-foreground truncate text-xs">
-          {[bidText(side), stats ? formatWinLoss(stats.record) : null]
+          {[
+            bidText(side),
+            stats && showRecord ? formatWinLoss(stats.record) : null,
+          ]
             .filter(Boolean)
             .join(" · ")}
         </span>
@@ -225,9 +233,11 @@ function pct(record: BracketTeamStats["record"]) {
   return games === 0 ? 0 : record.wins / games;
 }
 
+/** Only the rows this division has data for. */
 function comparisonRows(
   a: BracketTeamStats | undefined,
   b: BracketTeamStats | undefined,
+  { asOf, coverage }: Pick<BracketTeamStatsSet, "asOf" | "coverage">,
 ): Row[] {
   const recordBetter =
     a && b && pct(a.record) !== pct(b.record)
@@ -245,24 +255,32 @@ function comparisonRows(
         ? "a"
         : "b"
       : null;
-  return [
-    {
+  const rows: Row[] = [];
+  if (coverage.games) {
+    rows.push({
       label: "Record",
       a: a ? formatWinLoss(a.record) : "—",
       b: b ? formatWinLoss(b.record) : "—",
       better: recordBetter,
-    },
-    {
-      label: "vs. FCS",
-      a: a ? formatWinLoss(a.divisionRecord) : "—",
-      b: b ? formatWinLoss(b.divisionRecord) : "—",
-      better: null,
-    },
-    { label: "Top 25", a: pollA, b: pollB, better: pollBetter },
-    rankRow("Power", a?.ratings?.powerRank, b?.ratings?.powerRank),
-    rankRow("Strength of record", a?.ratings?.sorRank, b?.ratings?.sorRank),
-    rankRow("Strength of schedule", a?.ratings?.sosRank, b?.ratings?.sosRank),
-  ];
+    });
+    if (coverage.level) {
+      rows.push({
+        label: `vs. ${coverage.level}`,
+        a: a ? formatWinLoss(a.divisionRecord) : "—",
+        b: b ? formatWinLoss(b.divisionRecord) : "—",
+        better: null,
+      });
+    }
+  }
+  rows.push({ label: "Top 25", a: pollA, b: pollB, better: pollBetter });
+  if (asOf.ratingsWeek !== null) {
+    rows.push(
+      rankRow("Power", a?.ratings?.powerRank, b?.ratings?.powerRank),
+      rankRow("Strength of record", a?.ratings?.sorRank, b?.ratings?.sorRank),
+      rankRow("Strength of schedule", a?.ratings?.sosRank, b?.ratings?.sosRank),
+    );
+  }
+  return rows;
 }
 
 function resultLine(result: TeamResult) {
@@ -326,13 +344,16 @@ function Notes({
   game,
   a,
   b,
+  games,
 }: {
   game: BracketGameView;
   a: BracketTeamStats | undefined;
   b: BracketTeamStats | undefined;
+  /** The division's games are synced, so a missing rematch means none. */
+  games: boolean;
 }) {
   const notes: string[] = [];
-  if (a && b) {
+  if (a && b && games) {
     for (const result of headToHead(a, b.schoolId)) {
       const winner = teamName((result.won ? game.sideA : game.sideB).team!);
       const high = Math.max(result.teamScore, result.opponentScore);
@@ -401,8 +422,8 @@ export function MatchupPanel({
         ? `${dayFormat.format(game.kickoffAt)}, time TBA`
         : kickoffFormat.format(game.kickoffAt)
       : "Date and time TBA";
-  const rows = comparisonRows(a, b);
-  const { asOf } = stats;
+  const rows = comparisonRows(a, b, stats);
+  const { asOf, coverage } = stats;
 
   return (
     <div className="flex flex-col gap-5">
@@ -424,6 +445,7 @@ export function MatchupPanel({
               <TeamHeader
                 side={side}
                 stats={which === "a" ? a : b}
+                showRecord={coverage.games}
                 final={final}
               />
               {feeder ? <PossibleTeams feeder={feeder} stats={stats} /> : null}
@@ -518,10 +540,14 @@ export function MatchupPanel({
         </section>
       ) : null}
 
-      <Notes game={game} a={a} b={b} />
+      <Notes game={game} a={a} b={b} games={coverage.games} />
 
-      <LastFive side={game.sideA} team={a} />
-      <LastFive side={game.sideB} team={b} />
+      {coverage.games ? (
+        <>
+          <LastFive side={game.sideA} team={a} />
+          <LastFive side={game.sideB} team={b} />
+        </>
+      ) : null}
     </div>
   );
 }

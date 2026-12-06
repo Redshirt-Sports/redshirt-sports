@@ -381,6 +381,8 @@ describe("bracket editions", () => {
       ratingsWeek: null,
       ratingsPoolSize: null,
     });
+    // No pool syncs the fixture division, so its games may be partial.
+    expect(stats?.coverage.games).toBe(false);
     expect(stats?.teams[a]).toMatchObject({
       record: { wins: 1, losses: 1 },
       divisionRecord: { wins: 1, losses: 1 },
@@ -466,6 +468,8 @@ describe("bracket editions", () => {
 
     const hidden = await getBracketTeamStats(edition);
     expect(hidden?.asOf.ratingsWeek).toBeNull();
+    // A private pool still syncs games, so records are complete.
+    expect(hidden?.coverage.games).toBe(true);
     expect(hidden?.teams[school]?.ratings).toBeNull();
 
     await db
@@ -481,6 +485,7 @@ describe("bracket editions", () => {
     const edition = await projection(0);
     await expect(getBracketTeamStats(edition)).resolves.toEqual({
       asOf: { pollWeek: null, ratingsWeek: null, ratingsPoolSize: null },
+      coverage: { level: "FCS", games: false },
       teams: {},
     });
     await expect(getBracketTeamStats("missing")).resolves.toBeNull();
