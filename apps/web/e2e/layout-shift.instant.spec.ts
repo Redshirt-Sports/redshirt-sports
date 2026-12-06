@@ -196,6 +196,7 @@ const STATIC_PATHS = [
   "/college/football/playoffs/fcs/2026",
   "/college/football/playoffs/fcs/2026/projections/week-10",
   "/college/football/playoffs/fcs/builder",
+  "/college/football/bowls",
   "/college/football/transfer-portal",
   "/this-page-does-not-exist",
 ];

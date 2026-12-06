@@ -113,14 +113,7 @@ export function BowlGrid({
                   }
                 : {})}
             />
-          ) : (
-            <span
-              aria-hidden
-              className="flex size-12 shrink-0 items-center justify-center rounded-md bg-muted font-display text-[0.6rem] font-bold uppercase"
-            >
-              Bowl
-            </span>
-          )}
+          ) : null}
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <h3 className="truncate font-display text-xs font-bold tracking-wide text-primary uppercase">
               {game.name}

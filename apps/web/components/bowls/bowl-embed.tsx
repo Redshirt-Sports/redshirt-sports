@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { BowlGrid } from "@/components/bowls/bowl-grid";
+import { BowlSlate } from "@/components/bowls/bowl-slate";
 import {
   bowlEditionLabel,
   bowlEditionPath,
@@ -31,8 +31,8 @@ export async function BowlEmbed({
   };
 
   return (
-    <figure className="not-prose my-8 flex flex-col gap-3 rounded-lg border border-border p-3">
-      <BowlGrid matchups={matchups} className="lg:grid-cols-2" />
+    <figure className="not-prose my-8 flex flex-col gap-4 rounded-lg border border-border p-4">
+      <BowlSlate matchups={matchups} compact />
       <figcaption className="flex flex-wrap items-baseline justify-between gap-2 text-muted-foreground text-sm">
         <span>
           {caption ?? `${edition.year} bowls: ${bowlEditionLabel(edition)}`}

@@ -162,6 +162,74 @@ describe("bowl data", () => {
     expect(withOfficial.edition.author).toBeNull();
   });
 
+  it("marks teams new to a bowl since the writer's previous week", async () => {
+    const week12 = bowlSummary({ id: "projection-12", weekNumber: 12 });
+    const ownWeek13 = bowlSummary({ id: "projection-13-own", weekNumber: 13 });
+    db.getPublishedBowlProjections.mockResolvedValue({
+      official: null,
+      // Another writer's week 13 and an older week of Jane's don't count.
+      projections: [week14, ownWeek13, week13, week12],
+    });
+    db.getPublishedBowlProjection.mockImplementation(async (id: string) => ({
+      projection: [week14, week13, ownWeek13, week12].find(
+        (row) => row.id === id,
+      ),
+      // A bowl nobody has filled yet.
+      games: [game, bowlGame({ id: "game-open", slug: "open" })],
+      picks:
+        id === "projection-14"
+          ? [
+              bowlPick(game.id, "a", bowlTeam("Alabama")),
+              bowlPick(game.id, "b", bowlTeam("Rice")),
+            ]
+          : // Last week Rice was on the other side: still not new.
+            [
+              bowlPick(game.id, "a", bowlTeam("Rice")),
+              bowlPick(game.id, "b", bowlTeam("Tulane")),
+            ],
+    }));
+
+    const model = await loadBowlSeasonPage({ sport: "football", year: "2026" });
+    expect(model.changes?.since.id).toBe("projection-13-own");
+    expect(model.changes?.keys).toEqual([`${game.id}:Alabama`]);
+
+    // The oldest week has nothing to compare with.
+    const first = await loadBowlProjectionPage({
+      sport: "football",
+      year: "2026",
+      author: "jane-doe",
+      week: "week-12",
+    });
+    expect(first.changes).toBeNull();
+  });
+
+  it("compares nothing for the official lineup or a vanished earlier week", async () => {
+    db.getPublishedBowlProjections.mockResolvedValue({
+      official,
+      projections: [week14, bowlSummary({ id: "gone", weekNumber: 13 })],
+    });
+    db.getPublishedBowlProjection.mockImplementation(async (id: string) =>
+      id === "gone"
+        ? null
+        : {
+            projection: [official, week14].find((row) => row.id === id),
+            games: [game],
+            picks,
+          },
+    );
+    await expect(
+      loadBowlSeasonPage({ sport: "football", year: "2026" }),
+    ).resolves.toMatchObject({ changes: null });
+    await expect(
+      loadBowlProjectionPage({
+        sport: "football",
+        year: "2026",
+        author: "jane-doe",
+        week: "week-14",
+      }),
+    ).resolves.toMatchObject({ changes: null });
+  });
+
   it("404s an unknown sport, a bad year, an empty season and a vanished projection", async () => {
     await expect(
       loadBowlSeasonPage({ sport: "mens-basketball", year: "2026" }),

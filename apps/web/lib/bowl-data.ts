@@ -54,7 +54,42 @@ export type BowlPageModel = {
   editions: BowlEdition[];
   /** Seasons with a published projection, newest first. */
   seasons: number[];
+  /**
+   * For a writer's projection: their previous published week, and the teams
+   * new to a bowl since then, as `bowlPickKey`s.
+   */
+  changes: { since: BowlEdition; keys: string[] } | null;
 };
+
+/** Identifies a team in a bowl, whichever side it's on. */
+export function bowlPickKey(seasonGameId: string, schoolId: string) {
+  return `${seasonGameId}:${schoolId}`;
+}
+
+/**
+ * The writer's newest published week before this one, if any. Editions come
+ * newest week first.
+ */
+function previousEdition(edition: BowlEdition, editions: BowlEdition[]) {
+  if (edition.kind !== "projection") return null;
+  const week = Number(edition.weekNumber);
+  return (
+    editions.find(
+      (item) =>
+        item.kind === "projection" &&
+        item.authorSanityId === edition.authorSanityId &&
+        Number(item.weekNumber) < week,
+    ) ?? null
+  );
+}
+
+function picksOf(matchups: BowlMatchup[]) {
+  return matchups.flatMap(({ game, a, b }) =>
+    [a, b].flatMap((pick) =>
+      pick ? [bowlPickKey(game.id, pick.team.schoolId)] : [],
+    ),
+  );
+}
 
 function assertBowlSport(sport: string) {
   if (!(BOWL_SPORTS as readonly string[]).includes(sport)) notFound();
@@ -171,12 +206,28 @@ async function pageFor(
   edition: BowlEdition,
   editions: BowlEdition[],
 ): Promise<BowlPageModel> {
-  const [published, seasons] = await Promise.all([
+  const previous = previousEdition(edition, editions);
+  const [published, seasons, before] = await Promise.all([
     getCachedPublishedBowlProjection(edition.id),
     getCachedBowlSeasons(edition.sportSlug),
+    previous ? getCachedPublishedBowlProjection(previous.id) : null,
   ]);
   if (!published) notFound();
-  return { edition, matchups: published.matchups, editions, seasons };
+  let changes: BowlPageModel["changes"] = null;
+  if (previous && before) {
+    const earlier = new Set(picksOf(before.matchups));
+    changes = {
+      since: previous,
+      keys: picksOf(published.matchups).filter((key) => !earlier.has(key)),
+    };
+  }
+  return {
+    edition,
+    matchups: published.matchups,
+    editions,
+    seasons,
+    changes,
+  };
 }
 
 /**

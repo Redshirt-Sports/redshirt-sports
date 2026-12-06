@@ -142,6 +142,7 @@ export function bowlModel(
     matchups: bowlMatchups(),
     editions: [officialEdition(), edition],
     seasons: [2026, 2025],
+    changes: null,
     ...overrides,
   };
 }
