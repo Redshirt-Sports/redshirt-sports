@@ -75,7 +75,7 @@ function SideCell({
       <div className="flex flex-col gap-1">
         <Picker
           label={team}
-          className="w-52"
+          className="w-full max-w-80 justify-between"
           value={pick.schoolId}
           options={options}
           placeholder="Pick a team"
@@ -92,7 +92,7 @@ function SideCell({
         {pick.schoolId ? (
           <Picker
             label={`Team ${team} replaced`}
-            className="h-7 w-52 text-xs"
+            className="h-7 w-full max-w-80 justify-between text-xs"
             value={pick.replacesSchoolId}
             options={options.filter((option) => option.value !== pick.schoolId)}
             placeholder="Replaces a team that declined…"

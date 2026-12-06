@@ -58,10 +58,10 @@ function BowlRow({ year, row }: { year: number; row: BowlSeasonRow }) {
           ) : null}
         </div>
       </td>
-      <td className="py-2 pr-3">
+      <td className="w-2/5 py-2 pr-3">
         <Input
           aria-label={`${row.shortName} site`}
-          className="h-9 w-56"
+          className="h-8 w-full min-w-56"
           placeholder="Stadium, city"
           value={site}
           onChange={(event) => setSite(event.target.value)}
