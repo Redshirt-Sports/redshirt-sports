@@ -198,6 +198,7 @@ export type BracketEmbed = {
 export type BowlProjectionEmbed = {
   _type: "bowlProjectionEmbed";
   projectionId: string;
+  label?: string;
   caption?: string;
 };
 
@@ -1400,6 +1401,7 @@ export type QueryPostSlugDataResult = {
         _key: string;
         _type: "bowlProjectionEmbed";
         projectionId: string;
+        label?: string;
         caption?: string;
         markDefs: null;
       }
@@ -4268,6 +4270,7 @@ export type RssFeedQueryResult = Array<{
         _key: string;
         _type: "bowlProjectionEmbed";
         projectionId: string;
+        label?: string;
         caption?: string;
         markDefs: null;
       }
@@ -4486,6 +4489,7 @@ export type RssFeedBySportQueryResult = Array<{
         _key: string;
         _type: "bowlProjectionEmbed";
         projectionId: string;
+        label?: string;
         caption?: string;
         markDefs: null;
       }
@@ -4704,6 +4708,7 @@ export type RssFeedBySportAndDivisionQueryResult = Array<{
         _key: string;
         _type: "bowlProjectionEmbed";
         projectionId: string;
+        label?: string;
         caption?: string;
         markDefs: null;
       }
