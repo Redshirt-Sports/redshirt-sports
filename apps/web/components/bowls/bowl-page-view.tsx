@@ -17,9 +17,6 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
 });
 
-/** Edits more than an hour after publishing show as an update. */
-const UPDATE_GRACE_MS = 60 * 60 * 1000;
-
 /**
  * Title, byline, note, article link, season/projection picker, share, and
  * every bowl.
@@ -34,12 +31,13 @@ export function BowlPageView({
 }) {
   const { edition, matchups, editions, seasons } = model;
   const paths = bowlPaths(edition.sportSlug, edition.year);
+  const published = edition.publishedAt
+    ? dateFormat.format(edition.publishedAt)
+    : null;
+  // An edit shows as an update only on a later day than publishing.
   const updated =
-    edition.publishedAt &&
-    edition.updatedAt &&
-    edition.updatedAt.getTime() - edition.publishedAt.getTime() >
-      UPDATE_GRACE_MS
-      ? edition.updatedAt
+    published && edition.updatedAt
+      ? dateFormat.format(edition.updatedAt)
       : null;
   const byline =
     edition.kind === "official" ? "Redshirt Sports" : edition.author?.name;
@@ -68,10 +66,8 @@ export function BowlPageView({
           ) : (
             "By Redshirt Sports"
           )}
-          {edition.publishedAt
-            ? ` · Published ${dateFormat.format(edition.publishedAt)}`
-            : ""}
-          {updated ? ` · Updated ${dateFormat.format(updated)}` : ""}
+          {published ? ` · Published ${published}` : ""}
+          {updated && updated !== published ? ` · Updated ${updated}` : ""}
         </p>
         {edition.publicNote ? (
           <p className="max-w-prose text-sm">{edition.publicNote}</p>

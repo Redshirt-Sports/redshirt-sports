@@ -217,13 +217,20 @@ describe("BowlPageView", () => {
   it("credits Redshirt Sports for the official lineup, with no footnote", () => {
     render(
       <BowlPageView
-        model={bowlModel({ edition: officialEdition(), matchups: [] })}
+        model={bowlModel({
+          edition: {
+            ...officialEdition(),
+            updatedAt: new Date("2026-12-01T23:00:00Z"),
+          },
+          matchups: [],
+        })}
       />,
     );
     expect(screen.getByText("Bowl schedule")).toBeInTheDocument();
     expect(
       screen.getByText(/^By Redshirt Sports · Published Dec 1$/),
     ).toBeInTheDocument();
+    // Edited later the same day: no separate update stamp.
     expect(screen.queryByText(/Updated/)).toBeNull();
     expect(screen.getByTestId("share")).toHaveAttribute(
       "data-filename",
