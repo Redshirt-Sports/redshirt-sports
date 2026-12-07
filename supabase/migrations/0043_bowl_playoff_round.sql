@@ -1,0 +1,2 @@
+ALTER TABLE "bowl_season_games" ADD COLUMN "playoff_round" text;--> statement-breakpoint
+ALTER TABLE "bowl_season_games" ADD CONSTRAINT "bowl_season_games_playoff_round_check" CHECK ("bowl_season_games"."playoff_round" is null or "bowl_season_games"."playoff_round" in ('quarterfinal', 'semifinal'));

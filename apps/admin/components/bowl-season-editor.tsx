@@ -1,10 +1,24 @@
 "use client";
 
+import {
+  BOWL_PLAYOFF_ROUNDS,
+  type BowlPlayoffRound,
+  bowlPlayoffLabel,
+  isBowlPlayoffRound,
+} from "@redshirt-sports/db/bowl-projections";
 import { Button } from "@redshirt-sports/ui/components/button";
 import { Checkbox } from "@redshirt-sports/ui/components/checkbox";
 import { DateTimePicker } from "@redshirt-sports/ui/components/date-time-picker";
 import { Input } from "@redshirt-sports/ui/components/input";
 import { Label } from "@redshirt-sports/ui/components/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@redshirt-sports/ui/components/select";
+import { whenSelected } from "@redshirt-sports/ui/lib/utils";
 import { IconDownload, IconTrash } from "@tabler/icons-react";
 import { useId, useState } from "react";
 
@@ -24,7 +38,17 @@ export type BowlSeasonRow = {
   kickoffAt: string | null;
   kickoffTimeTba: boolean;
   tieIns: string[];
+  playoffRound: BowlPlayoffRound | null;
 };
+
+const NOT_PLAYOFF = "none";
+const ROUND_ITEMS = [
+  { value: NOT_PLAYOFF, label: "Not a playoff game" },
+  ...BOWL_PLAYOFF_ROUNDS.map((value) => ({
+    value,
+    label: bowlPlayoffLabel(value),
+  })),
+];
 
 function BowlRow({ year, row }: { year: number; row: BowlSeasonRow }) {
   const { pending, run } = useAction();
@@ -34,6 +58,7 @@ function BowlRow({ year, row }: { year: number; row: BowlSeasonRow }) {
   const [site, setSite] = useState(row.siteLabel ?? "");
   const [kickoff, setKickoff] = useState(row.kickoffAt ?? "");
   const [timeTba, setTimeTba] = useState(row.kickoffTimeTba);
+  const [round, setRound] = useState(row.playoffRound);
 
   return (
     <tr className="border-b align-top last:border-0" aria-busy={pending}>
@@ -88,6 +113,29 @@ function BowlRow({ year, row }: { year: number; row: BowlSeasonRow }) {
           </div>
         </div>
       </td>
+      <td className="py-2 pr-3">
+        <Select
+          items={ROUND_ITEMS}
+          value={round ?? NOT_PLAYOFF}
+          onValueChange={whenSelected((value: string) =>
+            setRound(isBowlPlayoffRound(value) ? value : null),
+          )}
+        >
+          <SelectTrigger
+            aria-label={`${row.shortName} playoff round`}
+            className="h-8 w-48"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {ROUND_ITEMS.map((item) => (
+              <SelectItem key={item.value} value={item.value}>
+                {item.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </td>
       <td className="py-2">
         <div className="flex gap-1">
           <Button
@@ -104,6 +152,7 @@ function BowlRow({ year, row }: { year: number; row: BowlSeasonRow }) {
                   siteLabel: site || null,
                   kickoffAt: kickoff || null,
                   kickoffTimeTba: timeTba,
+                  playoffRound: round,
                 }),
               )
             }
@@ -167,13 +216,14 @@ export function BowlSeasonEditor({
                 <th className="py-1 pr-3 font-medium">Name, short name</th>
                 <th className="py-1 pr-3 font-medium">Site</th>
                 <th className="py-1 pr-3 font-medium">Kickoff (ET)</th>
+                <th className="py-1 pr-3 font-medium">Playoff</th>
                 <th className="py-1 font-medium" />
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <BowlRow
-                  key={`${row.id}:${row.name}:${row.kickoffAt}`}
+                  key={`${row.id}:${row.name}:${row.kickoffAt}:${row.playoffRound}`}
                   year={year}
                   row={row}
                 />

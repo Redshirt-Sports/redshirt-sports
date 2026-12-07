@@ -1,6 +1,7 @@
 import {
   type BowlMatchup,
   type BowlPick,
+  bowlPlayoffLabel,
   bowlTeamName,
 } from "@redshirt-sports/db/bowl-projections";
 import { cn } from "@redshirt-sports/ui/lib/utils";
@@ -217,6 +218,11 @@ function GameRow({
           <h3 className="font-bold font-display text-primary text-sm uppercase tracking-[0.06em]">
             {game.name}
           </h3>
+          {game.playoffRound ? (
+            <p className="font-semibold text-xs">
+              {bowlPlayoffLabel(game.playoffRound)}
+            </p>
+          ) : null}
           {game.siteLabel ? (
             <p className="text-muted-foreground text-xs">{game.siteLabel}</p>
           ) : null}

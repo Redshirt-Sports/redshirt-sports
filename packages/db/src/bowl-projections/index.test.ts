@@ -3,8 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   type BowlPick,
   type BowlSeasonGame,
+  bowlGamesForKind,
+  bowlPlayoffLabel,
   bowlTeamName,
   buildBowlMatchups,
+  isBowlPlayoffRound,
 } from ".";
 import { bowlInvalidationTags } from "./cache-tags";
 
@@ -24,6 +27,7 @@ function game(
     kickoffAt: kickoffAt ? new Date(kickoffAt) : null,
     kickoffTimeTba: false,
     tieIns: [],
+    playoffRound: null,
   };
 }
 
@@ -108,5 +112,32 @@ describe("bowlInvalidationTags", () => {
         projectionId: "p1",
       }),
     ).toEqual(["bowls", "bowls:football:2026", "bowls:projection:p1"]);
+  });
+});
+
+describe("playoff bowls", () => {
+  const gator = game("gator", "Gator Bowl", null);
+  const sugar = {
+    ...game("sugar", "Sugar Bowl", null),
+    playoffRound: "semifinal" as const,
+  };
+
+  it("leaves them out of a writer's projection only", () => {
+    expect(bowlGamesForKind([gator, sugar], "projection")).toEqual([gator]);
+    expect(bowlGamesForKind([gator, sugar], "official")).toEqual([
+      gator,
+      sugar,
+    ]);
+  });
+
+  it("names the round", () => {
+    expect(bowlPlayoffLabel("quarterfinal")).toBe("CFP Quarterfinal");
+    expect(bowlPlayoffLabel("semifinal")).toBe("CFP Semifinal");
+  });
+
+  it("knows the rounds a bowl can host", () => {
+    expect(isBowlPlayoffRound("semifinal")).toBe(true);
+    expect(isBowlPlayoffRound("final")).toBe(false);
+    expect(isBowlPlayoffRound(null)).toBe(false);
   });
 });

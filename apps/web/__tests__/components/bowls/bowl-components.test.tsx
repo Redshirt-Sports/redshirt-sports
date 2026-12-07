@@ -125,6 +125,21 @@ describe("BowlGrid", () => {
     expect(within(cards[2] as HTMLElement).getAllByText("TBD")).toHaveLength(2);
   });
 
+  it("names the playoff round a bowl hosts", () => {
+    const [citrus] = bowlMatchups();
+    render(
+      <BowlGrid
+        matchups={[
+          {
+            ...citrus!,
+            game: { ...citrus!.game, playoffRound: "quarterfinal" },
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText(/· CFP Quarterfinal ·/)).toBeInTheDocument();
+  });
+
   it("drops links and loads logos at once for the share image", () => {
     render(<BowlGrid matchups={bowlMatchups()} linked={false} eager />);
     expect(screen.queryByRole("link")).toBeNull();
@@ -386,6 +401,18 @@ describe("BowlSlate", () => {
     expect(within(row).getByText("BYU").tagName).toBe("S");
     expect(within(row).getByText("12:00")).toBeInTheDocument();
     expect(within(row).queryByText(/ vs\. /)).toBeNull();
+  });
+
+  it("labels a bowl hosting a playoff game", () => {
+    const [citrus] = bowlMatchups();
+    render(
+      <BowlSlate
+        matchups={[
+          { ...citrus!, game: { ...citrus!.game, playoffRound: "semifinal" } },
+        ]}
+      />,
+    );
+    expect(screen.getByText("CFP Semifinal")).toBeInTheDocument();
   });
 
   it("keeps dates above games in articles, with no links when asked", () => {

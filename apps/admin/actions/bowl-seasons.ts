@@ -1,5 +1,6 @@
 "use server";
 
+import type { BowlPlayoffRound } from "@redshirt-sports/db/bowl-projections";
 import {
   addBowlSeasonGames,
   BowlInputError,
@@ -90,6 +91,7 @@ export async function saveBowlSeasonGameAction(input: {
   siteLabel: string | null;
   kickoffAt: string | null;
   kickoffTimeTba: boolean;
+  playoffRound: BowlPlayoffRound | null;
 }): Promise<ActionResult> {
   await requireArea("admin");
   // A TBA time is stored as noon Eastern, so the day can't slip either way.
@@ -109,6 +111,7 @@ export async function saveBowlSeasonGameAction(input: {
       siteLabel: input.siteLabel?.trim() || null,
       kickoffAt,
       kickoffTimeTba: input.kickoffTimeTba,
+      playoffRound: input.playoffRound,
     });
     refresh(input.year);
     return { ok: true, message: "Bowl saved" };

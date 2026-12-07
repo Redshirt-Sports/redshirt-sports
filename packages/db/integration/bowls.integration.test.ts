@@ -122,9 +122,56 @@ describe("bowl season list", () => {
       siteLabel: null,
       kickoffAt: null,
       kickoffTimeTba: true,
+      playoffRound: null,
     });
     const games = await listBowlSeasonGames(seasonId);
     expect(games.find((game) => game.id === cure)?.kickoffTimeTba).toBe(false);
+  });
+
+  it("leaves a playoff bowl out of writer projections but not the official lineup", async () => {
+    await updateBowlSeasonGame({
+      id: citrus,
+      name: "Cheez-It Citrus Bowl",
+      shortName: "Citrus",
+      siteLabel: null,
+      kickoffAt: null,
+      kickoffTimeTba: false,
+      playoffRound: "quarterfinal",
+    });
+    const id = await projection(0);
+    await expect(pick(id, citrus, "a", school(0))).rejects.toBeInstanceOf(
+      BowlInputError,
+    );
+    const detail = await getBowlProjection(id);
+    expect(detail!.games.map((game) => game.id)).toEqual([cure]);
+
+    const official = await createBowlProjection({
+      seasonId,
+      kind: "official",
+      weekId: null,
+      authorSanityId: null,
+      createdByUserId: "admin",
+    });
+    await pick(official, citrus, "a", school(0));
+    const lineup = await getBowlProjection(official);
+    expect(lineup!.games.map((game) => game.id).sort()).toEqual(
+      [citrus, cure].sort(),
+    );
+    expect(lineup!.picks).toHaveLength(1);
+  });
+
+  it("refuses a playoff round that doesn't exist", async () => {
+    await expect(
+      updateBowlSeasonGame({
+        id: cure,
+        name: "Cure Bowl",
+        shortName: "Cure",
+        siteLabel: null,
+        kickoffAt: null,
+        kickoffTimeTba: false,
+        playoffRound: "final" as never,
+      }),
+    ).rejects.toBeInstanceOf(BowlInputError);
   });
 
   it("won't remove a bowl a published projection fills", async () => {

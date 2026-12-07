@@ -1,13 +1,16 @@
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
-import type {
-  BowlPick,
-  BowlProjectionKind,
-  BowlProjectionStatus,
-  BowlSeasonGame,
-  BowlSide,
-  BowlTeam,
+import {
+  type BowlPick,
+  type BowlPlayoffRound,
+  type BowlProjectionKind,
+  type BowlProjectionStatus,
+  type BowlSeasonGame,
+  type BowlSide,
+  type BowlTeam,
+  bowlGamesForKind,
+  isBowlPlayoffRound,
 } from "../bowl-projections";
 import { primaryDb as db } from "../client";
 import {
@@ -91,6 +94,7 @@ const gameColumns = {
   kickoffAt: bowlSeasonGamesTable.kickoffAt,
   kickoffTimeTba: bowlSeasonGamesTable.kickoffTimeTba,
   tieIns: bowlSeasonGamesTable.tieIns,
+  playoffRound: sql<BowlPlayoffRound | null>`${bowlSeasonGamesTable.playoffRound}`,
 };
 
 /** A season's bowls, in no particular order (see `compareBowlGames`). */
@@ -139,6 +143,7 @@ export async function updateBowlSeasonGame({
   siteLabel,
   kickoffAt,
   kickoffTimeTba,
+  playoffRound,
 }: {
   id: string;
   name: string;
@@ -146,9 +151,13 @@ export async function updateBowlSeasonGame({
   siteLabel: string | null;
   kickoffAt: Date | null;
   kickoffTimeTba: boolean;
+  playoffRound: BowlPlayoffRound | null;
 }) {
   if (!name.trim() || !shortName.trim()) {
     throw new BowlInputError("A bowl needs a name and a short name");
+  }
+  if (playoffRound !== null && !isBowlPlayoffRound(playoffRound)) {
+    throw new BowlInputError("That isn't a playoff round");
   }
   const [row] = await db
     .update(bowlSeasonGamesTable)
@@ -158,6 +167,7 @@ export async function updateBowlSeasonGame({
       siteLabel,
       kickoffAt,
       kickoffTimeTba: kickoffAt !== null && kickoffTimeTba,
+      playoffRound,
       updatedAt: sql`now()`,
     })
     .where(eq(bowlSeasonGamesTable.id, id))
@@ -338,7 +348,15 @@ export async function getBowlProjection(
     listBowlSeasonGames(projection.seasonId),
     picksFor([projection.id]),
   ]);
-  return { projection, games, picks: picks.get(projection.id) ?? [] };
+  const covered = bowlGamesForKind(games, projection.kind);
+  const coveredIds = new Set(covered.map((game) => game.id));
+  return {
+    projection,
+    games: covered,
+    picks: (picks.get(projection.id) ?? []).filter((pick) =>
+      coveredIds.has(pick.seasonGameId),
+    ),
+  };
 }
 
 /**
@@ -412,7 +430,10 @@ export async function createBowlProjection({
 
 async function lockProjection(tx: DbTransaction, projectionId: string) {
   const [row] = await tx
-    .select({ seasonId: bowlProjectionsTable.seasonId })
+    .select({
+      seasonId: bowlProjectionsTable.seasonId,
+      kind: sql<BowlProjectionKind>`${bowlProjectionsTable.kind}`,
+    })
     .from(bowlProjectionsTable)
     .where(eq(bowlProjectionsTable.id, projectionId))
     .for("update")
@@ -451,14 +472,22 @@ export async function setBowlPick({
     throw new BowlInputError("A team can't replace itself");
   }
   return db.transaction(async (tx) => {
-    const { seasonId } = await lockProjection(tx, projectionId);
+    const { seasonId, kind } = await lockProjection(tx, projectionId);
     const [game] = await tx
-      .select({ seasonId: bowlSeasonGamesTable.seasonId })
+      .select({
+        seasonId: bowlSeasonGamesTable.seasonId,
+        playoffRound: gameColumns.playoffRound,
+      })
       .from(bowlSeasonGamesTable)
       .where(eq(bowlSeasonGamesTable.id, seasonGameId))
       .limit(1);
     if (game?.seasonId !== seasonId) {
       throw new BowlInputError("That bowl isn't on this season's list");
+    }
+    if (bowlGamesForKind([game], kind).length === 0) {
+      throw new BowlInputError(
+        "Playoff bowls are projected in the playoff bracket",
+      );
     }
 
     const rows = await tx
