@@ -53,10 +53,13 @@ function SideCell({
   disabled: boolean;
 }) {
   const { pending, run } = useAction();
-  const pick = row[side];
+  // Show the new pick while it saves, not the old one until the refresh.
+  const [draft, setDraft] = useState<SidePick | null>(null);
+  const pick = pending && draft ? draft : row[side];
   const team = `${row.name} team ${side === "a" ? 1 : 2}`;
 
   function save(next: SidePick) {
+    setDraft(next);
     run(
       () =>
         saveBowlPickAction({
@@ -75,12 +78,13 @@ function SideCell({
       <div className="flex flex-col gap-1">
         <Picker
           label={team}
-          className="w-full max-w-80 justify-between"
+          className="w-full justify-between"
           value={pick.schoolId}
           options={options}
           placeholder="Pick a team"
           emptyLabel="Clear"
-          disabled={disabled || pending}
+          // Not disabled while saving: that would drop focus mid-entry.
+          disabled={disabled}
           onChange={(schoolId) =>
             save({
               schoolId,
@@ -89,20 +93,20 @@ function SideCell({
             })
           }
         />
-        {pick.schoolId ? (
-          <Picker
-            label={`Team ${team} replaced`}
-            className="h-7 w-full max-w-80 justify-between text-xs"
-            value={pick.replacesSchoolId}
-            options={options.filter((option) => option.value !== pick.schoolId)}
-            placeholder="Replaces a team that declined…"
-            emptyLabel="Replaces no one"
-            disabled={disabled || pending}
-            onChange={(replacesSchoolId) =>
-              save({ schoolId: pick.schoolId, replacesSchoolId })
-            }
-          />
-        ) : null}
+        {/* Always there, so picking a team doesn't grow the row and push
+            every bowl below it down. */}
+        <Picker
+          label={`Team ${team} replaced`}
+          className="h-7 w-full justify-between text-xs"
+          value={pick.replacesSchoolId}
+          options={options.filter((option) => option.value !== pick.schoolId)}
+          placeholder="Replaces a team that declined…"
+          emptyLabel="Replaces no one"
+          disabled={disabled || !pick.schoolId}
+          onChange={(replacesSchoolId) =>
+            save({ schoolId: pick.schoolId, replacesSchoolId })
+          }
+        />
       </div>
     </td>
   );
@@ -260,7 +264,13 @@ export function BowlProjectionEditor({
           that took the spot and set "Replaces" to the one that declined.
         </p>
         <div className="overflow-x-auto">
-          <table className="w-full text-left">
+          {/* Fixed columns: a longer team name mustn't resize every row. */}
+          <table className="w-full min-w-[44rem] table-fixed text-left">
+            <colgroup>
+              <col className="w-64" />
+              <col />
+              <col />
+            </colgroup>
             <thead className="text-muted-foreground text-xs">
               <tr>
                 <th className="py-1 pr-3 font-medium">Bowl</th>
@@ -270,10 +280,9 @@ export function BowlProjectionEditor({
             </thead>
             <tbody>
               {rows.map((row) => (
-                <tr
-                  key={`${row.seasonGameId}:${row.a.schoolId}:${row.a.replacesSchoolId}:${row.b.schoolId}:${row.b.replacesSchoolId}`}
-                  className="border-b last:border-0"
-                >
+                // Keyed by bowl alone: a save mustn't remount the row and
+                // drop focus from the picker just used.
+                <tr key={row.seasonGameId} className="border-b last:border-0">
                   <td className="py-1.5 pr-3 align-top text-sm">
                     <span className="block font-medium">{row.name}</span>
                     <span className="text-muted-foreground block text-xs">
