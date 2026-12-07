@@ -1,0 +1,1471 @@
+{
+  "header": {
+    "id": "401934096",
+    "competitions": [
+      {
+        "id": "401934096",
+        "date": "2026-11-28T18:00Z",
+        "status": {
+          "type": {
+            "name": "STATUS_FINAL",
+            "state": "post",
+            "completed": true
+          }
+        },
+        "competitors": [
+          {
+            "homeAway": "home",
+            "score": "41",
+            "team": {
+              "id": "155",
+              "abbreviation": "UND"
+            }
+          },
+          {
+            "homeAway": "away",
+            "score": "38",
+            "team": {
+              "id": "304",
+              "abbreviation": "IDST"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "boxscore": {
+    "players": [
+      {
+        "team": {
+          "id": "304",
+          "abbreviation": "IDST"
+        },
+        "statistics": [
+          {
+            "name": "passing",
+            "keys": [
+              "completions/passingAttempts",
+              "passingYards",
+              "yardsPerPassAttempt",
+              "passingTouchdowns",
+              "interceptions",
+              "adjQBR"
+            ],
+            "text": "Idaho State Passing",
+            "labels": ["C/ATT", "YDS", "AVG", "TD", "INT"],
+            "descriptions": [
+              "Completions/Attempts",
+              "Yards",
+              "Yards Per Pass Attempt",
+              "Touchdowns",
+              "Interceptions"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5224050",
+                  "displayName": "Davis Harsin"
+                },
+                "stats": ["28/53", "353", "6.7", "4", "3"]
+              },
+              {
+                "athlete": {
+                  "id": "5296350",
+                  "displayName": "Zedekiah Anahu-Ambrosio"
+                },
+                "stats": ["1/1", "39", "39.0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5405721",
+                  "displayName": "Owen Tomich"
+                },
+                "stats": ["1/1", "8", "8.0", "0", "0"]
+              }
+            ],
+            "totals": ["30/55", "400", "7.3", "4", "3"]
+          },
+          {
+            "name": "rushing",
+            "keys": [
+              "rushingAttempts",
+              "rushingYards",
+              "yardsPerRushAttempt",
+              "rushingTouchdowns",
+              "longRushing"
+            ],
+            "text": "Idaho State Rushing",
+            "labels": ["CAR", "YDS", "AVG", "TD", "LONG"],
+            "descriptions": [
+              "Rushing Attempts",
+              "Yards",
+              "Yards Per Rushing Attempt",
+              "Touchdowns",
+              "Longest Run"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5224055",
+                  "displayName": "Carson Sudbury"
+                },
+                "stats": ["10", "45", "4.5", "0", "16"]
+              },
+              {
+                "athlete": {
+                  "id": "5224050",
+                  "displayName": "Davis Harsin"
+                },
+                "stats": ["11", "42", "3.8", "0", "10"]
+              },
+              {
+                "athlete": {
+                  "id": "5298650",
+                  "displayName": "Collin Lewis"
+                },
+                "stats": ["1", "3", "3.0", "1", "3"]
+              }
+            ],
+            "totals": ["22", "90", "4.1", "1", "16"]
+          },
+          {
+            "name": "receiving",
+            "keys": [
+              "receptions",
+              "receivingYards",
+              "yardsPerReception",
+              "receivingTouchdowns",
+              "longReception"
+            ],
+            "text": "Idaho State Receiving",
+            "labels": ["REC", "YDS", "AVG", "TD", "LONG"],
+            "descriptions": [
+              "Receptions",
+              "Yards",
+              "Yards Per Reception",
+              "Touchdowns",
+              "Longest Reception"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "4833016",
+                  "displayName": "Chedon James"
+                },
+                "stats": ["7", "155", "22.1", "2", "49"]
+              },
+              {
+                "athlete": {
+                  "id": "5085564",
+                  "displayName": "Julian Mason"
+                },
+                "stats": ["9", "128", "14.2", "1", "39"]
+              },
+              {
+                "athlete": {
+                  "id": "5296350",
+                  "displayName": "Zedekiah Anahu-Ambrosio"
+                },
+                "stats": ["5", "46", "9.2", "0", "32"]
+              },
+              {
+                "athlete": {
+                  "id": "5225867",
+                  "displayName": "Tommy Poe"
+                },
+                "stats": ["4", "27", "6.8", "1", "15"]
+              },
+              {
+                "athlete": {
+                  "id": "5405721",
+                  "displayName": "Owen Tomich"
+                },
+                "stats": ["2", "24", "12.0", "0", "19"]
+              },
+              {
+                "athlete": {
+                  "id": "5224050",
+                  "displayName": "Davis Harsin"
+                },
+                "stats": ["2", "15", "7.5", "0", "8"]
+              },
+              {
+                "athlete": {
+                  "id": "5298647",
+                  "displayName": "Simeon Brown"
+                },
+                "stats": ["1", "5", "5.0", "0", "5"]
+              }
+            ],
+            "totals": ["30", "400", "13.3", "4", "49"]
+          },
+          {
+            "name": "fumbles",
+            "keys": ["fumbles", "fumblesLost", "fumblesRecovered"],
+            "text": "Idaho State Fumbles",
+            "labels": ["FUM", "LOST", "REC"],
+            "descriptions": ["Fumbles", "Fumbles Lost", "Fumbles Recovered"],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5220651",
+                  "displayName": "Robert Freeman IV"
+                },
+                "stats": ["1", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5224046",
+                  "displayName": "Brett Spencer"
+                },
+                "stats": ["0", "0", "1"]
+              }
+            ],
+            "totals": ["1", "0", "1"]
+          },
+          {
+            "name": "defensive",
+            "keys": [
+              "totalTackles",
+              "soloTackles",
+              "sacks",
+              "tacklesForLoss",
+              "passesDefended",
+              "hurries",
+              "defensiveTouchdowns"
+            ],
+            "text": "Idaho State Defense",
+            "labels": ["TOT", "SOLO", "SACKS", "TFL", "PD", "QB HUR", "TD"],
+            "descriptions": [
+              "Tackles",
+              "Solo Tackles",
+              "Sacks",
+              "Tackles For Loss",
+              "Passes Defended",
+              "Quarterback Hurries",
+              "Touchdowns"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5158776",
+                  "displayName": "Jacob Perez"
+                },
+                "stats": ["9", "4", "0", "2", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5158758",
+                  "displayName": "Nathan Reynolds"
+                },
+                "stats": ["8", "5", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5298630",
+                  "displayName": "Parker Graham"
+                },
+                "stats": ["7", "6", "0", "2", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5160734",
+                  "displayName": "Troy Wilkey"
+                },
+                "stats": ["7", "4", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5085555",
+                  "displayName": "Zion To'oto'o"
+                },
+                "stats": ["4", "3", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5298616",
+                  "displayName": "TreShawn Shorty"
+                },
+                "stats": ["3", "3", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5224081",
+                  "displayName": "Frank Kissick"
+                },
+                "stats": ["3", "1", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5165057",
+                  "displayName": "Bronson Childs"
+                },
+                "stats": ["2", "2", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5444160",
+                  "displayName": "Junior Kaufusi"
+                },
+                "stats": ["2", "2", "0", "1", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5084707",
+                  "displayName": "Junior Damuni"
+                },
+                "stats": ["2", "1", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5282364",
+                  "displayName": "Trehsyn Fesili"
+                },
+                "stats": ["2", "0", "0", "0", "0", "1", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5298626",
+                  "displayName": "Porter Lee"
+                },
+                "stats": ["2", "0", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5305772",
+                  "displayName": "Jaxin Patterson"
+                },
+                "stats": ["2", "0", "0", "0.5", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5219665",
+                  "displayName": "Sani Tuala"
+                },
+                "stats": ["1", "1", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5220631",
+                  "displayName": "Grant Hessler"
+                },
+                "stats": ["1", "1", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5224048",
+                  "displayName": "Jackson Daniels"
+                },
+                "stats": ["1", "1", "0", "0", "3", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5298613",
+                  "displayName": "Jackson Irwin"
+                },
+                "stats": ["1", "1", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5405708",
+                  "displayName": "Tiwan Jones"
+                },
+                "stats": ["1", "1", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5121588",
+                  "displayName": "Gabe Tahir"
+                },
+                "stats": ["1", "0", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5298632",
+                  "displayName": "Elijah Anderson"
+                },
+                "stats": ["1", "0", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5298633",
+                  "displayName": "Ryder Holt"
+                },
+                "stats": ["1", "0", "0", "0", "1", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5298650",
+                  "displayName": "Collin Lewis"
+                },
+                "stats": ["1", "0", "0", "0.5", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5158795",
+                  "displayName": "Beau Jaques"
+                },
+                "stats": ["0", "0", "0", "0", "0", "1", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5405706",
+                  "displayName": "Nate Abbott"
+                },
+                "stats": ["0", "0", "0", "0", "0", "1", "0"]
+              }
+            ],
+            "totals": ["62", "36", "0", "6", "4", "3", "0"]
+          },
+          {
+            "name": "interceptions",
+            "keys": [
+              "interceptions",
+              "interceptionYards",
+              "interceptionTouchdowns"
+            ],
+            "text": "Idaho State Interceptions",
+            "labels": ["INT", "YDS", "TD"],
+            "descriptions": ["Interceptions", "Yards", "Touchdowns"],
+            "athletes": [],
+            "totals": []
+          },
+          {
+            "name": "kickReturns",
+            "keys": [
+              "kickReturns",
+              "kickReturnYards",
+              "yardsPerKickReturn",
+              "longKickReturn",
+              "kickReturnTouchdowns"
+            ],
+            "text": "Idaho State Kick Returns",
+            "labels": ["NO", "YDS", "AVG", "LONG", "TD"],
+            "descriptions": [
+              "Kick Returns",
+              "Yards",
+              "Yards Per Kick Return",
+              "Longest Kick Return",
+              "Touchdowns"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5220651",
+                  "displayName": "Robert Freeman IV"
+                },
+                "stats": ["3", "52", "17.3", "28", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5405721",
+                  "displayName": "Owen Tomich"
+                },
+                "stats": ["3", "52", "17.3", "24", "0"]
+              }
+            ],
+            "totals": ["6", "104", "17.3", "28", "0"]
+          },
+          {
+            "name": "puntReturns",
+            "keys": [
+              "puntReturns",
+              "puntReturnYards",
+              "yardsPerPuntReturn",
+              "longPuntReturn",
+              "puntReturnTouchdowns"
+            ],
+            "text": "Idaho State Punt Returns",
+            "labels": ["NO", "YDS", "AVG", "LONG", "TD"],
+            "descriptions": [
+              "Punt Returns",
+              "Yards",
+              "Yards Per Punt Return",
+              "Longest Punt Return",
+              "Touchdowns"
+            ],
+            "athletes": [],
+            "totals": []
+          },
+          {
+            "name": "kicking",
+            "keys": [
+              "fieldGoalsMade/fieldGoalAttempts",
+              "fieldGoalPct",
+              "longFieldGoalMade",
+              "extraPointsMade/extraPointAttempts",
+              "totalKickingPoints"
+            ],
+            "text": "Idaho State Kicking",
+            "labels": ["FG", "PCT", "LONG", "XP", "PTS"],
+            "descriptions": [
+              "Field Goals Made/Attempts",
+              "Field Goal Percentage",
+              "Longest Field Goal Made",
+              "Extra Points Made/Attempts",
+              "Kicking Points"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5224056",
+                  "displayName": "Mason Lindberg"
+                },
+                "stats": ["1/1", "100.0", "30", "5/5", "8"]
+              }
+            ],
+            "totals": ["1/1", "100.0", "30", "5/5", "8"]
+          },
+          {
+            "name": "punting",
+            "keys": [
+              "punts",
+              "puntYards",
+              "grossAvgPuntYards",
+              "touchbacks",
+              "puntsInside20",
+              "longPunt"
+            ],
+            "text": "Idaho State Punting",
+            "labels": ["NO", "YDS", "AVG", "TB", "In 20", "LONG"],
+            "descriptions": [
+              "Punts",
+              "Yards",
+              "Average Punt Yards",
+              "Touchbacks",
+              "Punts Inside 20",
+              "Longest Punt"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5444153",
+                  "displayName": "Sam Buck"
+                },
+                "stats": ["5", "184", "36.8", "0", "0", "47"]
+              },
+              {
+                "athlete": {
+                  "id": "5405714",
+                  "displayName": "Jordan Rucker"
+                },
+                "stats": ["1", "44", "44.0", "0", "1", "44"]
+              }
+            ],
+            "totals": ["6", "228", "38.0", "0", "1", "47"]
+          }
+        ],
+        "displayOrder": 1
+      },
+      {
+        "team": {
+          "id": "155",
+          "abbreviation": "UND"
+        },
+        "statistics": [
+          {
+            "name": "passing",
+            "keys": [
+              "completions/passingAttempts",
+              "passingYards",
+              "yardsPerPassAttempt",
+              "passingTouchdowns",
+              "interceptions",
+              "adjQBR"
+            ],
+            "text": "North Dakota Passing",
+            "labels": ["C/ATT", "YDS", "AVG", "TD", "INT"],
+            "descriptions": [
+              "Completions/Attempts",
+              "Yards",
+              "Yards Per Pass Attempt",
+              "Touchdowns",
+              "Interceptions"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5155528",
+                  "displayName": "Jerry Kaminski"
+                },
+                "stats": ["14/27", "236", "8.7", "2", "0"]
+              }
+            ],
+            "totals": ["14/27", "236", "8.7", "2", "0"]
+          },
+          {
+            "name": "rushing",
+            "keys": [
+              "rushingAttempts",
+              "rushingYards",
+              "yardsPerRushAttempt",
+              "rushingTouchdowns",
+              "longRushing"
+            ],
+            "text": "North Dakota Rushing",
+            "labels": ["CAR", "YDS", "AVG", "TD", "LONG"],
+            "descriptions": [
+              "Rushing Attempts",
+              "Yards",
+              "Yards Per Rushing Attempt",
+              "Touchdowns",
+              "Longest Run"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5301479",
+                  "displayName": "Charles Langama"
+                },
+                "stats": ["19", "234", "12.3", "3", "66"]
+              },
+              {
+                "athlete": {
+                  "id": "5155528",
+                  "displayName": "Jerry Kaminski"
+                },
+                "stats": ["9", "71", "7.9", "0", "19"]
+              },
+              {
+                "athlete": {
+                  "id": "5227709",
+                  "displayName": "Matt Lawson"
+                },
+                "stats": ["12", "25", "2.1", "0", "11"]
+              },
+              {
+                "athlete": {
+                  "id": "-6907",
+                  "displayName": " Team"
+                },
+                "stats": ["2", "-2", "-1.0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "4920196",
+                  "displayName": "Javance Tupou'ata-Johnson"
+                },
+                "stats": ["2", "-3", "-1.5", "0", "0"]
+              }
+            ],
+            "totals": ["44", "325", "7.4", "3", "66"]
+          },
+          {
+            "name": "receiving",
+            "keys": [
+              "receptions",
+              "receivingYards",
+              "yardsPerReception",
+              "receivingTouchdowns",
+              "longReception"
+            ],
+            "text": "North Dakota Receiving",
+            "labels": ["REC", "YDS", "AVG", "TD", "LONG"],
+            "descriptions": [
+              "Receptions",
+              "Yards",
+              "Yards Per Reception",
+              "Touchdowns",
+              "Longest Reception"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5227872",
+                  "displayName": "Deng Deng"
+                },
+                "stats": ["3", "86", "28.7", "1", "61"]
+              },
+              {
+                "athlete": {
+                  "id": "5296471",
+                  "displayName": "Cameron Weir"
+                },
+                "stats": ["2", "64", "32.0", "1", "64"]
+              },
+              {
+                "athlete": {
+                  "id": "5155530",
+                  "displayName": "Korey Tai"
+                },
+                "stats": ["2", "55", "27.5", "0", "51"]
+              },
+              {
+                "athlete": {
+                  "id": "5227709",
+                  "displayName": "Matt Lawson"
+                },
+                "stats": ["4", "27", "6.8", "0", "8"]
+              },
+              {
+                "athlete": {
+                  "id": "5193304",
+                  "displayName": "Hunter Kallstrom"
+                },
+                "stats": ["1", "2", "2.0", "0", "2"]
+              },
+              {
+                "athlete": {
+                  "id": "5301479",
+                  "displayName": "Charles Langama"
+                },
+                "stats": ["1", "1", "1.0", "0", "1"]
+              },
+              {
+                "athlete": {
+                  "id": "5329706",
+                  "displayName": "James Jones"
+                },
+                "stats": ["1", "1", "1.0", "0", "1"]
+              }
+            ],
+            "totals": ["14", "236", "16.9", "2", "64"]
+          },
+          {
+            "name": "fumbles",
+            "keys": ["fumbles", "fumblesLost", "fumblesRecovered"],
+            "text": "North Dakota Fumbles",
+            "labels": ["FUM", "LOST", "REC"],
+            "descriptions": ["Fumbles", "Fumbles Lost", "Fumbles Recovered"],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5296471",
+                  "displayName": "Cameron Weir"
+                },
+                "stats": ["1", "1", "0"]
+              }
+            ],
+            "totals": ["1", "1", "0"]
+          },
+          {
+            "name": "defensive",
+            "keys": [
+              "totalTackles",
+              "soloTackles",
+              "sacks",
+              "tacklesForLoss",
+              "passesDefended",
+              "hurries",
+              "defensiveTouchdowns"
+            ],
+            "text": "North Dakota Defense",
+            "labels": ["TOT", "SOLO", "SACKS", "TFL", "PD", "QB HUR", "TD"],
+            "descriptions": [
+              "Tackles",
+              "Solo Tackles",
+              "Sacks",
+              "Tackles For Loss",
+              "Passes Defended",
+              "Quarterback Hurries",
+              "Touchdowns"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5301483",
+                  "displayName": "Evan Kludt"
+                },
+                "stats": ["8", "7", "0", "0", "3", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5155527",
+                  "displayName": "Tyler Erkman"
+                },
+                "stats": ["5", "4", "0", "0", "1", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5228032",
+                  "displayName": "Micheal Devereaux"
+                },
+                "stats": ["5", "4", "0", "0", "0", "1", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5301477",
+                  "displayName": "Grant Tylutki"
+                },
+                "stats": ["5", "4", "0", "0", "1", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5438812",
+                  "displayName": "Mason McFarland"
+                },
+                "stats": ["5", "4", "0", "0", "1", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5227873",
+                  "displayName": "Sam Ostrenga"
+                },
+                "stats": ["5", "3", "0", "0.5", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5155537",
+                  "displayName": "Ethan Boll"
+                },
+                "stats": ["3", "3", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5222072",
+                  "displayName": "Ben Kamara"
+                },
+                "stats": ["3", "3", "0", "0", "3", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5155551",
+                  "displayName": "Kaden Vig"
+                },
+                "stats": ["3", "2", "1", "1", "0", "1", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5155535",
+                  "displayName": "Lance Rucker"
+                },
+                "stats": ["3", "2", "0", "0", "0", "3", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5438824",
+                  "displayName": "Ethan Headings"
+                },
+                "stats": ["2", "2", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5155552",
+                  "displayName": "Braden Mohr"
+                },
+                "stats": ["2", "1", "1", "1.5", "3", "2", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5083544",
+                  "displayName": "Tyler Henry"
+                },
+                "stats": ["2", "1", "0", "1", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5438827",
+                  "displayName": "Nate Appleget"
+                },
+                "stats": ["2", "1", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5141798",
+                  "displayName": "Mason Miller"
+                },
+                "stats": ["1", "1", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5162524",
+                  "displayName": "Marquis Edmond"
+                },
+                "stats": ["1", "1", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5227879",
+                  "displayName": "Henry Theobald"
+                },
+                "stats": ["1", "1", "0", "0", "0", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5229449",
+                  "displayName": "Kylyn Macklin"
+                },
+                "stats": ["0", "0", "0", "0", "0", "1", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5301488",
+                  "displayName": "Brody Thornton"
+                },
+                "stats": ["0", "0", "0", "0", "0", "1", "0"]
+              }
+            ],
+            "totals": ["56", "44", "2", "4", "12", "9", "0"]
+          },
+          {
+            "name": "interceptions",
+            "keys": [
+              "interceptions",
+              "interceptionYards",
+              "interceptionTouchdowns"
+            ],
+            "text": "North Dakota Interceptions",
+            "labels": ["INT", "YDS", "TD"],
+            "descriptions": ["Interceptions", "Yards", "Touchdowns"],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5222072",
+                  "displayName": "Ben Kamara"
+                },
+                "stats": ["1", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5227873",
+                  "displayName": "Sam Ostrenga"
+                },
+                "stats": ["1", "0", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5301483",
+                  "displayName": "Evan Kludt"
+                },
+                "stats": ["1", "0", "0"]
+              }
+            ],
+            "totals": ["3", "0", "0"]
+          },
+          {
+            "name": "kickReturns",
+            "keys": [
+              "kickReturns",
+              "kickReturnYards",
+              "yardsPerKickReturn",
+              "longKickReturn",
+              "kickReturnTouchdowns"
+            ],
+            "text": "North Dakota Kick Returns",
+            "labels": ["NO", "YDS", "AVG", "LONG", "TD"],
+            "descriptions": [
+              "Kick Returns",
+              "Yards",
+              "Yards Per Kick Return",
+              "Longest Kick Return",
+              "Touchdowns"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5227709",
+                  "displayName": "Matt Lawson"
+                },
+                "stats": ["2", "70", "35.0", "51", "0"]
+              },
+              {
+                "athlete": {
+                  "id": "5301479",
+                  "displayName": "Charles Langama"
+                },
+                "stats": ["2", "49", "24.5", "27", "0"]
+              }
+            ],
+            "totals": ["4", "119", "29.8", "51", "0"]
+          },
+          {
+            "name": "puntReturns",
+            "keys": [
+              "puntReturns",
+              "puntReturnYards",
+              "yardsPerPuntReturn",
+              "longPuntReturn",
+              "puntReturnTouchdowns"
+            ],
+            "text": "North Dakota Punt Returns",
+            "labels": ["NO", "YDS", "AVG", "LONG", "TD"],
+            "descriptions": [
+              "Punt Returns",
+              "Yards",
+              "Yards Per Punt Return",
+              "Longest Punt Return",
+              "Touchdowns"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5296471",
+                  "displayName": "Cameron Weir"
+                },
+                "stats": ["1", "5", "5.0", "5", "0"]
+              }
+            ],
+            "totals": ["1", "5", "5.0", "5", "0"]
+          },
+          {
+            "name": "kicking",
+            "keys": [
+              "fieldGoalsMade/fieldGoalAttempts",
+              "fieldGoalPct",
+              "longFieldGoalMade",
+              "extraPointsMade/extraPointAttempts",
+              "totalKickingPoints"
+            ],
+            "text": "North Dakota Kicking",
+            "labels": ["FG", "PCT", "LONG", "XP", "PTS"],
+            "descriptions": [
+              "Field Goals Made/Attempts",
+              "Field Goal Percentage",
+              "Longest Field Goal Made",
+              "Extra Points Made/Attempts",
+              "Kicking Points"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5227878",
+                  "displayName": "Kenten Laughman"
+                },
+                "stats": ["2/2", "100.0", "43", "5/5", "11"]
+              }
+            ],
+            "totals": ["2/2", "100.0", "43", "5/5", "11"]
+          },
+          {
+            "name": "punting",
+            "keys": [
+              "punts",
+              "puntYards",
+              "grossAvgPuntYards",
+              "touchbacks",
+              "puntsInside20",
+              "longPunt"
+            ],
+            "text": "North Dakota Punting",
+            "labels": ["NO", "YDS", "AVG", "TB", "In 20", "LONG"],
+            "descriptions": [
+              "Punts",
+              "Yards",
+              "Average Punt Yards",
+              "Touchbacks",
+              "Punts Inside 20",
+              "Longest Punt"
+            ],
+            "athletes": [
+              {
+                "athlete": {
+                  "id": "5087217",
+                  "displayName": "Luke Silvernale"
+                },
+                "stats": ["5", "209", "41.8", "0", "4", "46"]
+              }
+            ],
+            "totals": ["5", "209", "41.8", "0", "4", "46"]
+          }
+        ],
+        "displayOrder": 2
+      }
+    ],
+    "teams": [
+      {
+        "team": {
+          "id": "304"
+        },
+        "statistics": [
+          {
+            "name": "firstDowns",
+            "displayValue": "24",
+            "value": 24.0,
+            "label": "1st Downs"
+          },
+          {
+            "name": "thirdDownEff",
+            "displayValue": "7-16",
+            "value": 0.4375,
+            "label": "3rd down efficiency"
+          },
+          {
+            "name": "fourthDownEff",
+            "displayValue": "2-2",
+            "value": 1,
+            "label": "4th down efficiency"
+          },
+          {
+            "name": "totalYards",
+            "displayValue": "490",
+            "value": "-",
+            "label": "Total Yards"
+          },
+          {
+            "name": "netPassingYards",
+            "displayValue": "400",
+            "value": 400.0,
+            "label": "Passing"
+          },
+          {
+            "name": "completionAttempts",
+            "displayValue": "30/55",
+            "value": "-",
+            "label": "Comp/Att"
+          },
+          {
+            "name": "yardsPerPass",
+            "displayValue": "7.3",
+            "value": 7.273,
+            "label": "Yards per pass"
+          },
+          {
+            "name": "rushingYards",
+            "displayValue": "90",
+            "value": 90.0,
+            "label": "Rushing"
+          },
+          {
+            "name": "rushingAttempts",
+            "displayValue": "22",
+            "value": 22.0,
+            "label": "Rushing Attempts"
+          },
+          {
+            "name": "yardsPerRushAttempt",
+            "displayValue": "4.1",
+            "value": 4.091,
+            "label": "Yards per rush"
+          },
+          {
+            "name": "totalPenaltiesYards",
+            "displayValue": "9-77",
+            "value": "-",
+            "label": "Penalties"
+          },
+          {
+            "name": "turnovers",
+            "displayValue": "3",
+            "value": "-",
+            "label": "Turnovers"
+          },
+          {
+            "name": "fumblesLost",
+            "displayValue": "0",
+            "value": 0.0,
+            "label": "Fumbles lost"
+          },
+          {
+            "name": "interceptions",
+            "displayValue": "3",
+            "value": 3.0,
+            "label": "Interceptions thrown"
+          },
+          {
+            "name": "possessionTime",
+            "displayValue": "30:57",
+            "value": 1857,
+            "label": "Possession"
+          }
+        ]
+      },
+      {
+        "team": {
+          "id": "155"
+        },
+        "statistics": [
+          {
+            "name": "firstDowns",
+            "displayValue": "19",
+            "value": 19.0,
+            "label": "1st Downs"
+          },
+          {
+            "name": "thirdDownEff",
+            "displayValue": "5-14",
+            "value": 0.3571428571,
+            "label": "3rd down efficiency"
+          },
+          {
+            "name": "fourthDownEff",
+            "displayValue": "1-3",
+            "value": 0.3333333333,
+            "label": "4th down efficiency"
+          },
+          {
+            "name": "totalYards",
+            "displayValue": "561",
+            "value": "-",
+            "label": "Total Yards"
+          },
+          {
+            "name": "netPassingYards",
+            "displayValue": "236",
+            "value": 236.0,
+            "label": "Passing"
+          },
+          {
+            "name": "completionAttempts",
+            "displayValue": "14/27",
+            "value": "-",
+            "label": "Comp/Att"
+          },
+          {
+            "name": "yardsPerPass",
+            "displayValue": "8.7",
+            "value": 8.741,
+            "label": "Yards per pass"
+          },
+          {
+            "name": "rushingYards",
+            "displayValue": "325",
+            "value": 325.0,
+            "label": "Rushing"
+          },
+          {
+            "name": "rushingAttempts",
+            "displayValue": "44",
+            "value": 44.0,
+            "label": "Rushing Attempts"
+          },
+          {
+            "name": "yardsPerRushAttempt",
+            "displayValue": "7.4",
+            "value": 7.386,
+            "label": "Yards per rush"
+          },
+          {
+            "name": "totalPenaltiesYards",
+            "displayValue": "5-55",
+            "value": "-",
+            "label": "Penalties"
+          },
+          {
+            "name": "turnovers",
+            "displayValue": "1",
+            "value": "-",
+            "label": "Turnovers"
+          },
+          {
+            "name": "fumblesLost",
+            "displayValue": "1",
+            "value": 1.0,
+            "label": "Fumbles lost"
+          },
+          {
+            "name": "interceptions",
+            "displayValue": "0",
+            "value": 0.0,
+            "label": "Interceptions thrown"
+          },
+          {
+            "name": "possessionTime",
+            "displayValue": "29:03",
+            "value": 1743,
+            "label": "Possession"
+          }
+        ]
+      }
+    ]
+  },
+  "scoringPlays": [
+    {
+      "id": "40193409657",
+      "type": {
+        "abbreviation": "TD"
+      },
+      "text": "Tommy Poe 15 Yd pass from Davis Harsin (Mason Lindberg Kick)",
+      "team": {
+        "id": "304"
+      },
+      "period": {
+        "number": 1
+      },
+      "clock": {
+        "displayValue": "9:54"
+      }
+    },
+    {
+      "id": "401934096173",
+      "type": {
+        "abbreviation": "TD"
+      },
+      "text": "Charles Langama 55 Yd Run (Kenten Laughman Kick)",
+      "team": {
+        "id": "155"
+      },
+      "period": {
+        "number": 1
+      },
+      "clock": {
+        "displayValue": "1:34"
+      }
+    },
+    {
+      "id": "401934096212",
+      "type": {
+        "abbreviation": "TD"
+      },
+      "text": "Collin Lewis 3 Yd Run (Mason Lindberg Kick)",
+      "team": {
+        "id": "304"
+      },
+      "period": {
+        "number": 2
+      },
+      "clock": {
+        "displayValue": "14:55"
+      }
+    },
+    {
+      "id": "401934096234",
+      "type": {
+        "abbreviation": "TD"
+      },
+      "text": "Cameron Weir 64 Yd pass from Jerry Kaminski (Kenten Laughman Kick)",
+      "team": {
+        "id": "155"
+      },
+      "period": {
+        "number": 2
+      },
+      "clock": {
+        "displayValue": "13:57"
+      }
+    },
+    {
+      "id": "401934096311",
+      "type": {
+        "abbreviation": "FG"
+      },
+      "text": "Kenten Laughman 24 Yd Field Goal  ",
+      "team": {
+        "id": "155"
+      },
+      "period": {
+        "number": 2
+      },
+      "clock": {
+        "displayValue": "7:27"
+      }
+    },
+    {
+      "id": "401934096363",
+      "type": {
+        "abbreviation": "FG"
+      },
+      "text": "Mason Lindberg 30 Yd Field Goal  ",
+      "team": {
+        "id": "304"
+      },
+      "period": {
+        "number": 2
+      },
+      "clock": {
+        "displayValue": "2:14"
+      }
+    },
+    {
+      "id": "401934096451",
+      "type": {
+        "abbreviation": "FG"
+      },
+      "text": "Kenten Laughman 43 Yd Field Goal ",
+      "team": {
+        "id": "155"
+      },
+      "period": {
+        "number": 2
+      },
+      "clock": {
+        "displayValue": "0:00"
+      }
+    },
+    {
+      "id": "401934096489",
+      "type": {
+        "abbreviation": "TD"
+      },
+      "text": "Deng Deng 61 Yd pass from Jerry Kaminski (Kenten Laughman Kick)",
+      "team": {
+        "id": "155"
+      },
+      "period": {
+        "number": 3
+      },
+      "clock": {
+        "displayValue": "12:37"
+      }
+    },
+    {
+      "id": "401934096610",
+      "type": {
+        "abbreviation": "TD"
+      },
+      "text": "Julian Mason 32 Yd pass from Davis Harsin (Mason Lindberg Kick)",
+      "team": {
+        "id": "304"
+      },
+      "period": {
+        "number": 3
+      },
+      "clock": {
+        "displayValue": "2:39"
+      }
+    },
+    {
+      "id": "401934096628",
+      "type": {
+        "abbreviation": "TD"
+      },
+      "text": "Charles Langama 66 Yd Run (Kenten Laughman Kick)",
+      "team": {
+        "id": "155"
+      },
+      "period": {
+        "number": 3
+      },
+      "clock": {
+        "displayValue": "1:50"
+      }
+    },
+    {
+      "id": "401934096747",
+      "type": {
+        "abbreviation": "TD"
+      },
+      "text": "Chedon James 49 Yd pass from Davis Harsin (Mason Lindberg Kick)",
+      "team": {
+        "id": "304"
+      },
+      "period": {
+        "number": 4
+      },
+      "clock": {
+        "displayValue": "8:42"
+      }
+    },
+    {
+      "id": "401934096777",
+      "type": {
+        "abbreviation": "TD"
+      },
+      "text": "Charles Langama 47 Yd Run (Kenten Laughman Kick)",
+      "team": {
+        "id": "155"
+      },
+      "period": {
+        "number": 4
+      },
+      "clock": {
+        "displayValue": "5:34"
+      }
+    },
+    {
+      "id": "401934096840",
+      "type": {
+        "abbreviation": "TD"
+      },
+      "text": "Chedon James 26 Yd pass from Davis Harsin (Mason Lindberg Kick)",
+      "team": {
+        "id": "304"
+      },
+      "period": {
+        "number": 4
+      },
+      "clock": {
+        "displayValue": "2:16"
+      }
+    }
+  ]
+}

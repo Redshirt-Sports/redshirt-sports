@@ -41,6 +41,21 @@ describe("handleAuthProxy", () => {
     expect(protect).toHaveBeenCalled();
   });
 
+  it.each(["/fantasy", "/fantasy/leagues/abc/lineup"])(
+    "calls protect for %s",
+    async (path) => {
+      const { auth, protect } = createAuth({ userId: "user-1" });
+      await handleAuthProxy(auth, makeRequest(path));
+      expect(protect).toHaveBeenCalled();
+    },
+  );
+
+  it("does not treat lookalike paths as fantasy", async () => {
+    const { auth, protect } = createAuth({ userId: "user-1" });
+    await handleAuthProxy(auth, makeRequest("/fantasyland"));
+    expect(protect).not.toHaveBeenCalled();
+  });
+
   it("does not call protect for /onboarding", async () => {
     const { auth, protect } = createAuth({
       userId: "user-1",
@@ -80,6 +95,29 @@ describe("handleAuthProxy", () => {
     expect(res?.headers.get("location")).toContain("/onboarding");
     expect(res?.headers.get("location")).toContain("redirect_url=");
   });
+
+  it.each(["/vote", "/api/vote/ballot"])(
+    "asks for onboarding before voting at %s",
+    async (path) => {
+      const { auth } = createAuth({
+        userId: "user-1",
+        onboardingComplete: false,
+      });
+      const res = await handleAuthProxy(auth, makeRequest(path));
+      expect(res?.headers.get("location")).toContain("/onboarding");
+    },
+  );
+
+  it.each(["/fantasy", "/fantasy/leagues/abc", "/players/jalen-brooks-12"])(
+    "never sends someone who isn't voting to onboarding (%s)",
+    async (path) => {
+      const { auth } = createAuth({
+        userId: "user-1",
+        onboardingComplete: false,
+      });
+      expect(await handleAuthProxy(auth, makeRequest(path))).toBeUndefined();
+    },
+  );
 
   it("does not redirect non-voters at middleware (poll access is page/API)", async () => {
     // No isVoter check — assigned voters and non-voters alike pass middleware

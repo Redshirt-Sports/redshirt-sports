@@ -127,26 +127,58 @@ export const weeklyFinalRankings = pgTable(
   ],
 );
 
-export const usersTable = pgTable(
-  "users_table",
+/**
+ * Everyone with an account who has done something here: voters, staff, fantasy
+ * players, bracket entrants. Only what other tables join on and pages show;
+ * Clerk owns the account itself (email, sign-in) and what each person may do.
+ * What a person is (voter, staff) lives in its own table, so one person can be
+ * several things at once.
+ */
+export const usersTable = pgTable("users", {
+  id: text("id").primaryKey(),
+  firstName: text("first_name").notNull(),
+  lastName: text("last_name").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/**
+ * People who vote, or once voted, in the polls. `active` mirrors Clerk's
+ * `isVoter`; a former voter keeps the row, because their organization still
+ * shows beside their old ballots. Poll assignments are `poll_voters`.
+ */
+export const votersTable = pgTable("voters", {
+  userId: text("user_id")
+    .primaryKey()
+    .references(() => usersTable.id, { onDelete: "cascade" }),
+  organization: text("organization"),
+  organizationRole: text("organization_role"),
+  active: boolean("active").notNull().default(true),
+  ...timestamps,
+});
+
+/**
+ * Staff access, one row per role, copied from Clerk public metadata by the
+ * webhook. `admin` is Clerk's `isAdmin`; the rest match `STAFF_ROLES` in
+ * `packages/auth/roles.ts`. A voter can hold staff roles too.
+ */
+export const staffRolesTable = pgTable(
+  "staff_roles",
   {
-    id: text("id").primaryKey(),
-    firstName: text("firstName").notNull(),
-    lastName: text("lastName").notNull(),
-    organization: text("organization"),
-    organizationRole: text("organizationRole"),
-    isAdmin: boolean("isAdmin").default(false).notNull(),
-    isVoter: boolean("isVoter").default(false).notNull(),
-    /**
-     * Staff roles, copied from Clerk public metadata by the webhook. The list
-     * matches `STAFF_ROLES` in `packages/auth/roles.ts`.
-     */
-    roles: text("roles").array().notNull().default(sql`'{}'::text[]`),
+    userId: text("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    role: text("role").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
   },
   (table) => [
+    primaryKey({ columns: [table.userId, table.role] }),
     check(
-      "users_table_roles_check",
-      sql`${table.roles} <@ array['portal', 'recruiting', 'ballots', 'postseason']::text[]`,
+      "staff_roles_role_check",
+      sql`${table.role} in ('admin', 'portal', 'recruiting', 'ballots', 'postseason')`,
     ),
   ],
 );
@@ -2498,3 +2530,316 @@ export type SelectRecruitmentEvent = typeof recruitmentEventsTable.$inferSelect;
 export type InsertRecruitmentEvent = typeof recruitmentEventsTable.$inferInsert;
 export type SelectPortalPush = typeof portalPushesTable.$inferSelect;
 export type SelectPlayerSubmission = typeof playerSubmissionsTable.$inferSelect;
+
+// ---------------------------------------------------------------------------
+// Player stats layer (fantasy and stat pages).
+//
+// Athletes come from provider rosters and box scores, not from admin. An
+// athlete links to a curated portal `players` row only through `playerId`, so
+// syncing thousands of rostered athletes never touches portal data. A team
+// defense / special teams unit is an athlete with kind 'team_defense', so
+// fantasy rosters and points treat it like any other pick.
+// ---------------------------------------------------------------------------
+
+/**
+ * The fantasy calendar for a season: Tuesday-to-Monday (Eastern) weeks built
+ * from the season's games, not ESPN's weeks (ESPN's Week 1 spans two
+ * weekends). Weeks too thin to play, like the FCS playoffs, aren't listed.
+ */
+export const fantasyWeeksTable = pgTable(
+  "fantasy_weeks",
+  {
+    ...defaultColumns,
+    seasonId: text("season_id")
+      .notNull()
+      .references(() => seasonsTable.id, { onDelete: "cascade" }),
+    number: smallint("number").notNull(),
+    /** Tuesday 00:00 Eastern. */
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    /** The next Tuesday 00:00 Eastern (exclusive). */
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    games: smallint("games").notNull(),
+    firstKickoffAt: timestamp("first_kickoff_at", { withTimezone: true }),
+  },
+  (table) => [
+    unique("fantasy_weeks_season_id_number_unique").on(
+      table.seasonId,
+      table.number,
+    ),
+    index("fantasy_weeks_starts_at_index").on(table.startsAt),
+  ],
+);
+
+export const athletesTable = pgTable(
+  "athletes",
+  {
+    ...defaultColumns,
+    sportId: text("sport_id")
+      .notNull()
+      .references(() => sportsTable.id),
+    kind: text("kind").notNull().default("player"),
+    provider: text("provider").notNull(),
+    /** Provider athlete id; `team-<teamId>` for a team defense. */
+    externalId: text("external_id").notNull(),
+    name: text("name").notNull(),
+    firstName: text("first_name"),
+    lastName: text("last_name"),
+    /** The provider's position abbreviation ("QB", "PK", "OL"). */
+    position: text("position"),
+    /** QB, RB, WR, TE, K or DST; null when the athlete can't be rostered. */
+    fantasyPosition: text("fantasy_position"),
+    jersey: text("jersey"),
+    classYear: text("class_year"),
+    teamExternalId: text("team_external_id"),
+    schoolId: text("school_id").references(() => schoolsTable.id, {
+      onDelete: "set null",
+    }),
+    status: text("status").notNull().default("active"),
+    /** The curated portal player, when one is matched. */
+    playerId: bigint("player_id", { mode: "number" }).references(
+      () => playersTable.id,
+      { onDelete: "set null" },
+    ),
+    /** Last roster sync that listed this athlete. */
+    rosterSeenAt: timestamp("roster_seen_at", { withTimezone: true }),
+  },
+  (table) => [
+    unique("athletes_provider_external_id_unique").on(
+      table.provider,
+      table.externalId,
+    ),
+    check("athletes_provider_check", sql`${table.provider} in ('espn')`),
+    check(
+      "athletes_kind_check",
+      sql`${table.kind} in ('player', 'team_defense')`,
+    ),
+    check(
+      "athletes_status_check",
+      sql`${table.status} in ('active', 'out', 'suspended', 'inactive')`,
+    ),
+    check(
+      "athletes_fantasy_position_check",
+      sql`${table.fantasyPosition} in ('QB', 'RB', 'WR', 'TE', 'K', 'DST')`,
+    ),
+    index("athletes_sport_id_index").on(table.sportId),
+    index("athletes_team_external_id_index").on(table.teamExternalId),
+    index("athletes_school_id_index").on(table.schoolId),
+    index("athletes_player_id_index").on(table.playerId),
+  ],
+);
+
+/**
+ * One athlete's line in one game, as the provider reported it last. A stat
+ * correction overwrites the row; a player dropped from a box score loses it.
+ */
+export const athleteGameStatsTable = pgTable(
+  "athlete_game_stats",
+  {
+    ...defaultColumns,
+    athleteId: text("athlete_id")
+      .notNull()
+      .references(() => athletesTable.id, { onDelete: "cascade" }),
+    gameId: text("game_id")
+      .notNull()
+      .references(() => gamesTable.id, { onDelete: "cascade" }),
+    /** Copied from the game so a week's lines read without a join. */
+    weekId: text("week_id").references(() => weeksTable.id),
+    /** The fantasy week the game kicked off in; null when the week is too thin to play. */
+    fantasyWeekId: text("fantasy_week_id").references(
+      () => fantasyWeeksTable.id,
+      { onDelete: "set null" },
+    ),
+    /** PlayerGameStats or TeamDefenseGameStats from @redshirt-sports/clients, by athlete kind. */
+    stats: jsonb("stats").notNull(),
+  },
+  (table) => [
+    unique("athlete_game_stats_athlete_id_game_id_unique").on(
+      table.athleteId,
+      table.gameId,
+    ),
+    index("athlete_game_stats_game_id_index").on(table.gameId),
+    index("athlete_game_stats_week_id_index").on(table.weekId),
+    index("athlete_game_stats_fantasy_week_id_index").on(table.fantasyWeekId),
+  ],
+);
+
+/** Fantasy points per athlete, fantasy week and scoring preset, summed over the week's games. */
+export const athleteWeekPointsTable = pgTable(
+  "athlete_week_points",
+  {
+    ...defaultColumns,
+    athleteId: text("athlete_id")
+      .notNull()
+      .references(() => athletesTable.id, { onDelete: "cascade" }),
+    fantasyWeekId: text("fantasy_week_id")
+      .notNull()
+      .references(() => fantasyWeeksTable.id, { onDelete: "cascade" }),
+    preset: text("preset").notNull(),
+    points: doublePrecision("points").notNull(),
+    games: smallint("games").notNull(),
+  },
+  (table) => [
+    unique("athlete_week_points_athlete_id_fantasy_week_id_preset_unique").on(
+      table.athleteId,
+      table.fantasyWeekId,
+      table.preset,
+    ),
+    index("athlete_week_points_fantasy_week_id_preset_index").on(
+      table.fantasyWeekId,
+      table.preset,
+    ),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Fantasy leagues. Rules (settings, lineup validity, schedules) live in
+// @redshirt-sports/fantasy; these tables only store state.
+// ---------------------------------------------------------------------------
+
+export const fantasyLeaguesTable = pgTable(
+  "fantasy_leagues",
+  {
+    ...defaultColumns,
+    seasonId: text("season_id")
+      .notNull()
+      .references(() => seasonsTable.id),
+    name: text("name").notNull(),
+    commissionerUserId: text("commissioner_user_id")
+      .notNull()
+      .references(() => usersTable.id),
+    inviteCode: text("invite_code").notNull(),
+    /** LeagueSettings from @redshirt-sports/fantasy/league. */
+    settings: jsonb("settings").notNull(),
+    /** setup → drafting → in_season → complete. */
+    status: text("status").notNull().default("setup"),
+    /** Fantasy week numbers of the regular season, set when the league is locked. */
+    firstWeek: smallint("first_week"),
+    lastRegularWeek: smallint("last_regular_week"),
+  },
+  (table) => [
+    unique("fantasy_leagues_invite_code_unique").on(table.inviteCode),
+    check(
+      "fantasy_leagues_status_check",
+      sql`${table.status} in ('setup', 'drafting', 'in_season', 'complete')`,
+    ),
+    index("fantasy_leagues_season_id_index").on(table.seasonId),
+    index("fantasy_leagues_commissioner_user_id_index").on(
+      table.commissionerUserId,
+    ),
+  ],
+);
+
+export const fantasyTeamsTable = pgTable(
+  "fantasy_teams",
+  {
+    ...defaultColumns,
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => fantasyLeaguesTable.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => usersTable.id),
+    name: text("name").notNull(),
+    /** 1-based; set when the league is locked. */
+    draftPosition: smallint("draft_position"),
+    waiverPriority: smallint("waiver_priority"),
+  },
+  (table) => [
+    unique("fantasy_teams_league_id_user_id_unique").on(
+      table.leagueId,
+      table.userId,
+    ),
+    index("fantasy_teams_user_id_index").on(table.userId),
+  ],
+);
+
+/** A team's current roster. An athlete is on at most one team per league. */
+export const fantasyRosterEntriesTable = pgTable(
+  "fantasy_roster_entries",
+  {
+    ...defaultColumns,
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => fantasyLeaguesTable.id, { onDelete: "cascade" }),
+    teamId: text("team_id")
+      .notNull()
+      .references(() => fantasyTeamsTable.id, { onDelete: "cascade" }),
+    athleteId: text("athlete_id")
+      .notNull()
+      .references(() => athletesTable.id),
+    /** The slot used for weeks without a saved lineup. */
+    slot: text("slot").notNull().default("BENCH"),
+  },
+  (table) => [
+    unique("fantasy_roster_entries_league_id_athlete_id_unique").on(
+      table.leagueId,
+      table.athleteId,
+    ),
+    index("fantasy_roster_entries_team_id_index").on(table.teamId),
+    index("fantasy_roster_entries_athlete_id_index").on(table.athleteId),
+  ],
+);
+
+/** A team's saved lineup for one fantasy week; absent weeks use the roster's slots. */
+export const fantasyLineupSlotsTable = pgTable(
+  "fantasy_lineup_slots",
+  {
+    ...defaultColumns,
+    teamId: text("team_id")
+      .notNull()
+      .references(() => fantasyTeamsTable.id, { onDelete: "cascade" }),
+    fantasyWeekId: text("fantasy_week_id")
+      .notNull()
+      .references(() => fantasyWeeksTable.id, { onDelete: "cascade" }),
+    athleteId: text("athlete_id")
+      .notNull()
+      .references(() => athletesTable.id),
+    slot: text("slot").notNull(),
+  },
+  (table) => [
+    unique("fantasy_lineup_slots_team_id_fantasy_week_id_athlete_id_unique").on(
+      table.teamId,
+      table.fantasyWeekId,
+      table.athleteId,
+    ),
+    index("fantasy_lineup_slots_fantasy_week_id_index").on(table.fantasyWeekId),
+    index("fantasy_lineup_slots_athlete_id_index").on(table.athleteId),
+  ],
+);
+
+export const fantasyMatchupsTable = pgTable(
+  "fantasy_matchups",
+  {
+    ...defaultColumns,
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => fantasyLeaguesTable.id, { onDelete: "cascade" }),
+    fantasyWeekId: text("fantasy_week_id")
+      .notNull()
+      .references(() => fantasyWeeksTable.id),
+    homeTeamId: text("home_team_id")
+      .notNull()
+      .references(() => fantasyTeamsTable.id, { onDelete: "cascade" }),
+    /** Null for a bye. */
+    awayTeamId: text("away_team_id").references(() => fantasyTeamsTable.id, {
+      onDelete: "cascade",
+    }),
+    homePoints: doublePrecision("home_points"),
+    awayPoints: doublePrecision("away_points"),
+    isPlayoff: boolean("is_playoff").notNull().default(false),
+    isFinal: boolean("is_final").notNull().default(false),
+  },
+  (table) => [
+    unique("fantasy_matchups_league_id_fantasy_week_id_home_team_id_unique").on(
+      table.leagueId,
+      table.fantasyWeekId,
+      table.homeTeamId,
+    ),
+    index("fantasy_matchups_fantasy_week_id_index").on(table.fantasyWeekId),
+    index("fantasy_matchups_home_team_id_index").on(table.homeTeamId),
+    index("fantasy_matchups_away_team_id_index").on(table.awayTeamId),
+  ],
+);
+
+export type SelectAthlete = typeof athletesTable.$inferSelect;
+export type InsertAthlete = typeof athletesTable.$inferInsert;
