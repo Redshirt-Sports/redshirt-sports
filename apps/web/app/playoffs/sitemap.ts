@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { connection } from "next/server";
 
 import {
   bracketEditionPath,
@@ -15,6 +16,9 @@ type Entry = MetadataRoute.Sitemap[number];
  * they never appear, and the list is empty until the first bracket publishes.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // Built per request from the tagged cache. Left static, the sitemap is the
+  // one built at deploy and misses everything published since.
+  await connection();
   const base = getBaseUrl().replace(/\/$/, "");
   const entries = new Map<string, Entry>();
   // A landing or season page shows several editions; it changed when any did.

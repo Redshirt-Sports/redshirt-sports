@@ -5,6 +5,7 @@ const { mockList } = vi.hoisted(() => ({ mockList: vi.fn() }));
 vi.mock("@redshirt-sports/db/queries", () => ({
   listAllPublishedBracketEditions: mockList,
 }));
+vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://redshirtsports.com/",
 }));
