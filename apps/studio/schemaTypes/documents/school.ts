@@ -114,6 +114,24 @@ export const school = defineType({
       ],
     }),
     defineField({
+      name: "imageDarkMode",
+      title: "Image for dark mode",
+      type: "image",
+      options: {
+        hotspot: true,
+      },
+      description:
+        "Only if the logo is hard to see on a dark background (a black or navy mark): a light version the site shows in dark mode. Leave empty and the site uses the logo above.",
+      group: GROUP.MAIN_CONTENT,
+      fields: [
+        defineField({
+          name: "caption",
+          title: "Caption",
+          type: "string",
+        }),
+      ],
+    }),
+    defineField({
       name: "overview",
       title: "Overview",
       type: "text",
