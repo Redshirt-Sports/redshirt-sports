@@ -37,6 +37,7 @@ export function bowlGame(
     kickoffAt: new Date("2026-12-31T20:00:00Z"),
     kickoffTimeTba: false,
     tieIns: ["SEC", "Big Ten"],
+    playoffRound: null,
     ...overrides,
   };
 }

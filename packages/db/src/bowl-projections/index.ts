@@ -8,6 +8,22 @@ export type BowlProjectionKind = "projection" | "official";
 export type BowlProjectionStatus = "draft" | "published";
 export type BowlSide = "a" | "b";
 
+/**
+ * The College Football Playoff rounds a bowl can host. Which bowls host
+ * which round rotates each year, so it's set per season.
+ */
+export const BOWL_PLAYOFF_ROUNDS = ["quarterfinal", "semifinal"] as const;
+export type BowlPlayoffRound = (typeof BOWL_PLAYOFF_ROUNDS)[number];
+
+export function isBowlPlayoffRound(value: unknown): value is BowlPlayoffRound {
+  return BOWL_PLAYOFF_ROUNDS.includes(value as BowlPlayoffRound);
+}
+
+/** "CFP Quarterfinal". */
+export function bowlPlayoffLabel(round: BowlPlayoffRound) {
+  return round === "quarterfinal" ? "CFP Quarterfinal" : "CFP Semifinal";
+}
+
 /** A school as the bowl pages show it; `image` is a logo for `TeamMark`. */
 export type BowlTeam = {
   schoolId: string;
@@ -30,6 +46,8 @@ export type BowlSeasonGame = {
   kickoffAt: Date | null;
   kickoffTimeTba: boolean;
   tieIns: string[];
+  /** Set when the bowl hosts a playoff game this season. */
+  playoffRound: BowlPlayoffRound | null;
 };
 
 export type BowlPick = {
@@ -58,6 +76,18 @@ export function compareBowlGames(
   const bt = b.kickoffAt?.getTime() ?? Number.POSITIVE_INFINITY;
   if (at !== bt) return at < bt ? -1 : 1;
   return a.name.localeCompare(b.name);
+}
+
+/**
+ * The bowls an edition covers. A writer's projection leaves out the playoff
+ * bowls: the playoff bracket projects those. The official lineup has them all.
+ */
+export function bowlGamesForKind<
+  Game extends Pick<BowlSeasonGame, "playoffRound">,
+>(games: Game[], kind: BowlProjectionKind): Game[] {
+  return kind === "projection"
+    ? games.filter((game) => game.playoffRound === null)
+    : games;
 }
 
 /** Every bowl of the season with whoever a projection put in it. */

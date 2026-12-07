@@ -11,6 +11,7 @@ vi.mock("@/lib/bowl-data", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/bowl-data")>()),
   ...data,
 }));
+vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://www.redshirtsports.com/",
 }));

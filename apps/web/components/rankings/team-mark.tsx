@@ -52,6 +52,7 @@ export function TeamMark({
                 : "size-10 shrink-0 object-contain"
         }
         mode="contain"
+        logo
         alt={label}
         {...(eager
           ? { loading: "eager" as const, crossOrigin: "anonymous" as const }

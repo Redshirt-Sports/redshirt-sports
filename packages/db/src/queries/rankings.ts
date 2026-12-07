@@ -1,4 +1,13 @@
-import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 
 import { primaryDb as db } from "../client";
 import {
@@ -24,24 +33,32 @@ import {
   weekLookupKey,
 } from "./weeks";
 
-/** Omit Sanity LQIP `preview` from school logos in rankings projections. */
+/** A stored Sanity image (school logo), reduced to what rendering needs. */
+function logoFields(image: SQL) {
+  return sql`jsonb_build_object(
+    'id', coalesce(${image}->>'id', ${image}->'asset'->>'_ref'),
+    'alt', coalesce(${image}->>'alt', ${image}->>'caption'),
+    'width', ${image}->'width',
+    'height', ${image}->'height',
+    'hotspot', ${image}->'hotspot',
+    'crop', ${image}->'crop'
+  )`;
+}
+
+/**
+ * Omit Sanity LQIP `preview` from school logos in rankings projections.
+ * Keeps `dark`, the logo for dark mode, when the school has one.
+ */
 export const schoolLogoImage = sql<unknown>`
   CASE
     WHEN ${schoolsTable.image} IS NULL THEN NULL
     ELSE jsonb_strip_nulls(
-      jsonb_build_object(
-        'id', coalesce(
-          ${schoolsTable.image}->>'id',
-          ${schoolsTable.image}->'asset'->>'_ref'
-        ),
-        'alt', coalesce(
-          ${schoolsTable.image}->>'alt',
-          ${schoolsTable.image}->>'caption'
-        ),
-        'width', ${schoolsTable.image}->'width',
-        'height', ${schoolsTable.image}->'height',
-        'hotspot', ${schoolsTable.image}->'hotspot',
-        'crop', ${schoolsTable.image}->'crop'
+      ${logoFields(sql`${schoolsTable.image}`)} || jsonb_build_object(
+        'dark',
+        CASE
+          WHEN jsonb_typeof(${schoolsTable.image}->'dark') = 'object'
+            THEN ${logoFields(sql`${schoolsTable.image}->'dark'`)}
+        END
       )
     )
   END

@@ -158,10 +158,16 @@ const logoFragment = /* groq */ `
   }
 `;
 
+// "dark": the school's logo for dark mode, when it has one. Nested in the
+// image so every logo the site shows carries it (see components/sanity-image).
 const schoolImageFragment = /* groq */ `
   image{
     ...,
-    ${imageGeometryProjection}
+    ${imageGeometryProjection},
+    "dark": ^.imageDarkMode{
+      ...,
+      ${imageGeometryProjection}
+    }
   }
 `;
 

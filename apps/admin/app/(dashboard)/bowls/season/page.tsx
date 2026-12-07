@@ -43,6 +43,7 @@ async function SeasonContent() {
       kickoffAt: game.kickoffAt ? dateToEasternInput(game.kickoffAt) : null,
       kickoffTimeTba: game.kickoffTimeTba,
       tieIns: game.tieIns,
+      playoffRound: game.playoffRound,
     }));
 
   return (
@@ -58,10 +59,12 @@ async function SeasonContent() {
           {year} bowl list
         </h1>
         <p className="text-muted-foreground max-w-2xl text-sm">
-          The bowls every {year} projection fills. Adding from Sanity copies
-          each bowl's current name and logo into this season; renaming a bowl in
-          Sanity later won't change {year}. Edit a name here to fix it for this
-          season only.
+          The bowls every {year} projection fills. Mark the bowls hosting a
+          playoff game: writers' projections leave those out (the playoff
+          bracket covers them), and the official lineup labels them. Adding from
+          Sanity copies each bowl's current name and logo into this season;
+          renaming a bowl in Sanity later won't change {year}. Edit a name here
+          to fix it for this season only.
         </p>
       </div>
       {season ? (

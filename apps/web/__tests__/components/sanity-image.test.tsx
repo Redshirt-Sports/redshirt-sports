@@ -1,6 +1,9 @@
 import { render, screen } from "@testing-library/react";
 
-import SanityImage, { renderSize } from "@/components/sanity-image";
+import SanityImage, {
+  DARK_LOGO_EDGE,
+  renderSize,
+} from "@/components/sanity-image";
 
 const { mockProcessImageData } = vi.hoisted(() => ({
   mockProcessImageData: vi.fn(),
@@ -247,5 +250,59 @@ describe("renderSize", () => {
       height: 500,
     });
     expect(renderSize(undefined, undefined, undefined, undefined)).toEqual({});
+  });
+});
+
+describe("SanityImage school logos", () => {
+  afterEach(() => {
+    mockProcessImageData.mockReset();
+  });
+
+  // processImageData is mocked: hand back the id the component asked for.
+  function echoIds() {
+    mockProcessImageData.mockImplementation((image: { id?: string }) =>
+      image?.id ? { id: image.id, alt: image.id } : null,
+    );
+  }
+
+  it("shows a logo's dark-mode version only in dark mode", () => {
+    echoIds();
+    render(
+      <SanityImage
+        image={{ id: "light", dark: { id: "dark" } } as never}
+        className="size-7"
+        logo
+      />,
+    );
+
+    const [light, dark] = screen.getAllByTestId("sanity-image");
+    expect(light).toHaveAttribute("alt", "light");
+    expect(light).toHaveClass("size-7", "dark:hidden");
+    expect(light).not.toHaveClass(DARK_LOGO_EDGE);
+    expect(dark).toHaveAttribute("alt", "dark");
+    expect(dark).toHaveClass("size-7", "hidden", "dark:inline-block");
+  });
+
+  it("edges a logo with no dark-mode version in dark mode", () => {
+    echoIds();
+    render(
+      <SanityImage
+        image={{ id: "light", dark: null } as never}
+        className="size-7"
+        logo
+      />,
+    );
+
+    const images = screen.getAllByTestId("sanity-image");
+    expect(images).toHaveLength(1);
+    expect(images[0]).toHaveClass("size-7", DARK_LOGO_EDGE);
+  });
+
+  it("leaves other images alone", () => {
+    echoIds();
+    render(<SanityImage image={{ id: "photo" } as never} className="w-full" />);
+
+    expect(screen.getByTestId("sanity-image")).toHaveClass("w-full");
+    expect(screen.getByTestId("sanity-image")).not.toHaveClass(DARK_LOGO_EDGE);
   });
 });

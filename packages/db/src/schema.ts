@@ -918,8 +918,17 @@ export const bowlSeasonGamesTable = pgTable(
     kickoffTimeTba: boolean("kickoff_time_tba").notNull().default(false),
     /** Conference abbreviations with a contracted spot, a hint for pickers. */
     tieIns: text("tie_ins").array().notNull().default(sql`'{}'::text[]`),
+    /**
+     * The playoff round the bowl hosts this season ("quarterfinal",
+     * "semifinal"), else null. Writer projections leave these bowls out.
+     */
+    playoffRound: text("playoff_round"),
   },
   (table) => [
+    check(
+      "bowl_season_games_playoff_round_check",
+      sql`${table.playoffRound} is null or ${table.playoffRound} in ('quarterfinal', 'semifinal')`,
+    ),
     unique("bowl_season_games_season_id_bowl_sanity_id_unique").on(
       table.seasonId,
       table.bowlSanityId,

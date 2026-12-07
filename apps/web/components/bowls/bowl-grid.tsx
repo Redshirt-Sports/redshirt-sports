@@ -1,6 +1,7 @@
 import {
   type BowlMatchup,
   type BowlPick,
+  bowlPlayoffLabel,
   bowlTeamName,
 } from "@redshirt-sports/db/bowl-projections";
 import { cn } from "@redshirt-sports/ui/lib/utils";
@@ -120,6 +121,9 @@ export function BowlGrid({
             </h3>
             <p className="truncate text-muted-foreground text-xs">
               {bowlWhen(game)}
+              {game.playoffRound
+                ? ` · ${bowlPlayoffLabel(game.playoffRound)}`
+                : ""}
               {game.siteLabel ? ` · ${game.siteLabel}` : ""}
             </p>
             <ul className="flex flex-col gap-0.5 text-sm">

@@ -2,8 +2,10 @@
 import {
   processImageData,
   SANITY_BASE_URL,
+  type SanityImageInput,
   type SanityImageProps,
 } from "@redshirt-sports/sanity/image";
+import { cn } from "@redshirt-sports/ui/lib/utils";
 import { type ComponentProps, useCallback, useState } from "react";
 import {
   SanityImage as BaseSanityImage,
@@ -13,7 +15,15 @@ import {
 type CustomSanityImageProps = SanityImageProps & {
   quality?: number;
   priority?: boolean;
+  /**
+   * A school logo. Without a version for dark mode it gets a thin light edge
+   * there, so a black or navy mark doesn't vanish into the background.
+   */
+  logo?: boolean;
 };
+
+/** The light edge a school logo without a dark-mode version gets. */
+export const DARK_LOGO_EDGE = "dark:drop-shadow-[0_0_1px_rgb(255_255_255/0.9)]";
 
 type LqipImgProps = ComponentProps<"img"> & {
   /** Blurred LQIP data URL, shown behind the image until it loads. */
@@ -115,7 +125,46 @@ function warnMissingAlt(id: string, alt: string) {
   }
 }
 
-function SanityImage({
+/**
+ * A school logo's version for dark mode, nested as `image.dark` by the
+ * queries (and the Postgres copy) when the school has one.
+ */
+function darkVersion(image: SanityImageInput) {
+  if (!image || typeof image !== "object" || !("dark" in image)) return null;
+  const { dark, ...light } = image as typeof image & { dark: unknown };
+  return dark && typeof dark === "object"
+    ? { light: light as SanityImageInput, dark: dark as SanityImageInput }
+    : null;
+}
+
+function SanityImage({ logo = false, ...props }: CustomSanityImageProps) {
+  const versions = darkVersion(props.image);
+  if (!versions) {
+    return (
+      <SingleSanityImage
+        {...props}
+        className={logo ? cn(props.className, DARK_LOGO_EDGE) : props.className}
+      />
+    );
+  }
+  // Both render; CSS shows the one for the current theme.
+  return (
+    <>
+      <SingleSanityImage
+        {...props}
+        image={versions.light}
+        className={cn(props.className, "dark:hidden")}
+      />
+      <SingleSanityImage
+        {...props}
+        image={versions.dark}
+        className={cn(props.className, "hidden dark:inline-block")}
+      />
+    </>
+  );
+}
+
+function SingleSanityImage({
   image,
   quality = 75,
   priority = false,
