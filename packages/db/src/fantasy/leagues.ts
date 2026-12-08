@@ -1,14 +1,12 @@
 import {
   createInviteCode,
   type LeagueSettings,
-  leagueSettingsSchema,
   normalizeInviteCode,
   playoffWeeks,
 } from "@redshirt-sports/fantasy/league";
 import {
   type FantasyPosition,
   type LineupEntry,
-  type LineupProblem,
   type LineupSlot,
   validateLineup,
 } from "@redshirt-sports/fantasy/roster";
@@ -30,6 +28,7 @@ import { primaryDb as db } from "../client";
 import {
   athletesTable,
   athleteWeekPointsTable,
+  fantasyDraftsTable,
   fantasyLeaguesTable,
   fantasyLineupSlotsTable,
   fantasyMatchupsTable,
@@ -40,42 +39,18 @@ import {
   schoolsTable,
   seasonsTable,
 } from "../schema";
+import {
+  FantasyError,
+  leagueLockKey,
+  lock,
+  parseSettings,
+  type SchoolLogo,
+  schoolLogoColumns,
+  type Tx,
+} from "./shared";
 import { loadFantasyWeeks, syncFantasyWeeks } from "./weeks";
 
-export type FantasyErrorCode =
-  | "not_found"
-  | "forbidden"
-  | "full"
-  | "closed"
-  | "already_member"
-  | "too_few_teams"
-  | "no_weeks"
-  | "invalid_lineup";
-
-/** A rule a user broke; the message is safe to show them. */
-export class FantasyError extends Error {
-  constructor(
-    readonly code: FantasyErrorCode,
-    message: string,
-    readonly problems: LineupProblem[] = [],
-  ) {
-    super(message);
-    this.name = "FantasyError";
-  }
-}
-
-type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-
-/** Serializes joins, locks and lineup saves on one key; released at commit. */
-async function lock(tx: Tx, key: string) {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`,
-  );
-}
-
-function parseSettings(value: unknown): LeagueSettings {
-  return leagueSettingsSchema.parse(value);
-}
+export { FantasyError, type FantasyErrorCode } from "./shared";
 
 const MIN_TEAMS = 4;
 
@@ -143,7 +118,7 @@ export async function joinLeague(input: {
     if (!league) {
       throw new FantasyError("not_found", "No league has that invite code.");
     }
-    await lock(tx, `fantasy-league:${league.id}`);
+    await lock(tx, leagueLockKey(league.id));
     // Re-read the status under the lock: the commissioner may have just locked it.
     const [current] = await tx
       .select({ status: fantasyLeaguesTable.status })
@@ -297,7 +272,7 @@ export async function lockLeague(input: {
   now: Date;
 }): Promise<{ firstWeek: number; lastRegularWeek: number }> {
   return db.transaction(async (tx) => {
-    await lock(tx, `fantasy-league:${input.leagueId}`);
+    await lock(tx, leagueLockKey(input.leagueId));
     const [league] = await tx
       .select({
         seasonId: fantasyLeaguesTable.seasonId,
@@ -365,6 +340,8 @@ export async function lockLeague(input: {
       })),
     );
 
+    await tx.insert(fantasyDraftsTable).values({ leagueId: input.leagueId });
+
     const firstWeek = regular[0]!.number;
     const lastRegularWeek = regular.at(-1)!.number;
     await tx
@@ -410,7 +387,7 @@ export async function getLeagueSchedule(
     .orderBy(asc(fantasyWeeksTable.number));
 }
 
-export type LineupPlayer = {
+export type LineupPlayer = SchoolLogo & {
   athleteId: string;
   name: string;
   position: FantasyPosition;
@@ -439,6 +416,7 @@ async function effectiveLineup(
       position: athletesTable.fantasyPosition,
       teamExternalId: athletesTable.teamExternalId,
       school: schoolsTable.shortName,
+      ...schoolLogoColumns,
       rosterSlot: fantasyRosterEntriesTable.slot,
       savedSlot: fantasyLineupSlotsTable.slot,
       points: athleteWeekPointsTable.points,
@@ -513,6 +491,8 @@ async function effectiveLineup(
       position: (row.position ?? "RB") as FantasyPosition,
       slot: (row.savedSlot ?? row.rosterSlot) as LineupSlot,
       school: row.school,
+      schoolLogo: row.schoolLogo,
+      schoolLogoDark: row.schoolLogoDark,
       game: game
         ? {
             opponent: (home ? game.awayName : game.homeName) ?? "TBA",

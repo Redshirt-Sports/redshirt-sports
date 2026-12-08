@@ -42,19 +42,24 @@ describe("stats layer helpers", () => {
  * minute on game days. Stats queries must name their columns.
  */
 describe("stats queries name their columns", () => {
-  it.each(["leagues.ts", "rosters.ts", "stats.ts", "weeks.ts"])(
-    "%s has no whole-row select or returning",
-    (file) => {
-      const source = readFileSync(
-        fileURLToPath(new URL(file, import.meta.url)),
-        "utf8",
-      );
-      const offenders = source
-        .split("\n")
-        .map((line, index) => ({ line: line.trim(), number: index + 1 }))
-        .filter(({ line }) => /\.(select|returning)\(\s*\)/.test(line))
-        .map(({ line, number }) => `${file}:${number} ${line}`);
-      expect(offenders).toEqual([]);
-    },
-  );
+  it.each([
+    "athletes.ts",
+    "draft.ts",
+    "leagues.ts",
+    "rosters.ts",
+    "season.ts",
+    "stats.ts",
+    "weeks.ts",
+  ])("%s has no whole-row select or returning", (file) => {
+    const source = readFileSync(
+      fileURLToPath(new URL(file, import.meta.url)),
+      "utf8",
+    );
+    const offenders = source
+      .split("\n")
+      .map((line, index) => ({ line: line.trim(), number: index + 1 }))
+      .filter(({ line }) => /\.(select|returning)\(\s*\)/.test(line))
+      .map(({ line, number }) => `${file}:${number} ${line}`);
+    expect(offenders).toEqual([]);
+  });
 });

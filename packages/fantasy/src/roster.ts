@@ -132,3 +132,35 @@ export function validateLineup(
   }
   return problems;
 }
+
+/** Starter slots are tried before FLEX, and FLEX before the bench. */
+const PLACEMENT_ORDER: readonly LineupSlot[] = [
+  "QB",
+  "RB",
+  "WR",
+  "TE",
+  "K",
+  "DST",
+  "FLEX",
+  "BENCH",
+];
+
+/**
+ * Where a newly added athlete goes without moving anyone else: the first open
+ * starter slot they can fill, then FLEX, then the bench. Null when there's no
+ * room, so the team has to drop or move someone first.
+ */
+export function openSlotFor(
+  slots: RosterSlots,
+  occupied: readonly LineupSlot[],
+  position: FantasyPosition,
+): LineupSlot | null {
+  const used = new Map<LineupSlot, number>();
+  for (const slot of occupied) used.set(slot, (used.get(slot) ?? 0) + 1);
+  return (
+    PLACEMENT_ORDER.find(
+      (slot) =>
+        canFillSlot(slot, position) && (used.get(slot) ?? 0) < slots[slot],
+    ) ?? null
+  );
+}

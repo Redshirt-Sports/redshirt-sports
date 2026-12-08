@@ -7,9 +7,11 @@
     "./calendar": "./src/calendar.ts",
     "./draft": "./src/draft.ts",
     "./league": "./src/league.ts",
+    "./playoffs": "./src/playoffs.ts",
     "./roster": "./src/roster.ts",
     "./schedule": "./src/schedule.ts",
-    "./scoring": "./src/scoring.ts"
+    "./scoring": "./src/scoring.ts",
+    "./waivers": "./src/waivers.ts"
   },
   "dependencies": {
     "@redshirt-sports/clients": "workspace:*",

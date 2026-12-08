@@ -240,9 +240,21 @@ describe("league page", () => {
       },
     ]);
     render(await League({ params }));
+    expect(screen.getByRole("link", { name: "Lineup" })).toHaveAttribute(
+      "href",
+      `/fantasy/leagues/${LEAGUE_ID}/lineup`,
+    );
+    expect(screen.getByRole("link", { name: "League" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.getByRole("link", { name: "Hawks" })).toHaveAttribute(
+      "href",
+      `/fantasy/leagues/${LEAGUE_ID}/teams/t1`,
+    );
     expect(
-      screen.getByRole("link", { name: "Set your lineup" }),
-    ).toHaveAttribute("href", `/fantasy/leagues/${LEAGUE_ID}/lineup`);
+      screen.queryByRole("link", { name: "Go to the draft room" }),
+    ).toBeNull();
     expect(screen.queryByText("ABCD2345")).toBeNull();
     expect(screen.getByText(/^odd · 3 of 10 teams/)).toBeInTheDocument();
     const standings = screen.getAllByRole("table")[0]!;
@@ -254,6 +266,19 @@ describe("league page", () => {
     expect(screen.getByText("0.0–0.0")).toBeInTheDocument();
     expect(screen.getByText("Griz (bye)")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Week 2" })).toBeInTheDocument();
+  });
+});
+
+describe("league page while drafting", () => {
+  it("points everyone at the draft room", async () => {
+    mocks.getLeagueForMember.mockResolvedValueOnce(
+      league({ status: "drafting", firstWeek: 1, lastRegularWeek: 2 }),
+    );
+    mocks.getLeagueSchedule.mockResolvedValueOnce([]);
+    render(await League({ params }));
+    expect(
+      screen.getByRole("link", { name: "Go to the draft room" }),
+    ).toHaveAttribute("href", `/fantasy/leagues/${LEAGUE_ID}/draft`);
   });
 });
 

@@ -2743,6 +2743,8 @@ export const fantasyTeamsTable = pgTable(
     /** 1-based; set when the league is locked. */
     draftPosition: smallint("draft_position"),
     waiverPriority: smallint("waiver_priority"),
+    /** The draft picks for this team when its clock runs out, or at once. */
+    autodraft: boolean("autodraft").notNull().default(false),
   },
   (table) => [
     unique("fantasy_teams_league_id_user_id_unique").on(
@@ -2827,6 +2829,9 @@ export const fantasyMatchupsTable = pgTable(
     homePoints: doublePrecision("home_points"),
     awayPoints: doublePrecision("away_points"),
     isPlayoff: boolean("is_playoff").notNull().default(false),
+    /** Playoff seeds; null in the regular season. */
+    homeSeed: smallint("home_seed"),
+    awaySeed: smallint("away_seed"),
     isFinal: boolean("is_final").notNull().default(false),
   },
   (table) => [
@@ -2838,6 +2843,238 @@ export const fantasyMatchupsTable = pgTable(
     index("fantasy_matchups_fantasy_week_id_index").on(table.fantasyWeekId),
     index("fantasy_matchups_home_team_id_index").on(table.homeTeamId),
     index("fantasy_matchups_away_team_id_index").on(table.awayTeamId),
+  ],
+);
+
+/** A league's snake draft; one per league, created when the league locks. */
+export const fantasyDraftsTable = pgTable(
+  "fantasy_drafts",
+  {
+    ...defaultColumns,
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => fantasyLeaguesTable.id, { onDelete: "cascade" }),
+    /** scheduled → live → complete. */
+    status: text("status").notNull().default("scheduled"),
+    /** When a scheduled draft goes live; null until the commissioner sets it. */
+    startsAt: timestamp("starts_at", { withTimezone: true }),
+    /** The overall pick on the clock. */
+    currentPick: smallint("current_pick").notNull().default(1),
+    /** When the pick on the clock is made for the team. */
+    pickDeadline: timestamp("pick_deadline", { withTimezone: true }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (table) => [
+    unique("fantasy_drafts_league_id_unique").on(table.leagueId),
+    check(
+      "fantasy_drafts_status_check",
+      sql`${table.status} in ('scheduled', 'live', 'complete')`,
+    ),
+    // The cron's sweep for drafts to start or picks past their deadline.
+    index("fantasy_drafts_open_index")
+      .on(table.status)
+      .where(sql`${table.status} <> 'complete'`),
+  ],
+);
+
+export const fantasyDraftPicksTable = pgTable(
+  "fantasy_draft_picks",
+  {
+    ...defaultColumns,
+    draftId: text("draft_id")
+      .notNull()
+      .references(() => fantasyDraftsTable.id, { onDelete: "cascade" }),
+    overall: smallint("overall").notNull(),
+    round: smallint("round").notNull(),
+    teamId: text("team_id")
+      .notNull()
+      .references(() => fantasyTeamsTable.id, { onDelete: "cascade" }),
+    athleteId: text("athlete_id")
+      .notNull()
+      .references(() => athletesTable.id),
+    /** Made by autodraft rather than the team. */
+    isAuto: boolean("is_auto").notNull().default(false),
+  },
+  (table) => [
+    unique("fantasy_draft_picks_draft_id_overall_unique").on(
+      table.draftId,
+      table.overall,
+    ),
+    unique("fantasy_draft_picks_draft_id_athlete_id_unique").on(
+      table.draftId,
+      table.athleteId,
+    ),
+    index("fantasy_draft_picks_team_id_index").on(table.teamId),
+    index("fantasy_draft_picks_athlete_id_index").on(table.athleteId),
+  ],
+);
+
+/** A team's pre-draft wish list, in order; autodraft takes from it first. */
+export const fantasyDraftQueueTable = pgTable(
+  "fantasy_draft_queue",
+  {
+    teamId: text("team_id")
+      .notNull()
+      .references(() => fantasyTeamsTable.id, { onDelete: "cascade" }),
+    athleteId: text("athlete_id")
+      .notNull()
+      .references(() => athletesTable.id, { onDelete: "cascade" }),
+    rank: smallint("rank").notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    primaryKey({ columns: [table.teamId, table.athleteId] }),
+    index("fantasy_draft_queue_athlete_id_index").on(table.athleteId),
+  ],
+);
+
+/** Every roster move a league makes, newest first on its transactions page. */
+export const fantasyTransactionsTable = pgTable(
+  "fantasy_transactions",
+  {
+    ...defaultColumns,
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => fantasyLeaguesTable.id, { onDelete: "cascade" }),
+    teamId: text("team_id")
+      .notNull()
+      .references(() => fantasyTeamsTable.id, { onDelete: "cascade" }),
+    kind: text("kind").notNull(),
+    addedAthleteId: text("added_athlete_id").references(() => athletesTable.id),
+    droppedAthleteId: text("dropped_athlete_id").references(
+      () => athletesTable.id,
+    ),
+    tradeOfferId: text("trade_offer_id").references(
+      () => fantasyTradeOffersTable.id,
+      { onDelete: "set null" },
+    ),
+  },
+  (table) => [
+    check(
+      "fantasy_transactions_kind_check",
+      sql`${table.kind} in ('add', 'drop', 'waiver', 'trade')`,
+    ),
+    index("fantasy_transactions_league_id_created_at_index").on(
+      table.leagueId,
+      table.createdAt,
+    ),
+    index("fantasy_transactions_team_id_index").on(table.teamId),
+    index("fantasy_transactions_added_athlete_id_index").on(
+      table.addedAthleteId,
+    ),
+    index("fantasy_transactions_dropped_athlete_id_index").on(
+      table.droppedAthleteId,
+    ),
+    index("fantasy_transactions_trade_offer_id_index").on(table.tradeOfferId),
+  ],
+);
+
+/** A dropped athlete can only be claimed on waivers until the hold clears. */
+export const fantasyWaiverHoldsTable = pgTable(
+  "fantasy_waiver_holds",
+  {
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => fantasyLeaguesTable.id, { onDelete: "cascade" }),
+    athleteId: text("athlete_id")
+      .notNull()
+      .references(() => athletesTable.id, { onDelete: "cascade" }),
+    clearsAt: timestamp("clears_at", { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.leagueId, table.athleteId] }),
+    index("fantasy_waiver_holds_athlete_id_index").on(table.athleteId),
+  ],
+);
+
+export const fantasyWaiverClaimsTable = pgTable(
+  "fantasy_waiver_claims",
+  {
+    ...defaultColumns,
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => fantasyLeaguesTable.id, { onDelete: "cascade" }),
+    teamId: text("team_id")
+      .notNull()
+      .references(() => fantasyTeamsTable.id, { onDelete: "cascade" }),
+    addAthleteId: text("add_athlete_id")
+      .notNull()
+      .references(() => athletesTable.id),
+    dropAthleteId: text("drop_athlete_id").references(() => athletesTable.id),
+    /** The team's order of preference among its pending claims. */
+    rank: smallint("rank").notNull(),
+    /** pending → won | lost | cancelled. */
+    status: text("status").notNull().default("pending"),
+    /** Why a claim lost: taken, drop_gone or no_room. */
+    reason: text("reason"),
+    processedAt: timestamp("processed_at", { withTimezone: true }),
+  },
+  (table) => [
+    check(
+      "fantasy_waiver_claims_status_check",
+      sql`${table.status} in ('pending', 'won', 'lost', 'cancelled')`,
+    ),
+    index("fantasy_waiver_claims_pending_index")
+      .on(table.leagueId)
+      .where(sql`${table.status} = 'pending'`),
+    index("fantasy_waiver_claims_team_id_index").on(table.teamId),
+    index("fantasy_waiver_claims_add_athlete_id_index").on(table.addAthleteId),
+    index("fantasy_waiver_claims_drop_athlete_id_index").on(
+      table.dropAthleteId,
+    ),
+  ],
+);
+
+export const fantasyTradeOffersTable = pgTable(
+  "fantasy_trade_offers",
+  {
+    ...defaultColumns,
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => fantasyLeaguesTable.id, { onDelete: "cascade" }),
+    proposerTeamId: text("proposer_team_id")
+      .notNull()
+      .references(() => fantasyTeamsTable.id, { onDelete: "cascade" }),
+    recipientTeamId: text("recipient_team_id")
+      .notNull()
+      .references(() => fantasyTeamsTable.id, { onDelete: "cascade" }),
+    /** pending → accepted | rejected | cancelled | failed. */
+    status: text("status").notNull().default("pending"),
+    message: text("message"),
+    respondedAt: timestamp("responded_at", { withTimezone: true }),
+  },
+  (table) => [
+    check(
+      "fantasy_trade_offers_status_check",
+      sql`${table.status} in ('pending', 'accepted', 'rejected', 'cancelled', 'failed')`,
+    ),
+    index("fantasy_trade_offers_league_id_index").on(table.leagueId),
+    index("fantasy_trade_offers_proposer_team_id_index").on(
+      table.proposerTeamId,
+    ),
+    index("fantasy_trade_offers_recipient_team_id_index").on(
+      table.recipientTeamId,
+    ),
+  ],
+);
+
+export const fantasyTradeItemsTable = pgTable(
+  "fantasy_trade_items",
+  {
+    offerId: text("offer_id")
+      .notNull()
+      .references(() => fantasyTradeOffersTable.id, { onDelete: "cascade" }),
+    athleteId: text("athlete_id")
+      .notNull()
+      .references(() => athletesTable.id),
+    fromTeamId: text("from_team_id")
+      .notNull()
+      .references(() => fantasyTeamsTable.id, { onDelete: "cascade" }),
+  },
+  (table) => [
+    primaryKey({ columns: [table.offerId, table.athleteId] }),
+    index("fantasy_trade_items_athlete_id_index").on(table.athleteId),
+    index("fantasy_trade_items_from_team_id_index").on(table.fromTeamId),
   ],
 );
 

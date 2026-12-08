@@ -2,6 +2,7 @@
 
 import { Button } from "@redshirt-sports/ui/components/button";
 import { Input } from "@redshirt-sports/ui/components/input";
+import { NativeSelect } from "@redshirt-sports/ui/components/native-select";
 import { cn } from "@redshirt-sports/ui/lib/utils";
 import { type ReactNode, useActionState, useEffect, useRef } from "react";
 
@@ -11,11 +12,8 @@ import {
   lockLeagueAction,
   saveLineupAction,
 } from "@/actions/fantasy";
+import { SchoolLogo } from "@/components/fantasy/school-logo";
 import { type FantasyFormState, IDLE, SCORING_LABELS } from "@/lib/fantasy";
-
-/** Native select, so the forms work before the page hydrates. */
-const selectClass =
-  "border-input dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/50 h-9 w-full rounded-md border bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50";
 
 function Field({
   label,
@@ -37,7 +35,7 @@ function Field({
 }
 
 /** The result line: always in the layout, so a message never moves the form. */
-function Status({ state }: { state: FantasyFormState }) {
+export function Status({ state }: { state: FantasyFormState }) {
   const ref = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (state.status !== "idle") ref.current?.focus();
@@ -81,44 +79,44 @@ export function CreateLeagueForm() {
       </Field>
       <div className="grid grid-cols-3 gap-3">
         <Field label="Teams" htmlFor="create-count">
-          <select
+          <NativeSelect
             id="create-count"
             name="teamCount"
             defaultValue="10"
-            className={selectClass}
+            className="w-full"
           >
             {Array.from({ length: 11 }, (_, index) => index + 4).map((n) => (
               <option key={n} value={n}>
                 {n}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </Field>
         <Field label="Scoring" htmlFor="create-scoring">
-          <select
+          <NativeSelect
             id="create-scoring"
             name="scoringPreset"
             defaultValue="half-ppr"
-            className={selectClass}
+            className="w-full"
           >
             {Object.entries(SCORING_LABELS).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </Field>
         <Field label="Playoffs" htmlFor="create-playoffs">
-          <select
+          <NativeSelect
             id="create-playoffs"
             name="playoffTeams"
             defaultValue="4"
-            className={selectClass}
+            className="w-full"
           >
             <option value="0">None</option>
             <option value="4">4 teams</option>
             <option value="6">6 teams</option>
-          </select>
+          </NativeSelect>
         </Field>
       </div>
       <Status state={state} />
@@ -190,6 +188,8 @@ export type LineupRow = {
   name: string;
   position: string;
   school: string | null;
+  schoolLogo: string | null;
+  schoolLogoDark: string | null;
   slot: string;
   slots: string[];
   matchup: string;
@@ -236,25 +236,34 @@ export function LineupForm({
                         value={row.slot}
                       />
                     ) : null}
-                    <select
+                    <NativeSelect
                       aria-label={`Slot for ${row.name}`}
                       name={fixed ? undefined : `slot:${row.athleteId}`}
                       defaultValue={row.slot}
                       disabled={fixed}
-                      className={cn(selectClass, "h-8")}
+                      size="sm"
                     >
                       {row.slots.map((slot) => (
                         <option key={slot} value={slot}>
                           {slot === "BENCH" ? "Bench" : slot}
                         </option>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </td>
                   <td className="px-3 py-1.5">
-                    <span className="font-medium">{row.name}</span>{" "}
-                    <span className="text-muted-foreground">
-                      {row.position}
-                      {row.school ? ` · ${row.school}` : ""}
+                    <span className="flex items-center gap-2">
+                      <SchoolLogo
+                        logo={row.schoolLogo}
+                        logoDark={row.schoolLogoDark}
+                        school={row.school}
+                      />
+                      <span>
+                        <span className="font-medium">{row.name}</span>{" "}
+                        <span className="text-muted-foreground">
+                          {row.position}
+                          {row.school ? ` · ${row.school}` : ""}
+                        </span>
+                      </span>
                     </span>
                   </td>
                   <td className="text-muted-foreground px-3 py-1.5">

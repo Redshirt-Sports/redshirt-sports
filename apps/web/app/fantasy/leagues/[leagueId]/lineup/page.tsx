@@ -19,6 +19,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { LineupForm, type LineupRow } from "@/components/fantasy/forms";
+import { LeagueNav } from "@/components/fantasy/league-nav";
 import { formatKickoff, formatWeekRange } from "@/lib/fantasy";
 import { noIndexRobots } from "@/lib/seo";
 
@@ -108,6 +109,7 @@ export async function Lineup({
           ? `Week ${week.number} · ${formatWeekRange(week.startsAt, week.endsAt)}`
           : "No fantasy weeks yet"}
       </p>
+      <LeagueNav leagueId={league.id} current="lineup" />
     </header>
   );
   if (!week) return header;
@@ -124,6 +126,8 @@ export async function Lineup({
       name: player.name,
       position: player.position,
       school: player.school,
+      schoolLogo: player.schoolLogo,
+      schoolLogoDark: player.schoolLogoDark,
       slot: player.slot,
       slots: LINEUP_SLOTS.filter((slot: LineupSlot) =>
         canFillSlot(slot, player.position),

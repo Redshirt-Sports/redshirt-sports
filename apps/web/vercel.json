@@ -36,6 +36,12 @@
       "timezone": "America/Denver",
       "path": "/api/cron/portal-push",
       "requestMethod": "GET"
+    },
+    "fantasy-hourly": {
+      "schedule": "5 * * 7-12,1 *",
+      "timezone": "America/New_York",
+      "path": "/api/cron/fantasy",
+      "requestMethod": "GET"
     }
   }
 }

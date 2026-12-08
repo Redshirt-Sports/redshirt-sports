@@ -1,19 +1,14 @@
 "use server";
 
-import { auth, currentUser } from "@redshirt-sports/auth/server";
+import { auth } from "@redshirt-sports/auth/server";
 import {
   createLeague,
-  FantasyError,
   getFantasySeason,
   joinLeague,
   lockLeague,
   saveLineup,
 } from "@redshirt-sports/db/fantasy";
-import {
-  createUser,
-  getSportIdBySlug,
-  getUserDisplayFields,
-} from "@redshirt-sports/db/queries";
+import { getSportIdBySlug } from "@redshirt-sports/db/queries";
 import {
   DEFAULT_LEAGUE_SETTINGS,
   leagueNameSchema,
@@ -21,52 +16,18 @@ import {
   teamNameSchema,
 } from "@redshirt-sports/fantasy/league";
 import { LINEUP_SLOTS, type LineupSlot } from "@redshirt-sports/fantasy/roster";
-import * as Sentry from "@sentry/nextjs";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
 import type { FantasyFormState } from "@/lib/fantasy";
+import { failure, signedInUser, text } from "@/lib/fantasy-actions";
 
 const createLeagueSchema = z.object({
   name: leagueNameSchema,
   teamName: teamNameSchema,
   settings: leagueSettingsSchema,
 });
-
-const SERVER_ERROR: FantasyFormState = {
-  status: "error",
-  message: "Something went wrong. Try again in a minute.",
-};
-
-function text(formData: FormData, name: string, max = 200) {
-  const value = formData.get(name);
-  return typeof value === "string" ? value.slice(0, max) : "";
-}
-
-async function signedInUser() {
-  const { userId } = await auth.protect();
-  // League rows point at users_table. The Clerk webhook normally adds the
-  // row; if it hasn't landed yet, add it here so the first league still works.
-  if (!(await getUserDisplayFields(userId))) {
-    const user = await currentUser();
-    await createUser({
-      id: userId,
-      firstName: user?.firstName ?? "",
-      lastName: user?.lastName ?? "",
-    });
-  }
-  return userId;
-}
-
-/** A rule the user broke becomes a message; anything else goes to Sentry. */
-function failure(error: unknown): FantasyFormState {
-  if (error instanceof FantasyError) {
-    return { status: "error", message: error.message };
-  }
-  Sentry.captureException(error);
-  return SERVER_ERROR;
-}
 
 export async function createLeagueAction(
   _previous: FantasyFormState,

@@ -146,6 +146,7 @@ export const config = {
     "/onboarding/:path*",
     "/fantasy",
     "/fantasy/:path*",
+    "/api/fantasy/:path*",
     "/api/vote/:path*",
   ],
 };

@@ -159,6 +159,7 @@ describe("proxy routing", () => {
       "/onboarding/:path*",
       "/fantasy",
       "/fantasy/:path*",
+      "/api/fantasy/:path*",
       "/api/vote/:path*",
     ]);
   });

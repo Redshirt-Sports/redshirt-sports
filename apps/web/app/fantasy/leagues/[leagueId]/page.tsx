@@ -13,6 +13,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { LockLeagueForm } from "@/components/fantasy/forms";
+import { LeagueNav } from "@/components/fantasy/league-nav";
 import { LEAGUE_STATUS_LABELS, SCORING_LABELS } from "@/lib/fantasy";
 import { noIndexRobots } from "@/lib/seo";
 
@@ -98,13 +99,16 @@ export async function League({ params }: { params: Params }) {
             ? "No playoffs"
             : `${settings.playoffTeams}-team playoff`}
         </p>
-        {league.status !== "setup" ? (
+        {league.status === "drafting" ? (
           <Link
-            href={`/fantasy/leagues/${league.id}/lineup`}
+            href={`/fantasy/leagues/${league.id}/draft`}
             className={buttonVariants({ className: "self-start" })}
           >
-            Set your lineup
+            Go to the draft room
           </Link>
+        ) : null}
+        {league.status !== "setup" ? (
+          <LeagueNav leagueId={league.id} current="overview" />
         ) : null}
       </header>
 
@@ -159,7 +163,14 @@ export async function League({ params }: { params: Params }) {
                   }
                 >
                   <td className="px-3 py-2 tabular-nums">{index + 1}</td>
-                  <td className="px-3 py-2">{teamName(row.teamId)}</td>
+                  <td className="px-3 py-2">
+                    <Link
+                      href={`/fantasy/leagues/${league.id}/teams/${row.teamId}`}
+                      className="hover:underline"
+                    >
+                      {teamName(row.teamId)}
+                    </Link>
+                  </td>
                   <td className="px-3 py-2 text-right tabular-nums">
                     {row.wins}-{row.losses}-{row.ties}
                   </td>
