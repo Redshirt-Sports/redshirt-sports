@@ -1,9 +1,13 @@
 import {
   currentCycleYear,
+  EMPTY_WIRE_QUERY,
   PORTAL_SPORT_SLUGS,
   type PortalPlayerPage,
-  type PortalWireData,
+  type PortalWirePage,
   type RecruitmentKind,
+  WIRE_PAGE_SIZE,
+  type WireQuery,
+  type WireSchoolOption,
 } from "@redshirt-sports/db/portal";
 import {
   PLAYER_INDEX_TAG,
@@ -12,9 +16,10 @@ import {
 } from "@redshirt-sports/db/portal/cache-tags";
 import {
   getPublishedPlayer,
-  getPublishedWire,
+  getPublishedWirePage,
   listIndexablePlayers,
   listPublishedWireCycles,
+  listPublishedWireSchools,
 } from "@redshirt-sports/db/queries";
 import { cacheLife, cacheTag } from "next/cache";
 
@@ -31,9 +36,6 @@ export const PORTAL_CACHE_LIFE = {
   revalidate: 604800,
   expire: 2592000,
 } as const;
-
-/** Players the page renders on the server; the rest load as JSON on demand. */
-export const WIRE_FIRST_PLAYERS = 50;
 
 /**
  * Whether the portal is on the public site. Read from the environment at
@@ -63,15 +65,48 @@ export function parseCycleYear(value: string) {
   return year >= 2000 && year <= 2100 ? year : null;
 }
 
-export async function getCachedPortalWire(
+async function getCachedPortalWirePage(
   sport: string,
   cycleYear: number,
-  kind: RecruitmentKind = "transfer",
-): Promise<PortalWireData | null> {
+  kind: RecruitmentKind,
+  query: WireQuery,
+  pageSize: number,
+): Promise<PortalWirePage | null> {
   "use cache: remote";
   cacheTag(portalWireTag(sport, cycleYear, kind));
   cacheLife(PORTAL_CACHE_LIFE);
-  return getPublishedWire(sport, cycleYear, kind);
+  return getPublishedWirePage(sport, cycleYear, kind, query, pageSize);
+}
+
+/**
+ * One page of a tracker. Filters, sorts, and pages are cached like the
+ * default view, shared across instances and expired by a push. A search
+ * isn't: what people type is endless, so each would be a cache entry read
+ * once. Searches reach Postgres, behind the edge cache and the rate limit.
+ */
+export function getPortalWirePage(
+  sport: string,
+  cycleYear: number,
+  kind: RecruitmentKind = "transfer",
+  query: Partial<WireQuery> = {},
+  pageSize = WIRE_PAGE_SIZE,
+): Promise<PortalWirePage | null> {
+  const full = { ...EMPTY_WIRE_QUERY, ...query };
+  return full.q.trim()
+    ? getPublishedWirePage(sport, cycleYear, kind, full, pageSize)
+    : getCachedPortalWirePage(sport, cycleYear, kind, full, pageSize);
+}
+
+/** The cycle's schools, for the tracker's school filter. A push expires it. */
+export async function getCachedPortalWireSchools(
+  sport: string,
+  cycleYear: number,
+  kind: RecruitmentKind = "transfer",
+): Promise<WireSchoolOption[]> {
+  "use cache: remote";
+  cacheTag(portalWireTag(sport, cycleYear, kind));
+  cacheLife(PORTAL_CACHE_LIFE);
+  return listPublishedWireSchools(sport, cycleYear, kind);
 }
 
 /**
@@ -100,12 +135,22 @@ export function portalWirePath(
   return cycleYear ? `${base}/${cycleYear}` : base;
 }
 
+/** A tracker's JSON: one page, filtered by the same query keys as the page URL. */
 export function portalWireJsonPath(
   sport: string,
   cycleYear: number,
   kind: RecruitmentKind = "transfer",
 ) {
   return `/api/v1/college/${sport}/${TRACKER_SEGMENTS[kind]}/${cycleYear}`;
+}
+
+/** The schools a tracker's school filter offers. */
+export function portalWireSchoolsJsonPath(
+  sport: string,
+  cycleYear: number,
+  kind: RecruitmentKind = "transfer",
+) {
+  return `${portalWireJsonPath(sport, cycleYear, kind)}/schools`;
 }
 
 /**

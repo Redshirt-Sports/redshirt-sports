@@ -1,8 +1,4 @@
-import {
-  type PortalPlayerData,
-  type PortalWireData,
-  playerPath,
-} from "@redshirt-sports/db/portal";
+import { type PortalPlayerData, playerPath } from "@redshirt-sports/db/portal";
 import { cn } from "@redshirt-sports/ui/lib/utils";
 import {
   ArrowLeftRight,
@@ -47,6 +43,7 @@ import {
   playerVisits,
   profileInterest,
   type SideList,
+  type SideWires,
   sideLists,
   sportsByActivity,
 } from "@/components/portal/player-format";
@@ -1036,8 +1033,8 @@ function SideListCard({ list }: { list: SideList }) {
 
 /**
  * A player's profile: the header band, portal status, journey, and offers,
- * with a sidebar of related moves. `wire` is the cycle of the player's latest
- * move and its tracker's current cycle, for the sidebar; null hides it.
+ * with a sidebar of related moves. `sidebar` holds the tracker pages behind
+ * it and the tracker's current cycle; null hides it.
  */
 export function PlayerProfile({
   data,
@@ -1046,7 +1043,7 @@ export function PlayerProfile({
   adSlot = null,
 }: {
   data: PortalPlayerData;
-  sidebar: { wire: PortalWireData; currentCycle: number } | null;
+  sidebar: { wires: SideWires; currentCycle: number } | null;
   /** Articles tagged with this player, newest first. */
   stories?: HomePost[];
   /** Sidebar sponsorship placement. Loads its own data. */
@@ -1084,7 +1081,7 @@ export function PlayerProfile({
   ];
   const lists =
     sidebar && primary && latest
-      ? sideLists(sidebar.wire, doc, primary, latest, sidebar.currentCycle)
+      ? sideLists(sidebar.wires, doc, primary, latest, sidebar.currentCycle)
       : [];
   const quiet = lists.length > 1 && lists.every((list) => !list.players.length);
 

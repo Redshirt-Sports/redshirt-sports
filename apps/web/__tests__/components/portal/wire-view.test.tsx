@@ -1,13 +1,14 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import {
-  EMPTY_FILTERS,
-  filterWirePlayers,
-  wireCounts,
-} from "@/components/portal/wire-format";
+import type { TrackerKind } from "@/components/portal/wire-format";
 import { WireView } from "@/components/portal/wire-view";
-import { wireData, wireRow } from "../../helpers/portal-wire";
+import {
+  fakeTrackerFetch,
+  fakeWirePage,
+  wireData,
+  wireRow,
+} from "../../helpers/portal-wire";
 
 const scope = {
   kind: "transfer" as const,
@@ -28,32 +29,43 @@ const many = (count: number) =>
     }),
   );
 
-function mockFetch(response: unknown, ok = true) {
+/** A tracker JSON that fails. */
+function failingFetch() {
   const fetchMock = vi.fn().mockResolvedValue({
-    ok,
-    status: ok ? 200 : 500,
-    json: async () => response,
+    ok: false,
+    status: 500,
+    json: async () => ({}),
   });
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
 
-/** Render the view the way the page does: the first players, the cycle's counts. */
+/**
+ * Render the view the way the page does, its first page from the server,
+ * with a fake tracker JSON behind it holding the same players (unless a test
+ * stubbed `fetch` already). Returns the fetch mock.
+ */
 function renderWire(
-  initial: ReturnType<typeof wireData>,
-  full = initial,
-  sport = "football",
+  data: ReturnType<typeof wireData>,
+  {
+    sport = "football",
+    kind = scope.kind as TrackerKind,
+    year = scope.year,
+  }: { sport?: string; kind?: TrackerKind; year?: number } = {},
 ) {
-  const players = filterWirePlayers(full, EMPTY_FILTERS);
-  return render(
+  const fetchMock = vi.isMockFunction(globalThis.fetch)
+    ? globalThis.fetch
+    : fakeTrackerFetch(data.rows);
+  vi.stubGlobal("fetch", fetchMock);
+  render(
     <WireView
-      initial={initial}
-      initialCounts={wireCounts(players)}
-      totalPlayers={players.length}
+      initial={fakeWirePage(data.rows)}
       jsonUrl="/api/x"
-      scope={{ ...scope, sport }}
+      schoolsUrl="/api/x/schools"
+      scope={{ ...scope, sport, kind, year }}
     />,
   );
+  return fetchMock as ReturnType<typeof fakeTrackerFetch>;
 }
 
 const rows = () =>
@@ -108,8 +120,7 @@ describe("WireView", () => {
       }),
       wireRow({ eventId: 1, recruitmentId: 3, lastName: "Still" }),
     ]);
-    const fetchMock = mockFetch(data);
-    renderWire(data);
+    const fetchMock = renderWire(data);
 
     const board = within(screen.getByRole("region", { name: /so far/ }));
     const tally = (label: string) =>
@@ -121,7 +132,7 @@ describe("WireView", () => {
     // Nobody has only announced, so there's no Announced tally.
     expect(board.queryByText("Announced")).toBeNull();
 
-    expect(screen.getByText("Showing 1–3 of 3")).toBeInTheDocument();
+    expect(screen.getByText("Showing 3 of 3")).toBeInTheDocument();
 
     const [committed, withdrew, still] = rows();
     expect(within(committed!).getByText("Jalen Brooks")).toBeInTheDocument();
@@ -166,8 +177,7 @@ describe("WireView", () => {
 
   // Many simulated clicks in a row: well under a second alone, but it ran past
   // the 5s default on a busy machine.
-  it("loads every player when someone filters, and counts follow the filters", async () => {
-    const initial = wireData(many(50));
+  it("asks the server for each filtered view, and counts follow the filters", async () => {
     const full = wireData([
       ...many(50),
       wireRow({
@@ -179,16 +189,17 @@ describe("WireView", () => {
         status: "committed",
       }),
     ]);
-    const fetchMock = mockFetch(full);
     const user = userEvent.setup();
-    renderWire(initial, full);
-    expect(screen.getByText("Showing 1–25 of 51")).toBeInTheDocument();
+    const fetchMock = renderWire(full);
+    expect(screen.getByText("Showing 50 of 51")).toBeInTheDocument();
 
     await pick(user, "Positions", "WR");
     await waitFor(() =>
-      expect(screen.getByText("Showing 1–1 of 1")).toBeInTheDocument(),
+      expect(screen.getByText("Showing 1 of 1")).toBeInTheDocument(),
     );
-    expect(fetchMock).toHaveBeenCalledExactlyOnceWith("/api/x");
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith("/api/x?pos=WR", {
+      signal: expect.any(AbortSignal),
+    });
     expect(window.location.search).toBe("?pos=WR");
     expect(
       screen.getByRole("button", { name: "Remove filter: WR" }),
@@ -216,34 +227,41 @@ describe("WireView", () => {
 
     await user.click(screen.getByRole("button", { name: "Clear" }));
     expect(window.location.search).toBe("");
-    expect(screen.getByText("Showing 1–25 of 51")).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledOnce();
+    // Back to the default view: the server's first page, no request.
+    expect(screen.getByText("Showing 50 of 51")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   }, 15_000);
 
-  it("pages, sorts, and keeps both in the URL", async () => {
-    mockFetch(wireData(many(60)));
+  it("loads more under the list, and keeps the page out of the URL", async () => {
     const user = userEvent.setup();
-    renderWire(wireData(many(50)), wireData(many(60)));
-    expect(rows()).toHaveLength(25);
+    const fetchMock = renderWire(wireData(many(120)));
+    expect(rows()).toHaveLength(50);
 
-    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Load more" }));
     await waitFor(() =>
-      expect(screen.getByText("Showing 26–50 of 60")).toBeInTheDocument(),
+      expect(screen.getByText("Showing 100 of 120")).toBeInTheDocument(),
     );
-    expect(window.location.search).toBe("?page=2");
-    await user.click(screen.getByRole("button", { name: "3" }));
-    expect(screen.getByText("Showing 51–60 of 60")).toBeInTheDocument();
-    expect(rows()).toHaveLength(10);
-    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Previous" }));
-    expect(screen.getByRole("button", { name: "2" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/x?page=2", {
+      signal: expect.any(AbortSignal),
+    });
+    expect(window.location.search).toBe("");
+    expect(
+      within(rows()[0]!).getByText("Jalen Player1120"),
+    ).toBeInTheDocument();
+    expect(
+      within(rows()[99]!).getByText("Jalen Player1021"),
+    ).toBeInTheDocument();
 
-    // A new sort starts over at page 1.
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+    await waitFor(() =>
+      expect(screen.getByText("Showing 120 of 120")).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+
+    // A new sort starts over with one page.
     await pick(user, "Sort", "Name");
     expect(window.location.search).toBe("?sort=name");
+    await waitFor(() => expect(rows()).toHaveLength(50));
     expect(
       within(rows()[0]!).getByText("Jalen Player1001"),
     ).toBeInTheDocument();
@@ -268,7 +286,6 @@ describe("WireView", () => {
         origin: { schoolName: "Carroll College", divisionId: "naia" },
       }),
     ]);
-    mockFetch(data);
     const user = userEvent.setup();
     renderWire(data);
 
@@ -307,27 +324,82 @@ describe("WireView", () => {
       wireRow({ eventId: 2, recruitmentId: 2, lastName: "Hill" }),
       wireRow({ eventId: 1, recruitmentId: 1 }),
     ]);
-    mockFetch(data);
     const user = userEvent.setup();
     renderWire(data);
     await user.type(screen.getByLabelText("Search player or school"), "hill");
-    expect(rows()).toHaveLength(1);
+    await waitFor(() => expect(rows()).toHaveLength(1));
     expect(
       screen.getByRole("button", { name: "Remove filter: “hill”" }),
     ).toBeInTheDocument();
   });
 
-  it("keeps the newest players when the rest won't load", async () => {
-    mockFetch({}, false);
+  it("skips players it already shows when new ones push the list down", async () => {
+    const data = wireData(many(60));
     const user = userEvent.setup();
-    renderWire(wireData(many(50)), wireData(many(60)));
-    await user.click(screen.getByLabelText("Search player or school"));
+    renderWire(data);
+    // Two players published after the first page loaded.
+    data.rows.unshift(
+      wireRow({ eventId: 5001, recruitmentId: 5001, lastName: "New1" }),
+      wireRow({ eventId: 5000, recruitmentId: 5000, lastName: "New2" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+    // Page 2 now starts with the two players that were 49th and 50th.
+    await waitFor(() =>
+      expect(screen.getByText("Showing 60 of 62")).toBeInTheDocument(),
+    );
+    expect(rows()).toHaveLength(60);
+    expect(screen.queryByText("Jalen New1")).toBeNull();
+  });
+
+  it("keeps the list up when a filtered view won't load", async () => {
+    failingFetch();
+    const user = userEvent.setup();
+    renderWire(wireData(many(60)));
+    await pick(user, "Sort", "Name");
     await waitFor(() =>
       expect(
-        screen.getByText("Couldn't load every player. Showing the newest."),
+        screen.getByText("Couldn't load these players. Try again."),
       ).toBeInTheDocument(),
     );
-    expect(rows()).toHaveLength(25);
+    expect(rows()).toHaveLength(50);
+  });
+
+  it("keeps the list up when more won't load", async () => {
+    const user = userEvent.setup();
+    renderWire(wireData(many(60)));
+    failingFetch();
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+    await waitFor(() =>
+      expect(
+        screen.getByText("Couldn't load more players. Try again."),
+      ).toBeInTheDocument(),
+    );
+    expect(rows()).toHaveLength(50);
+    expect(screen.getByRole("button", { name: "Load more" })).toBeEnabled();
+  });
+
+  it("drops an old page number from a shared link", async () => {
+    window.history.replaceState(null, "", "/?pos=QB&page=4");
+    const fetchMock = renderWire(wireData(many(60)));
+    await waitFor(() => expect(window.location.search).toBe("?pos=QB"));
+    expect(fetchMock).toHaveBeenCalledWith("/api/x?pos=QB", {
+      signal: expect.any(AbortSignal),
+    });
+  });
+
+  it("waits for typing to pause before searching, and only asks once", async () => {
+    const user = userEvent.setup();
+    const fetchMock = renderWire(
+      wireData([
+        wireRow({ eventId: 2, recruitmentId: 2, lastName: "Hill" }),
+        wireRow({ eventId: 1, recruitmentId: 1 }),
+      ]),
+    );
+    await user.type(screen.getByLabelText("Search player or school"), "hill");
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith("/api/x?q=hill", {
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it("applies a shared link's filters without wiping them first", async () => {
@@ -341,7 +413,6 @@ describe("WireView", () => {
       }),
       wireRow({ eventId: 1, recruitmentId: 1 }),
     ]);
-    mockFetch(data);
     renderWire(data);
     await waitFor(() => expect(rows()).toHaveLength(1));
     expect(window.location.search).toBe("?status=committed&division=fbs");
@@ -352,7 +423,6 @@ describe("WireView", () => {
 
   it("puts every filter in a sheet on phones", async () => {
     const data = wireData([wireRow()]);
-    mockFetch(data);
     const user = userEvent.setup();
     renderWire(data);
     await user.click(screen.getByRole("button", { name: "Filters" }));
@@ -433,7 +503,6 @@ describe("WireView", () => {
   it("names filters from a shared link even when they match nothing", async () => {
     window.history.replaceState(null, "", "/x?division=nope&school=gone");
     const data = wireData([wireRow()]);
-    mockFetch(data);
     renderWire(data);
     expect(
       await screen.findByRole("button", { name: "Remove filter: nope" }),
@@ -448,7 +517,6 @@ describe("WireView", () => {
       wireRow({ eventId: 2, recruitmentId: 2, position: "WR" }),
       wireRow({ eventId: 1, recruitmentId: 1, position: "QB" }),
     ]);
-    mockFetch(data);
     const user = userEvent.setup();
     renderWire(data);
     await pick(user, "Positions", "WR");
@@ -456,21 +524,6 @@ describe("WireView", () => {
     await pick(user, "Positions", "All positions");
     expect(rows()).toHaveLength(2);
     expect(window.location.search).toBe("");
-  });
-
-  it("shows gaps in a long page list", async () => {
-    mockFetch(wireData(many(130)));
-    const user = userEvent.setup();
-    renderWire(wireData(many(50)), wireData(many(130)));
-    const pages = screen.getByRole("navigation", { name: "Pages" });
-    expect(within(pages).getByText("…")).toBeInTheDocument();
-    expect(
-      within(pages).getByRole("button", { name: "6" }),
-    ).toBeInTheDocument();
-    await user.click(within(pages).getByRole("button", { name: "6" }));
-    await waitFor(() =>
-      expect(screen.getByText("Showing 126–130 of 130")).toBeInTheDocument(),
-    );
   });
 
   it("counts announced players apart from those who entered", () => {
@@ -483,7 +536,6 @@ describe("WireView", () => {
       }),
       wireRow({ eventId: 1, recruitmentId: 1 }),
     ]);
-    mockFetch(data);
     renderWire(data);
     const board = within(screen.getByRole("region", { name: /so far/ }));
     const tally = (label: string) =>
@@ -494,12 +546,98 @@ describe("WireView", () => {
   });
 
   it("says when no one has entered yet", () => {
-    renderWire(wireData([]), wireData([]), "lacrosse");
+    renderWire(wireData([]), { sport: "lacrosse" });
     expect(
       screen.getByText("No one has entered the portal yet this cycle."),
     ).toBeInTheDocument();
     expect(screen.getByText("No players")).toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "Pages" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+  });
+
+  it("loads the school list once, and asks again after a failure", async () => {
+    const data = wireData([
+      wireRow({ eventId: 2, recruitmentId: 2, lastName: "Hill" }),
+      wireRow({
+        eventId: 1,
+        recruitmentId: 1,
+        origin: { schoolName: "Carroll College" },
+      }),
+    ]);
+    const fake = fakeTrackerFetch(data.rows);
+    let failed = false;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.endsWith("/schools") && !failed) {
+        failed = true;
+        return { ok: false, status: 500, json: async () => ({}) };
+      }
+      return fake(url);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderWire(data);
+    const school = () => screen.getByRole("button", { name: "School" });
+    await user.click(school());
+    await user.keyboard("{Escape}");
+    await user.click(school());
+    const list = await screen.findByRole("listbox");
+    await within(list).findByRole("option", { name: /Carroll College/ });
+    await user.keyboard("{Escape}");
+    await user.click(school());
+    const schoolCalls = fetchMock.mock.calls.filter(([url]) =>
+      String(url).endsWith("/schools"),
+    );
+    expect(schoolCalls).toHaveLength(2);
+  });
+
+  it("names a shared link's school from the page before the list loads", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.endsWith("/schools")) return new Promise(() => {});
+        return {
+          ok: true,
+          status: 200,
+          json: async () => fakeWirePage(wireData([wireRow()]).rows),
+        };
+      }),
+    );
+    window.history.replaceState(null, "", "/x?school=montana");
+    renderWire(wireData([wireRow()]));
+    expect(
+      await screen.findByRole("button", { name: "Remove filter: Montana" }),
+    ).toBeInTheDocument();
+    window.history.replaceState(null, "", "/x?school=nowhere");
+  });
+
+  it("calls a shared link's unknown school just School", async () => {
+    window.history.replaceState(null, "", "/x?school=nowhere");
+    renderWire(wireData([wireRow()]));
+    expect(
+      await screen.findByRole("button", { name: "Remove filter: School" }),
+    ).toBeInTheDocument();
+  });
+
+  it("drops an answer it no longer wants", async () => {
+    const pending: Array<(value: unknown) => void> = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        (_url: string, init: { signal: AbortSignal }) =>
+          new Promise((resolve, reject) => {
+            pending.push(resolve);
+            init.signal.addEventListener("abort", () =>
+              reject(new DOMException("Aborted", "AbortError")),
+            );
+          }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWire(wireData(many(60)));
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+    await pick(user, "Sort", "Name");
+    // The first request was cancelled, not failed.
+    expect(screen.queryByText(/Couldn't load/)).toBeNull();
+    expect(screen.getByText("Loading players…")).toBeInTheDocument();
   });
 
   describe("recruiting", () => {
@@ -540,18 +678,8 @@ describe("WireView", () => {
         }),
       ]);
 
-    const renderRecruits = (data = recruits()) => {
-      const players = filterWirePlayers(data, EMPTY_FILTERS);
-      return render(
-        <WireView
-          initial={data}
-          initialCounts={wireCounts(players)}
-          totalPlayers={players.length}
-          jsonUrl="/api/x"
-          scope={{ ...scope, kind: "high_school", year: 2027 }}
-        />,
-      );
-    };
+    const renderRecruits = (data = recruits()) =>
+      renderWire(data, { kind: "high_school", year: 2027 });
 
     it("speaks recruiting: uncommitted, no grad transfers, no college classes", () => {
       renderRecruits();

@@ -4,8 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { SchoolCombobox } from "@/components/portal/school-combobox";
 
 const options = [
-  { key: "boise", name: "Boise State", school: null },
-  { key: "montana", name: "Montana", school: null },
+  { key: "boise", name: "Boise State", school: null, levelIds: [] },
+  { key: "montana", name: "Montana", school: null, levelIds: [] },
 ];
 
 describe("SchoolCombobox", () => {

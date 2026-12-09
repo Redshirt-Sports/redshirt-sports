@@ -11,7 +11,7 @@ import {
 import { getPageMetadata } from "@/lib/global-seo-settings";
 import {
   getCachedPortalCycles,
-  getCachedPortalWire,
+  getPortalWirePage,
   isPortalSport,
   portalWirePath,
   recruitingIsPublic,
@@ -29,13 +29,13 @@ export async function generateMetadata({
   const { sport } = await params;
   if (!recruitingIsPublic() || !isPortalSport(sport)) return {};
   const { current } = await getCachedPortalCycles(sport, KIND);
-  const wire = await getCachedPortalWire(sport, current, KIND);
+  const wire = await getPortalWirePage(sport, current, KIND);
   return getPageMetadata({
     title: portalWireTitle(sport, current, KIND),
     description: portalWireDescription(sport, current, KIND),
     slug: portalWirePath(sport, undefined, KIND),
     // Nothing to list yet: keep the empty page out of search.
-    noIndex: !wire?.rows.length,
+    noIndex: !wire?.counts.all,
   });
 }
 
