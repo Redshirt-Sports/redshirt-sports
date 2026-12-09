@@ -11,7 +11,8 @@ import {
 
 /**
  * The portal hub, then each sport's tracker: the current cycle at its bare
- * URL, then every past cycle with published moves. The recruiting tracker
+ * URL, then every past cycle with published moves. A sport with no published
+ * moves yet is left out: its tracker is an empty page. The recruiting tracker
  * joins once recruiting is public. Empty while the portal is hidden.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -26,6 +27,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const kind of kinds) {
     for (const sport of PORTAL_SPORT_SLUGS) {
       const { cycles, current } = await getCachedPortalCycles(sport, kind);
+      if (cycles.length === 0) continue;
       entries.push({
         url: `${base}${portalWirePath(sport, undefined, kind)}`,
         changeFrequency: "daily",

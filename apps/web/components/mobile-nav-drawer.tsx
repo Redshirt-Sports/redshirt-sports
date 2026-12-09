@@ -11,7 +11,10 @@ import { ChevronDown, Search } from "lucide-react";
 import Link from "next/link";
 import { type ReactNode, useCallback } from "react";
 
-import { columnLinks } from "@/components/chrome/link-column-panel";
+import {
+  columnFeature,
+  columnLinks,
+} from "@/components/chrome/link-column-panel";
 import { rankingsMenuSports } from "@/components/chrome/rankings-menu-panel";
 import { sportMenuLabel } from "@/components/chrome/sport-mega-panel";
 import { Logo } from "@/components/logo";
@@ -134,9 +137,23 @@ function MobileNavItem({
     }
     case "navbarColumn": {
       const links = columnLinks(item);
-      if (links.length === 0) return null;
+      const feature = columnFeature(item);
+      if (links.length === 0 && !feature) return null;
       return (
         <MobileSection label={item.title ?? ""}>
+          {feature ? (
+            <Link
+              href={feature.href}
+              className={mobileLinkClass}
+              prefetch={false}
+              onClick={onNavigate}
+              {...(feature.openInNewTab
+                ? { target: "_blank", rel: "noopener noreferrer" }
+                : {})}
+            >
+              {feature.linkText?.trim() || feature.title}
+            </Link>
+          ) : null}
           {links.map((link) => (
             <Link
               key={link._key}
