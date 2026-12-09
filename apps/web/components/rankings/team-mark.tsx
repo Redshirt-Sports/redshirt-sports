@@ -12,7 +12,21 @@ type TeamMarkProps = {
    * drawn to an image, where a lazy or tainted logo would be missing.
    */
   eager?: boolean;
+  /**
+   * Drawn on a white tile in both themes: always the light logo, and no
+   * dark-mode edge. The edge is a CSS filter, and Safari stops painting a
+   * lazy logo whose filter sits inside another (a faded tile's grayscale)
+   * until something repaints it, like a hover.
+   */
+  onWhite?: boolean;
 };
+
+/** The image without its dark-mode version, for a white background. */
+function lightOnly(image: unknown) {
+  if (!image || typeof image !== "object" || !("dark" in image)) return image;
+  const { dark: _dark, ...light } = image as { dark: unknown };
+  return light;
+}
 
 function initialsForTeam(
   abbreviation?: string | null,
@@ -31,6 +45,7 @@ export function TeamMark({
   size = "sm",
   schoolLabel,
   eager = false,
+  onWhite = false,
 }: TeamMarkProps) {
   const dim =
     size === "xs" ? 20 : size === "sm" ? 28 : size === "table" ? 32 : 40;
@@ -39,7 +54,11 @@ export function TeamMark({
   if (image) {
     return (
       <CustomImage
-        image={image as Parameters<typeof CustomImage>[0]["image"]}
+        image={
+          (onWhite ? lightOnly(image) : image) as Parameters<
+            typeof CustomImage
+          >[0]["image"]
+        }
         width={dim}
         height={dim}
         className={
@@ -52,7 +71,7 @@ export function TeamMark({
                 : "size-10 shrink-0 object-contain"
         }
         mode="contain"
-        logo
+        logo={!onWhite}
         alt={label}
         {...(eager
           ? { loading: "eager" as const, crossOrigin: "anonymous" as const }

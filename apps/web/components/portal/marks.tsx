@@ -49,6 +49,7 @@ export function SchoolTile({
               abbreviation={view.school?.abbreviation}
               name={view.school?.name ?? view.name}
               size="sm"
+              onWhite
             />
           </span>
         </span>
@@ -161,6 +162,7 @@ export function SchoolMark({
             abbreviation={view.school.abbreviation}
             name={view.school.name ?? view.name}
             size="xs"
+            onWhite
           />
         ) : (
           // No logo: initials, dark on the white tile in both themes.
