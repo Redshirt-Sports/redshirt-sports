@@ -1,4 +1,15 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  like,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 
 import { primaryDb as db } from "../client";
 import {
@@ -6,17 +17,23 @@ import {
   publishedWireRowSchema,
 } from "../portal/published";
 import {
-  type PortalWireData,
+  EMPTY_WIRE_QUERY,
+  type PortalWirePage,
+  WIRE_PAGE_SIZE,
   type WireConference,
+  type WireCounts,
   type WireLevel,
+  type WireQuery,
   type WireSchool,
+  type WireSchoolOption,
   wireReferences,
+  wireSchoolKey,
 } from "../portal/wire";
 import {
   conferenceSportSubdivisionsTable,
   conferencesTable,
   divisionsTable,
-  publishedWireEventsTable,
+  publishedWirePlayersTable,
   schoolsTable,
   sportsTable,
 } from "../schema";
@@ -36,15 +53,15 @@ export async function listPublishedWireCycles(
   kind = "transfer",
 ): Promise<number[]> {
   const rows = await db
-    .selectDistinct({ cycleYear: publishedWireEventsTable.cycleYear })
-    .from(publishedWireEventsTable)
+    .selectDistinct({ cycleYear: publishedWirePlayersTable.cycleYear })
+    .from(publishedWirePlayersTable)
     .where(
       and(
-        inArray(publishedWireEventsTable.sportId, sportIdBySlug(sportSlug)),
-        eq(publishedWireEventsTable.kind, kind),
+        inArray(publishedWirePlayersTable.sportId, sportIdBySlug(sportSlug)),
+        eq(publishedWirePlayersTable.kind, kind),
       ),
     )
-    .orderBy(desc(publishedWireEventsTable.cycleYear));
+    .orderBy(desc(publishedWirePlayersTable.cycleYear));
   return rows.map((row) => Number(row.cycleYear));
 }
 
@@ -161,17 +178,8 @@ export function levelDictionary(rows: LevelRow[]): Record<string, WireLevel> {
   );
 }
 
-/**
- * Everything the wire shows for one sport and cycle, newest move first.
- * Reads the `(sport_id, kind, cycle_year, occurred_at desc, event_id desc)`
- * index, then the schools, levels, and conferences those rows name. Returns
- * null for a sport that doesn't exist.
- */
-export async function getPublishedWire(
-  sportSlug: string,
-  cycleYear: number,
-  kind = "transfer",
-): Promise<PortalWireData | null> {
+/** The sport, or null for one that doesn't exist. */
+async function sportBySlug(slug: string) {
   const [sport] = await db
     .select({
       id: sportsTable.id,
@@ -179,42 +187,200 @@ export async function getPublishedWire(
       name: sportsTable.name,
     })
     .from(sportsTable)
-    .where(eq(sportsTable.slug, sportSlug));
+    .where(eq(sportsTable.slug, slug));
+  return sport ?? null;
+}
+
+const players = publishedWirePlayersTable;
+
+/** Search words: lowercase, at most five, without LIKE's wildcards. */
+export function wireSearchWords(q: string) {
+  return q
+    .toLowerCase()
+    .replace(/[%_\\]/g, " ")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 5);
+}
+
+/** A level slug's ids: a division, or a subdivision. */
+const levelIdsBySlug = (slug: string) =>
+  db
+    .select({ id: divisionsTable.id })
+    .from(divisionsTable)
+    .where(eq(divisionsTable.slug, slug));
+
+/** A school key's ids: its slug or its id (`wireSchoolKey`). */
+const schoolIdsByKey = (key: string) =>
+  db
+    .select({ id: schoolsTable.id })
+    .from(schoolsTable)
+    .where(or(eq(schoolsTable.slug, key), eq(schoolsTable.id, key)));
+
+/** Every filter but status, for one sport's cycle. */
+function wireConditions(
+  sportId: string,
+  kind: string,
+  cycleYear: number,
+  query: WireQuery,
+) {
+  const conditions: SQL[] = [
+    eq(players.sportId, sportId),
+    eq(players.kind, kind),
+    eq(players.cycleYear, cycleYear),
+  ];
+  if (query.position) conditions.push(eq(players.position, query.position));
+  if (query.playerClass) {
+    conditions.push(eq(players.classAtEntry, query.playerClass));
+  }
+  if (query.gradTransfer) conditions.push(eq(players.isGradTransfer, true));
+  if (query.level) {
+    const ids = levelIdsBySlug(query.level);
+    conditions.push(
+      or(
+        inArray(players.originDivisionId, ids),
+        inArray(players.originSubdivisionId, ids),
+        inArray(players.destinationDivisionId, ids),
+        inArray(players.destinationSubdivisionId, ids),
+      )!,
+    );
+  }
+  if (query.school.startsWith("name:")) {
+    const name = query.school.slice("name:".length);
+    conditions.push(
+      or(
+        and(isNull(players.originSchoolId), eq(players.originSchoolName, name)),
+        and(
+          isNull(players.destinationSchoolId),
+          eq(players.destinationSchoolName, name),
+        ),
+      )!,
+    );
+  } else if (query.school) {
+    const ids = schoolIdsByKey(query.school);
+    conditions.push(
+      or(
+        inArray(players.originSchoolId, ids),
+        inArray(players.destinationSchoolId, ids),
+      )!,
+    );
+  }
+  for (const word of wireSearchWords(query.q)) {
+    conditions.push(like(players.searchText, `%${word}%`));
+  }
+  return conditions;
+}
+
+const SORTS = {
+  newest: [desc(players.lastAt), desc(players.lastEventId)],
+  oldest: [asc(players.lastAt), asc(players.lastEventId)],
+  name: [
+    asc(players.lastName),
+    asc(players.firstName),
+    asc(players.recruitmentId),
+  ],
+} satisfies Record<WireQuery["sort"], SQL[]>;
+
+/** How many players stand under each status tab. */
+async function wireCounts(conditions: SQL[]): Promise<WireCounts> {
+  const rows = await db
+    .select({
+      tab: players.statusTab,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(players)
+    .where(and(...conditions))
+    .groupBy(players.statusTab);
+  const counts: WireCounts = {
+    all: 0,
+    announced: 0,
+    entered: 0,
+    committed: 0,
+    withdrawn: 0,
+  };
+  for (const { tab, count } of rows) {
+    const value = Number(count);
+    counts.all += value;
+    if (tab in counts) counts[tab as Exclude<keyof WireCounts, "all">] += value;
+  }
+  return counts;
+}
+
+/**
+ * Levels any player this cycle was at, so the division filter offers them
+ * whatever page is showing.
+ */
+async function cycleLevelIds(sportId: string, kind: string, cycleYear: number) {
+  const rows = await db.execute<{ id: string }>(sql`
+    select distinct level.id
+    from ${players} w
+    cross join lateral (values
+      (w.origin_division_id), (w.origin_subdivision_id),
+      (w.destination_division_id), (w.destination_subdivision_id)) as level(id)
+    where w.sport_id = ${sportId} and w.kind = ${kind}
+      and w.cycle_year = ${cycleYear} and level.id is not null
+  `);
+  return rows.map((row) => row.id);
+}
+
+/**
+ * One page of a sport's tracker for one cycle: the players matching `query`,
+ * with every move of theirs, and the counts behind the status tabs. Counts
+ * first, so a page past the end serves the last one. OFFSET paging: a cycle
+ * is a few thousand players at most, and the tracker shows page numbers.
+ * Returns null for a sport that doesn't exist.
+ */
+export async function getPublishedWirePage(
+  sportSlug: string,
+  cycleYear: number,
+  kind = "transfer",
+  query: WireQuery = EMPTY_WIRE_QUERY,
+  pageSize = WIRE_PAGE_SIZE,
+): Promise<PortalWirePage | null> {
+  const sport = await sportBySlug(sportSlug);
   if (!sport) return null;
 
-  const stored = await db
-    .select({ row: publishedWireEventsTable.row })
-    .from(publishedWireEventsTable)
-    .where(
-      and(
-        eq(publishedWireEventsTable.sportId, sport.id),
-        eq(publishedWireEventsTable.kind, kind),
-        eq(publishedWireEventsTable.cycleYear, cycleYear),
-      ),
-    )
-    .orderBy(
-      desc(publishedWireEventsTable.occurredAt),
-      desc(publishedWireEventsTable.eventId),
-    );
+  const conditions = wireConditions(sport.id, kind, cycleYear, query);
+  const [counts, namedLevels] = await Promise.all([
+    wireCounts(conditions),
+    cycleLevelIds(sport.id, kind, cycleYear),
+  ]);
+  const total = query.status ? counts[query.status] : counts.all;
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const page = Math.min(Math.max(1, Math.floor(query.page) || 1), pages);
+
+  const stored =
+    total === 0
+      ? []
+      : await db
+          .select({ rows: players.rows })
+          .from(players)
+          .where(
+            and(
+              ...conditions,
+              ...(query.status ? [eq(players.statusTab, query.status)] : []),
+            ),
+          )
+          .orderBy(...SORTS[query.sort])
+          .limit(pageSize)
+          .offset((page - 1) * pageSize);
 
   const rows: PublishedWireRow[] = [];
-  for (const { row } of stored) {
-    const parsed = publishedWireRowSchema.safeParse(row);
-    // A row the site can't read is skipped, not fatal: the rest still shows.
-    if (parsed.success) rows.push(parsed.data);
-    else console.error("Skipping unreadable published wire row", parsed.error);
+  for (const { rows: moves } of stored) {
+    for (const row of moves as unknown[]) {
+      const parsed = publishedWireRowSchema.safeParse(row);
+      // A row the site can't read is skipped, not fatal: the rest still shows.
+      if (parsed.success) rows.push(parsed.data);
+      else
+        console.error("Skipping unreadable published wire row", parsed.error);
+    }
   }
 
   const refs = wireReferences(rows);
-  const ids = {
-    schools: [...refs.schools],
-    levels: [...refs.levels],
-    conferences: [...refs.conferences],
-  };
   const [schools, levels, conferences] = await Promise.all([
-    schoolDictionary(ids.schools),
-    sportLevels(sport.id, ids.levels),
-    conferenceDictionary(ids.conferences),
+    schoolDictionary([...refs.schools]),
+    sportLevels(sport.id, [...new Set([...namedLevels, ...refs.levels])]),
+    conferenceDictionary([...refs.conferences]),
   ]);
 
   return {
@@ -225,5 +391,74 @@ export async function getPublishedWire(
     schools,
     levels: levelDictionary(levels),
     conferences,
+    counts,
+    total,
+    page,
+    pageSize,
   };
+}
+
+/**
+ * Every school players left or joined in a sport's cycle, by name, for the
+ * tracker's school filter, with the levels each was at in those moves.
+ */
+export async function listPublishedWireSchools(
+  sportSlug: string,
+  cycleYear: number,
+  kind = "transfer",
+): Promise<WireSchoolOption[]> {
+  const sport = await sportBySlug(sportSlug);
+  if (!sport) return [];
+  const places = await db.execute<{
+    school_id: string | null;
+    school_name: string | null;
+    level_ids: string[] | null;
+  }>(sql`
+    select p.school_id, p.school_name,
+           array_remove(array_agg(distinct p.division_id)
+             || array_agg(distinct p.subdivision_id), null) as level_ids
+    from ${players} w
+    cross join lateral (values
+      (w.origin_school_id, w.origin_school_name,
+       w.origin_division_id, w.origin_subdivision_id),
+      (w.destination_school_id, w.destination_school_name,
+       w.destination_division_id, w.destination_subdivision_id))
+      as p(school_id, school_name, division_id, subdivision_id)
+    where w.sport_id = ${sport.id} and w.kind = ${kind}
+      and w.cycle_year = ${cycleYear}
+      and (p.school_id is not null or p.school_name is not null)
+    group by p.school_id, p.school_name
+  `);
+  const ids = [
+    ...new Set(
+      places
+        .map((place) => place.school_id)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+  const schools = await schoolDictionary(ids);
+  const options = new Map<string, WireSchoolOption>();
+  for (const place of places) {
+    const school = place.school_id ? (schools[place.school_id] ?? null) : null;
+    const key = wireSchoolKey(
+      { schoolId: place.school_id, schoolName: place.school_name },
+      school,
+    );
+    if (!key) continue;
+    const levelIds = place.level_ids ?? [];
+    const known = options.get(key);
+    if (known) {
+      known.levelIds = [...new Set([...known.levelIds, ...levelIds])];
+      continue;
+    }
+    options.set(key, {
+      key,
+      name: place.school_id
+        ? (school?.shortName ?? school?.name ?? "Unknown school")
+        : (place.school_name ?? ""),
+      school,
+      levelIds,
+    });
+  }
+  return [...options.values()].sort((a, b) => a.name.localeCompare(b.name));
 }

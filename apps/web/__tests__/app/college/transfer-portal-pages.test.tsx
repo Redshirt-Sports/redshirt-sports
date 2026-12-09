@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 
-import { wireData, wireRow } from "../../helpers/portal-wire";
+import { fakeWirePage, wireRow } from "../../helpers/portal-wire";
 
 const { mockPublic, mockCycles, mockWire, mockGetPageMetadata } = vi.hoisted(
   () => ({
@@ -16,22 +16,20 @@ vi.mock("@/lib/portal-data", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/portal-data")>()),
   portalIsPublic: mockPublic,
   getCachedPortalCycles: mockCycles,
-  getCachedPortalWire: mockWire,
+  getPortalWirePage: mockWire,
 }));
 vi.mock("@/lib/global-seo-settings", () => ({
   getPageMetadata: mockGetPageMetadata,
 }));
 vi.mock("@/components/portal/wire-view", () => ({
   WireView: (props: {
-    initialCounts: unknown;
-    totalPlayers: number;
     jsonUrl: string;
-    initial: { rows: unknown[] };
+    initial: { rows: unknown[]; counts: unknown; total: number };
   }) => (
     <div
       data-testid="wire-view"
-      data-total={props.totalPlayers}
-      data-counts={JSON.stringify(props.initialCounts)}
+      data-total={props.initial.total}
+      data-counts={JSON.stringify(props.initial.counts)}
       data-json={props.jsonUrl}
       data-initial={props.initial.rows.length}
     />
@@ -123,7 +121,7 @@ describe("transfer portal pages", () => {
   beforeEach(() => {
     mockPublic.mockReturnValue(true);
     mockCycles.mockResolvedValue({ cycles: [2026, 2025], current: 2026 });
-    mockWire.mockResolvedValue(wireData(rows));
+    mockWire.mockResolvedValue(fakeWirePage(rows));
   });
   afterEach(() => vi.clearAllMocks());
 
@@ -244,7 +242,7 @@ describe("transfer portal pages", () => {
 
   it("offers the current season even before anything is published", async () => {
     mockCycles.mockResolvedValue({ cycles: [], current: 2027 });
-    mockWire.mockResolvedValue(wireData([]));
+    mockWire.mockResolvedValue(fakeWirePage([]));
     render(
       await content(
         TransferPortalPage({ params: Promise.resolve({ sport: "football" }) }),
@@ -314,7 +312,7 @@ describe("transfer portal pages", () => {
       noIndex: false,
     });
     // An empty cycle stays out of search until someone moves.
-    mockWire.mockResolvedValueOnce(wireData([]));
+    mockWire.mockResolvedValueOnce(fakeWirePage([]));
     expect(
       await generateMetadata({
         params: Promise.resolve({ sport: "football" }),

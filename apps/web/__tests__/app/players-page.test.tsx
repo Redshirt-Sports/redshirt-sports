@@ -7,7 +7,7 @@ import {
   playerSport,
   recruitment,
 } from "../helpers/portal-player";
-import { wireData, wireRow } from "../helpers/portal-wire";
+import { fakeWirePage, wireData, wireRow } from "../helpers/portal-wire";
 
 const {
   mockPublic,
@@ -36,7 +36,7 @@ vi.mock("@/lib/portal-data", async (importOriginal) => ({
   recruitingIsPublic: mockRecruiting,
   getCachedPortalPlayer: mockPlayer,
   getCachedPortalCycles: mockCycles,
-  getCachedPortalWire: mockWire,
+  getPortalWirePage: mockWire,
 }));
 vi.mock("@/components/live-ad-slot", () => ({
   LiveAdSlot: ({
@@ -247,7 +247,21 @@ describe("player profile page", () => {
         .textContent!,
     );
     expect(ld["@type"]).toBe("ProfilePage");
-    expect(mockWire).toHaveBeenCalledWith("football", 2026, "transfer");
+    // Two small tracker pages: the school they left, and their position.
+    expect(mockWire).toHaveBeenCalledWith(
+      "football",
+      2026,
+      "transfer",
+      { school: "montana" },
+      12,
+    );
+    expect(mockWire).toHaveBeenCalledWith(
+      "football",
+      2026,
+      "transfer",
+      { position: "QB" },
+      12,
+    );
   });
 
   it("shows journey, offers, and the sidebar, without repeating the move card", async () => {
@@ -295,7 +309,7 @@ describe("player profile page", () => {
   });
 
   it("folds two empty lists into one card", async () => {
-    mockWire.mockResolvedValue(wireData([]));
+    mockWire.mockResolvedValue(fakeWirePage([]));
     render(await content("jalen-brooks-100000"));
     expect(
       screen.getByRole("heading", { name: "Around the portal" }),
@@ -394,7 +408,7 @@ describe("player profile page", () => {
   });
 
   it("handles a player with little on record", async () => {
-    mockWire.mockResolvedValue(wireData([]));
+    mockWire.mockResolvedValue(fakeWirePage([]));
     mockPlayer.mockResolvedValueOnce(
       player(
         playerData({
@@ -561,7 +575,7 @@ describe("player profile page", () => {
     enrolled.unmount();
 
     // The tracker has no wire for the cycle: no sidebar lists.
-    mockWire.mockResolvedValueOnce(null);
+    mockWire.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
     const nowire = render(await content("jalen-brooks-100000"));
     expect(nowire.container.querySelector("aside h2")).toBeNull();
   });
@@ -1089,7 +1103,14 @@ describe("player profile page", () => {
       expect(
         within(crumbs).getByRole("link", { name: "Recruiting" }),
       ).toHaveAttribute("href", "/college/football/recruiting");
-      expect(mockWire).toHaveBeenCalledWith("football", 2027, "high_school");
+      // A recruit has no school they're leaving: only the position list.
+      expect(mockWire).toHaveBeenCalledExactlyOnceWith(
+        "football",
+        2027,
+        "high_school",
+        { position: "QB" },
+        12,
+      );
       expect(mockCycles).toHaveBeenCalledWith("football", "high_school");
       expect(
         screen.getByRole("heading", { name: "More quarterbacks in the class" }),

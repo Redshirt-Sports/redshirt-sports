@@ -5,12 +5,10 @@ import {
 } from "@redshirt-sports/db/portal";
 
 import {
-  EMPTY_FILTERS,
-  filterWirePlayers,
+  groupWirePlayers,
   type WireCounts,
-  wireCounts,
 } from "@/components/portal/wire-format";
-import { getCachedPortalCycles, getCachedPortalWire } from "@/lib/portal-data";
+import { getCachedPortalCycles, getPortalWirePage } from "@/lib/portal-data";
 
 /** Moves the hub's wire lists across all sports. */
 const HUB_LATEST_MOVES = 10;
@@ -44,7 +42,7 @@ export function latestPortalMoves(
 ): HubMove[] {
   return wires
     .flatMap(({ sport, wire }) =>
-      filterWirePlayers(wire, EMPTY_FILTERS).map(({ latest }) => ({
+      groupWirePlayers(wire.rows).map(({ latest }) => ({
         sport,
         row: latest,
         wire,
@@ -60,14 +58,15 @@ export function latestPortalMoves(
 
 /**
  * Everything the hub shows from Postgres: each sport's current cycle counts
- * and the latest moves across them. Reads only the trackers' cached data, so
- * the hub adds no query of its own.
+ * and the latest moves across them. Reads each tracker's cached first page,
+ * so the hub adds no query of its own; a page holds more players than the
+ * hub lists.
  */
 export async function getPortalHubData() {
   const loaded = await Promise.all(
     PORTAL_SPORT_SLUGS.map(async (sport) => {
       const { current } = await getCachedPortalCycles(sport);
-      const wire = await getCachedPortalWire(sport, current);
+      const wire = await getPortalWirePage(sport, current);
       return wire ? { sport, wire } : null;
     }),
   );
@@ -75,7 +74,7 @@ export async function getPortalHubData() {
   const sports: HubSport[] = wires.map(({ sport, wire }) => ({
     sport,
     cycleYear: wire.cycleYear,
-    counts: wireCounts(filterWirePlayers(wire, EMPTY_FILTERS)),
+    counts: wire.counts,
     latest: latestPortalMoves([{ sport, wire }], HUB_SPORT_PLAYERS),
   }));
   return { sports, moves: latestPortalMoves(wires) };
