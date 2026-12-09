@@ -10,6 +10,7 @@ import {
 import { reduceRecruitment } from "../src/portal/reduce-recruitment";
 import { createPlayer, PORTAL_PUSH_LOCK_SQL } from "../src/queries/players";
 import {
+  addPastEnrollment,
   updateEnrollmentStartYear,
   updateRecruitmentDetails,
 } from "../src/queries/portal-admin";
@@ -486,6 +487,95 @@ describe("pushPortal", () => {
     );
     expect(doc.sports[0]!.enrollments[0]!.startYear).toBe(2024);
     expect(doc.sports[0]!.recruitments[0]!.isGradTransfer).toBe(true);
+  });
+
+  it("adds past schools before the one they left, and publishes the path", async () => {
+    const player = await newPlayer();
+    const recruitment = await enter(player.id); // Montana, 2025–
+    const base = {
+      playerId: player.id,
+      sportId,
+      schoolId: null,
+      schoolName: null,
+    };
+
+    // A typed JUCO, then a school on the list: oldest first on the site.
+    await addPastEnrollment({
+      ...base,
+      schoolName: " Navarro College ",
+      startYear: 2022,
+      endYear: 2022,
+    });
+    await addPastEnrollment({
+      ...base,
+      schoolId: school.idaho,
+      schoolName: "ignored when picked",
+      startYear: 2023,
+      endYear: 2024,
+    });
+
+    // Overlaps the current school, another past one, or runs backwards.
+    for (const years of [
+      { startYear: 2024, endYear: 2025 },
+      { startYear: 2022, endYear: 2023 },
+    ]) {
+      await expect(
+        addPastEnrollment({ ...base, schoolName: "Elsewhere", ...years }),
+      ).rejects.toMatchObject({ code: "overlapping_years" });
+    }
+    await expect(
+      addPastEnrollment({
+        ...base,
+        schoolName: "Elsewhere",
+        startYear: 2020,
+        endYear: 2019,
+      }),
+    ).rejects.toMatchObject({ code: "invalid_years" });
+    await expect(
+      addPastEnrollment({
+        ...base,
+        schoolName: " ",
+        startYear: 2020,
+        endYear: 2020,
+      }),
+    ).rejects.toMatchObject({ code: "missing_school" });
+    const other = await newPlayer("Marcus", "Hill");
+    await expect(
+      addPastEnrollment({
+        ...base,
+        playerId: other.id,
+        schoolName: "Elsewhere",
+        startYear: 2020,
+        endYear: 2020,
+      }),
+    ).rejects.toMatchObject({ code: "player_sport_not_found" });
+
+    await pushPortal({ trigger: "admin" });
+    const doc = publishedPlayerDocSchema.parse(
+      (await publishedPlayer(player.id))!.doc,
+    );
+    expect(doc.sports[0]!.enrollments).toEqual([
+      expect.objectContaining({
+        schoolName: "Navarro College",
+        startYear: 2022,
+        endYear: 2022,
+      }),
+      expect.objectContaining({
+        schoolId: school.idaho,
+        startYear: 2023,
+        endYear: 2024,
+      }),
+      expect.objectContaining({
+        schoolId: school.montana,
+        startYear: 2025,
+      }),
+    ]);
+    const [entered] = await wireRows(player.id);
+    expect(publishedWireRowSchema.parse(entered!.row).path).toEqual([
+      { schoolName: "Navarro College" },
+      { schoolId: school.idaho },
+    ]);
+    expect(recruitment.originEnrollmentId).not.toBeNull();
   });
 
   it("publishes a merged player as a redirect with no wire rows", async () => {

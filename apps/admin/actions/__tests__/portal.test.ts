@@ -48,6 +48,7 @@ const db = vi.hoisted(() => {
     updatePlayerSport: vi.fn(),
     updateRecruitmentDetails: vi.fn(),
     updateEnrollmentStartYear: vi.fn(),
+    addPastEnrollment: vi.fn(),
     setPlayerHidden: vi.fn(),
     voidRecruitmentEvent: vi.fn(),
   };
@@ -100,6 +101,7 @@ vi.mock("@sentry/nextjs", () => ({
 
 import {
   acceptFilmSubmissionAction,
+  addPastSchool,
   addPlayerExternalIdAction,
   addPlayerFilmAction,
   createHighSchoolAction,
@@ -1042,6 +1044,91 @@ describe("portal admin actions", () => {
           (await saveRecruitmentDetails({ playerId: 1, details: bad })).ok,
         ).toBe(false);
       }
+    });
+
+    it("adds a past school, picked or typed", async () => {
+      const picked = await addPastSchool({
+        playerId: 1,
+        sportId: "sport-fb",
+        schoolId: "school-wagner",
+        schoolName: null,
+        startYear: "2023",
+        endYear: "2025",
+      });
+      expect(picked).toMatchObject({ ok: true, message: "Added." });
+      expect(db.addPastEnrollment).toHaveBeenLastCalledWith({
+        playerId: 1,
+        sportId: "sport-fb",
+        schoolId: "school-wagner",
+        schoolName: null,
+        startYear: 2023,
+        endYear: 2025,
+        actorUserId: "user_admin",
+      });
+
+      await addPastSchool({
+        playerId: 1,
+        sportId: "sport-fb",
+        schoolId: "",
+        schoolName: "  Navarro College ",
+        startYear: 2024,
+        endYear: 2024,
+      });
+      expect(db.addPastEnrollment).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          schoolId: null,
+          schoolName: "Navarro College",
+        }),
+      );
+
+      expect(
+        await addPastSchool({
+          playerId: 1,
+          sportId: "sport-fb",
+          schoolId: null,
+          schoolName: " ",
+          startYear: 2024,
+          endYear: 2024,
+        }),
+      ).toEqual({ ok: false, message: "Pick or type a school." });
+      expect(
+        (
+          await addPastSchool({
+            playerId: 1,
+            sportId: "sport-fb",
+            schoolId: "school-wagner",
+            schoolName: null,
+            startYear: "24",
+            endYear: 2025,
+          })
+        ).ok,
+      ).toBe(false);
+      expect(
+        (
+          await addPastSchool({
+            playerId: "x",
+            sportId: "sport-fb",
+            schoolId: "school-wagner",
+            schoolName: null,
+            startYear: 2024,
+            endYear: 2025,
+          })
+        ).ok,
+      ).toBe(false);
+
+      db.addPastEnrollment.mockRejectedValueOnce(
+        new db.PortalWriteError("overlapping_years", "Overlaps."),
+      );
+      expect(
+        await addPastSchool({
+          playerId: 1,
+          sportId: "sport-fb",
+          schoolId: "school-wagner",
+          schoolName: null,
+          startYear: 2024,
+          endYear: 2025,
+        }),
+      ).toEqual({ ok: false, message: "Overlaps." });
     });
 
     it("corrects a first season in the career", async () => {
