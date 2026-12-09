@@ -12,6 +12,7 @@ vi.mock("@/server/ratelimit", () => ({
   portalSchoolSearchRatelimit: { limit: mockLimit },
 }));
 vi.mock("next/headers", () => ({ headers: mockHeaders }));
+vi.mock("next/cache", () => ({ cacheLife: vi.fn() }));
 vi.mock("@redshirt-sports/db/queries", () => ({
   searchPortalSchools: mockColleges,
   searchHighSchools: mockHighSchools,
@@ -95,6 +96,19 @@ describe("the report form's school searches", () => {
     mockColleges.mockResolvedValue([]);
     await searchColleges("x".repeat(500));
     expect(mockColleges.mock.calls[0]![0]).toHaveLength(60);
+  });
+
+  it("searches one way whatever the casing or spacing", async () => {
+    mockColleges.mockResolvedValue([]);
+    await searchColleges("  Texas   A%M_ ");
+    expect(mockColleges).toHaveBeenCalledWith("texas am", 8);
+  });
+
+  it("skips searches too short to run, without spending the limit", async () => {
+    expect(await searchColleges(" m ")).toEqual([]);
+    expect(await searchHighSchoolList("%_")).toEqual([]);
+    expect(mockLimit).not.toHaveBeenCalled();
+    expect(mockColleges).not.toHaveBeenCalled();
   });
 
   it("answers nothing while the portal is hidden, over the limit, or for odd input", async () => {
