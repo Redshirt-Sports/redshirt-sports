@@ -3,11 +3,13 @@
 import { SearchPicker } from "@redshirt-sports/ui/components/search-picker";
 
 import {
-  type CollegeOption,
-  type HighSchoolOption,
   searchColleges,
   searchHighSchoolList,
 } from "@/actions/portal-school-search";
+import type {
+  CollegeOption,
+  HighSchoolOption,
+} from "@/lib/portal-school-search";
 
 // The "report a move" form's school fields. Each searches one of our lists;
 // a school that isn't on it is typed in as text for an editor to check.
