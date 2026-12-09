@@ -706,6 +706,102 @@ export async function updateEnrollmentStartYear(input: {
   });
 }
 
+/**
+ * Add a school they played for before any move on file: a JUCO year, or a
+ * stop before the school they entered the portal from. It has to be over
+ * (a last season), and its seasons can't overlap another school's.
+ */
+export async function addPastEnrollment(input: {
+  playerId: number;
+  sportId: string;
+  schoolId: string | null;
+  schoolName: string | null;
+  startYear: number;
+  endYear: number;
+  actorUserId?: string | null;
+}) {
+  const schoolName = input.schoolId ? null : input.schoolName?.trim() || null;
+  if (!input.schoolId && !schoolName) {
+    throw new PortalWriteError("missing_school", "Pick or type a school.");
+  }
+  if (input.endYear < input.startYear) {
+    throw new PortalWriteError(
+      "invalid_years",
+      "Last season can't be before the first.",
+    );
+  }
+  return db.transaction(async (tx) => {
+    await lockPlayer(tx, input.playerId);
+    await requireActivePlayer(tx, input.playerId);
+    const [playerSport] = await tx
+      .select({ id: playerSportsTable.id })
+      .from(playerSportsTable)
+      .where(
+        and(
+          eq(playerSportsTable.playerId, input.playerId),
+          eq(playerSportsTable.sportId, input.sportId),
+        ),
+      );
+    if (!playerSport) {
+      throw new PortalWriteError(
+        "player_sport_not_found",
+        "This player has no career in that sport.",
+      );
+    }
+    const [overlap] = await tx
+      .select({
+        startYear: playerEnrollmentsTable.startYear,
+        endYear: playerEnrollmentsTable.endYear,
+        schoolName: sql<string>`coalesce(${schoolsTable.name}, ${playerEnrollmentsTable.schoolName})`,
+      })
+      .from(playerEnrollmentsTable)
+      .leftJoin(
+        schoolsTable,
+        eq(schoolsTable.id, playerEnrollmentsTable.schoolId),
+      )
+      .where(
+        and(
+          eq(playerEnrollmentsTable.playerSportId, playerSport.id),
+          sql`${playerEnrollmentsTable.startYear} <= ${input.endYear}`,
+          sql`coalesce(${playerEnrollmentsTable.endYear}, 32767) >= ${input.startYear}`,
+        ),
+      )
+      .limit(1);
+    if (overlap) {
+      throw new PortalWriteError(
+        "overlapping_years",
+        `Those seasons overlap ${overlap.schoolName} (${overlap.startYear}–${overlap.endYear ?? "now"}). Fix that school's first season first if it's wrong.`,
+      );
+    }
+    const [created] = await tx
+      .insert(playerEnrollmentsTable)
+      .values({
+        playerSportId: playerSport.id,
+        schoolId: input.schoolId,
+        schoolName,
+        startYear: input.startYear,
+        endYear: input.endYear,
+      })
+      .returning({ id: playerEnrollmentsTable.id });
+    await writePlayerAudit(tx, {
+      playerId: input.playerId,
+      entity: "player_enrollments",
+      entityId: created!.id,
+      action: "add",
+      before: null,
+      after: {
+        schoolId: input.schoolId,
+        schoolName,
+        startYear: input.startYear,
+        endYear: input.endYear,
+      },
+      actorUserId: input.actorUserId,
+    });
+    await markPlayerPending(tx, input.playerId);
+    return created!;
+  });
+}
+
 /** Schools by name for the admin pickers. */
 export async function searchPortalSchools(query: string, limit = 10) {
   const needle = query.trim().replaceAll("%", "").replaceAll("_", "");

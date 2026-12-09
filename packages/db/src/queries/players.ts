@@ -45,6 +45,9 @@ export class PortalWriteError extends Error {
       | "class_mismatch"
       | "enrollment_not_found"
       | "invalid_years"
+      | "missing_school"
+      | "overlapping_years"
+      | "player_sport_not_found"
       | "high_school_not_found"
       | "high_school_exists"
       | "high_school_merge_same",
