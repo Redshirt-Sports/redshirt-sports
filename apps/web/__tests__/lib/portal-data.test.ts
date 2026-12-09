@@ -109,7 +109,7 @@ describe("portal data", () => {
       2026,
       "transfer",
       EMPTY_FILTERS,
-      25,
+      50,
     );
 
     // Recruiting is its own tracker, with its own tag.
@@ -123,7 +123,7 @@ describe("portal data", () => {
       2027,
       "high_school",
       { ...EMPTY_FILTERS, position: "QB", page: 2 },
-      25,
+      50,
     );
   });
 

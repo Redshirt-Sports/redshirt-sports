@@ -1,5 +1,6 @@
 import {
   activeFilterCount,
+  appendWirePage,
   chainCaption,
   EMPTY_FILTERS,
   filtersFromSearch,
@@ -10,7 +11,6 @@ import {
   formatWireDate,
   groupWirePlayers,
   levelOptions,
-  pageList,
   playerName,
   playerOrigin,
   schoolOptionsAt,
@@ -19,7 +19,7 @@ import {
   statusTab,
   statusTabs,
 } from "@/components/portal/wire-format";
-import { wireData, wireRow } from "../../helpers/portal-wire";
+import { fakeWirePage, wireData, wireRow } from "../../helpers/portal-wire";
 
 describe("wire formatting", () => {
   it("formats dates in one zone, sizes, classes, and years left", () => {
@@ -261,11 +261,15 @@ describe("numbers and pages", () => {
     expect(share(0, 0)).toBe("0%");
   });
 
-  it("lists pages around the current one, with gaps", () => {
-    expect(pageList(1, 1)).toEqual([1]);
-    expect(pageList(1, 3)).toEqual([1, 2, 3]);
-    expect(pageList(1, 36)).toEqual([1, 2, null, 36]);
-    expect(pageList(8, 36)).toEqual([1, null, 7, 8, 9, null, 36]);
-    expect(pageList(36, 36)).toEqual([1, null, 35, 36]);
+  it("adds a page under the last, skipping players already shown", () => {
+    const all = Array.from({ length: 4 }, (_, index) =>
+      wireRow({ eventId: 10 - index, recruitmentId: 10 - index }),
+    );
+    const first = fakeWirePage(all, "", 2);
+    // A new player pushes the list down, so page 2 repeats player 9.
+    all.unshift(wireRow({ eventId: 11, recruitmentId: 11, schoolId: "boise" }));
+    const merged = appendWirePage(first, fakeWirePage(all, "page=2", 2));
+    expect(merged.rows.map((row) => row.recruitmentId)).toEqual([10, 9, 8]);
+    expect(merged).toMatchObject({ page: 2, total: 5 });
   });
 });

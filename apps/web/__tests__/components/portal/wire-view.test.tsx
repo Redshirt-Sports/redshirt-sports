@@ -132,7 +132,7 @@ describe("WireView", () => {
     // Nobody has only announced, so there's no Announced tally.
     expect(board.queryByText("Announced")).toBeNull();
 
-    expect(screen.getByText("Showing 1–3 of 3")).toBeInTheDocument();
+    expect(screen.getByText("Showing 3 of 3")).toBeInTheDocument();
 
     const [committed, withdrew, still] = rows();
     expect(within(committed!).getByText("Jalen Brooks")).toBeInTheDocument();
@@ -191,11 +191,11 @@ describe("WireView", () => {
     ]);
     const user = userEvent.setup();
     const fetchMock = renderWire(full);
-    expect(screen.getByText("Showing 1–25 of 51")).toBeInTheDocument();
+    expect(screen.getByText("Showing 50 of 51")).toBeInTheDocument();
 
     await pick(user, "Positions", "WR");
     await waitFor(() =>
-      expect(screen.getByText("Showing 1–1 of 1")).toBeInTheDocument(),
+      expect(screen.getByText("Showing 1 of 1")).toBeInTheDocument(),
     );
     expect(fetchMock).toHaveBeenCalledExactlyOnceWith("/api/x?pos=WR", {
       signal: expect.any(AbortSignal),
@@ -228,33 +228,40 @@ describe("WireView", () => {
     await user.click(screen.getByRole("button", { name: "Clear" }));
     expect(window.location.search).toBe("");
     // Back to the default view: the server's first page, no request.
-    expect(screen.getByText("Showing 1–25 of 51")).toBeInTheDocument();
+    expect(screen.getByText("Showing 50 of 51")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(3);
   }, 15_000);
 
-  it("pages, sorts, and keeps both in the URL", async () => {
+  it("loads more under the list, and keeps the page out of the URL", async () => {
     const user = userEvent.setup();
-    renderWire(wireData(many(60)));
-    expect(rows()).toHaveLength(25);
+    const fetchMock = renderWire(wireData(many(120)));
+    expect(rows()).toHaveLength(50);
 
-    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Load more" }));
     await waitFor(() =>
-      expect(screen.getByText("Showing 26–50 of 60")).toBeInTheDocument(),
+      expect(screen.getByText("Showing 100 of 120")).toBeInTheDocument(),
     );
-    expect(window.location.search).toBe("?page=2");
-    await user.click(screen.getByRole("button", { name: "3" }));
-    expect(screen.getByText("Showing 51–60 of 60")).toBeInTheDocument();
-    expect(rows()).toHaveLength(10);
-    expect(screen.getByRole("button", { name: "Next" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Previous" }));
-    expect(screen.getByRole("button", { name: "2" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    expect(fetchMock).toHaveBeenLastCalledWith("/api/x?page=2", {
+      signal: expect.any(AbortSignal),
+    });
+    expect(window.location.search).toBe("");
+    expect(
+      within(rows()[0]!).getByText("Jalen Player1120"),
+    ).toBeInTheDocument();
+    expect(
+      within(rows()[99]!).getByText("Jalen Player1021"),
+    ).toBeInTheDocument();
 
-    // A new sort starts over at page 1.
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+    await waitFor(() =>
+      expect(screen.getByText("Showing 120 of 120")).toBeInTheDocument(),
+    );
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
+
+    // A new sort starts over with one page.
     await pick(user, "Sort", "Name");
     expect(window.location.search).toBe("?sort=name");
+    await waitFor(() => expect(rows()).toHaveLength(50));
     expect(
       within(rows()[0]!).getByText("Jalen Player1001"),
     ).toBeInTheDocument();
@@ -326,17 +333,45 @@ describe("WireView", () => {
     ).toBeInTheDocument();
   });
 
-  it("keeps the last page up when the next won't load", async () => {
-    failingFetch();
+  it("skips players it already shows when new ones push the list down", async () => {
+    const data = wireData(many(60));
+    const user = userEvent.setup();
+    renderWire(data);
+    // Two players published after the first page loaded.
+    data.rows.unshift(
+      wireRow({ eventId: 5001, recruitmentId: 5001, lastName: "New1" }),
+      wireRow({ eventId: 5000, recruitmentId: 5000, lastName: "New2" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Load more" }));
+    // Page 2 now starts with the two players that were 49th and 50th.
+    await waitFor(() =>
+      expect(screen.getByText("Showing 60 of 62")).toBeInTheDocument(),
+    );
+    expect(rows()).toHaveLength(60);
+    expect(screen.queryByText("Jalen New1")).toBeNull();
+  });
+
+  it("keeps the list up when more won't load", async () => {
     const user = userEvent.setup();
     renderWire(wireData(many(60)));
-    await user.click(screen.getByRole("button", { name: "Next" }));
+    failingFetch();
+    await user.click(screen.getByRole("button", { name: "Load more" }));
     await waitFor(() =>
       expect(
-        screen.getByText("Couldn't load these players. Try again."),
+        screen.getByText("Couldn't load more players. Try again."),
       ).toBeInTheDocument(),
     );
-    expect(rows()).toHaveLength(25);
+    expect(rows()).toHaveLength(50);
+    expect(screen.getByRole("button", { name: "Load more" })).toBeEnabled();
+  });
+
+  it("drops an old page number from a shared link", async () => {
+    window.history.replaceState(null, "", "/?pos=QB&page=4");
+    const fetchMock = renderWire(wireData(many(60)));
+    await waitFor(() => expect(window.location.search).toBe("?pos=QB"));
+    expect(fetchMock).toHaveBeenCalledWith("/api/x?pos=QB", {
+      signal: expect.any(AbortSignal),
+    });
   });
 
   it("waits for typing to pause before searching, and only asks once", async () => {
@@ -478,20 +513,6 @@ describe("WireView", () => {
     expect(window.location.search).toBe("");
   });
 
-  it("shows gaps in a long page list", async () => {
-    const user = userEvent.setup();
-    renderWire(wireData(many(130)));
-    const pages = screen.getByRole("navigation", { name: "Pages" });
-    expect(within(pages).getByText("…")).toBeInTheDocument();
-    expect(
-      within(pages).getByRole("button", { name: "6" }),
-    ).toBeInTheDocument();
-    await user.click(within(pages).getByRole("button", { name: "6" }));
-    await waitFor(() =>
-      expect(screen.getByText("Showing 126–130 of 130")).toBeInTheDocument(),
-    );
-  });
-
   it("counts announced players apart from those who entered", () => {
     const data = wireData([
       wireRow({
@@ -517,7 +538,7 @@ describe("WireView", () => {
       screen.getByText("No one has entered the portal yet this cycle."),
     ).toBeInTheDocument();
     expect(screen.getByText("No players")).toBeInTheDocument();
-    expect(screen.queryByRole("navigation", { name: "Pages" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Load more" })).toBeNull();
   });
 
   it("loads the school list once, and asks again after a failure", async () => {
@@ -599,7 +620,7 @@ describe("WireView", () => {
     );
     const user = userEvent.setup();
     renderWire(wireData(many(60)));
-    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Load more" }));
     await pick(user, "Sort", "Name");
     // The first request was cancelled, not failed.
     expect(screen.queryByText(/Couldn't load/)).toBeNull();

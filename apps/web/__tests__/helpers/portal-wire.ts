@@ -1,7 +1,8 @@
-import type {
-  PortalWireData,
-  PortalWirePage,
-  PublishedWireRow,
+import {
+  type PortalWireData,
+  type PortalWirePage,
+  type PublishedWireRow,
+  WIRE_PAGE_SIZE,
 } from "@redshirt-sports/db/portal";
 
 let nextId = 1;
@@ -76,7 +77,7 @@ export function wireData(rows: PublishedWireRow[]): PortalWireData {
 export function fakeWirePage(
   all: PublishedWireRow[],
   search = "",
-  pageSize = 25,
+  pageSize = WIRE_PAGE_SIZE,
 ): PortalWirePage {
   const params = new URLSearchParams(search);
   const data = wireData(all);

@@ -73,7 +73,7 @@ export function wireReferences(rows: PublishedWireRow[]) {
 // ---------- One page of the tracker ----------
 
 /** Players per page on the tracker, and per request to its JSON. */
-export const WIRE_PAGE_SIZE = 25;
+export const WIRE_PAGE_SIZE = 50;
 
 export const WIRE_SORT_VALUES = ["newest", "oldest", "name"] as const;
 export type WireSort = (typeof WIRE_SORT_VALUES)[number];

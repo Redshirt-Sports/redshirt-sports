@@ -1,6 +1,7 @@
 import {
   EMPTY_WIRE_QUERY,
   type PortalWireData,
+  type PortalWirePage,
   type PublishedWireRow,
   WIRE_SORT_VALUES,
   WIRE_STATUS_TAB_VALUES,
@@ -398,15 +399,25 @@ export function share(part: number, whole: number) {
   return `${percent < 10 && percent > 0 ? percent.toFixed(1) : Math.round(percent)}%`;
 }
 
-/** Page numbers to show around `page`, with null for a gap: 1 … 7 8 9 … 36. */
-export function pageList(page: number, pages: number): Array<number | null> {
-  const wanted = new Set([1, pages, page - 1, page, page + 1]);
-  const list: Array<number | null> = [];
-  for (let item = 1; item <= pages; item += 1) {
-    if (!wanted.has(item)) continue;
-    const previous = list.at(-1);
-    if (typeof previous === "number" && item - previous > 1) list.push(null);
-    list.push(item);
-  }
-  return list;
+/**
+ * `current` with the next page's players added under it. A player already
+ * showing is left where it is: players published since the first page push
+ * the rest down, so the next page starts with some already loaded. Counts
+ * and the total come from the newer page.
+ */
+export function appendWirePage(
+  current: PortalWirePage,
+  next: PortalWirePage,
+): PortalWirePage {
+  const shown = new Set(current.rows.map((row) => row.recruitmentId));
+  return {
+    ...next,
+    rows: [
+      ...current.rows,
+      ...next.rows.filter((row) => !shown.has(row.recruitmentId)),
+    ],
+    schools: { ...current.schools, ...next.schools },
+    levels: { ...current.levels, ...next.levels },
+    conferences: { ...current.conferences, ...next.conferences },
+  };
 }

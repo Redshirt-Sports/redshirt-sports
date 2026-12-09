@@ -27,15 +27,7 @@ import {
   SelectValue,
 } from "@redshirt-sports/ui/components/select";
 import { cn, whenSelected } from "@redshirt-sports/ui/lib/utils";
-import {
-  ChevronLeft,
-  ChevronRight,
-  GraduationCap,
-  Info,
-  ListFilter,
-  Search,
-  X,
-} from "lucide-react";
+import { GraduationCap, Info, ListFilter, Search, X } from "lucide-react";
 import Link from "next/link";
 import {
   Fragment,
@@ -57,6 +49,7 @@ import {
 import { SchoolCombobox } from "@/components/portal/school-combobox";
 import {
   activeFilterCount,
+  appendWirePage,
   chainCaption,
   EMPTY_FILTERS,
   filtersFromSearch,
@@ -66,7 +59,6 @@ import {
   formatWireDate,
   groupWirePlayers,
   levelOptions,
-  pageList,
   playerName,
   playerOrigin,
   schoolOptionsAt,
@@ -427,7 +419,7 @@ function pickedSchoolName(data: PortalWireData, key: string) {
 }
 
 /**
- * The tracker: a filter card, the cycle's numbers, and a page of players.
+ * The tracker: a filter card, the cycle's numbers, and a list of players.
  * The server renders the default view's first page; any other view (a
  * filter, a sort, another page) is one page of JSON, filtered and counted in
  * Postgres. Filters live in the URL so a view can be shared, but the server
@@ -449,12 +441,15 @@ export function WireView({
 }) {
   const copy = TRACKER_COPY[scope.kind];
   const gradId = useId();
-  const listRef = useRef<HTMLDivElement>(null);
   const [filters, setFilters] = useState<WireFilters>(EMPTY_FILTERS);
   const [data, setData] = useState<PortalWirePage>(initial);
   const [loadState, setLoadState] = useState<"idle" | "loading" | "error">(
     "idle",
   );
+  const [moreState, setMoreState] = useState<"idle" | "loading" | "error">(
+    "idle",
+  );
+  const moreRequest = useRef<AbortController | null>(null);
   const [schoolList, setSchoolList] = useState<WireSchoolOption[] | null>(null);
   const schoolsAsked = useRef(false);
 
@@ -477,18 +472,22 @@ export function WireView({
   // or the first render's empty filters would wipe it.
   const [urlRead, setUrlRead] = useState(false);
   useEffect(() => {
-    const fromUrl = filtersFromSearch(window.location.search);
+    // An old link's page number is dropped: by now its players have moved.
+    const fromUrl = { ...filtersFromSearch(window.location.search), page: 1 };
     if (filtersToSearch(fromUrl)) setFilters(fromUrl);
     if (fromUrl.school) loadSchools();
     setUrlRead(true);
   }, [loadSchools]);
 
-  // Every change asks the server for its page. The last page stays up while
-  // the next loads; a newer change cancels an older request.
+  // Every change asks the server for its first page. The last list stays up
+  // while the next loads; a newer change cancels an older request, and any
+  // Load more still on its way.
   const search = filtersToSearch(filters);
   const lastQuery = useRef(filters.q);
   useEffect(() => {
     if (!urlRead) return;
+    moreRequest.current?.abort();
+    setMoreState("idle");
     if (search !== window.location.search) {
       window.history.replaceState(
         null,
@@ -529,7 +528,29 @@ export function WireView({
   }, [search, filters.q, initial, jsonUrl, urlRead]);
 
   const { counts, total, page, pageSize } = data;
-  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const hasMore = page * pageSize < total;
+
+  /** The next page, under the players already showing. */
+  const loadMore = () => {
+    moreRequest.current?.abort();
+    const controller = new AbortController();
+    moreRequest.current = controller;
+    setMoreState("loading");
+    fetch(`${jsonUrl}${filtersToSearch({ ...filters, page: page + 1 })}`, {
+      signal: controller.signal,
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json() as Promise<PortalWirePage>;
+      })
+      .then((next) => {
+        setData((current) => appendWirePage(current, next));
+        setMoreState("idle");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setMoreState("error");
+      });
+  };
   const visible = useMemo(() => groupWirePlayers(data.rows), [data.rows]);
   const levels = useMemo(() => levelOptions(data.levels), [data.levels]);
   const schools = useMemo(
@@ -546,11 +567,7 @@ export function WireView({
     scope.sport;
 
   const set = (patch: Partial<WireFilters>) =>
-    setFilters((current) => ({ ...current, page: 1, ...patch }));
-  const goToPage = (next: number) => {
-    setFilters((current) => ({ ...current, page: next }));
-    listRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
-  };
+    setFilters((current) => ({ ...current, ...patch }));
 
   const positions = (POSITIONS_BY_SPORT[scope.sport] ?? []).map((position) => ({
     value: position.code,
@@ -785,7 +802,7 @@ export function WireView({
                 ? "Couldn't load these players. Try again."
                 : total === 0
                   ? "No players"
-                  : `Showing ${(page - 1) * pageSize + 1}–${(page - 1) * pageSize + visible.length} of ${total.toLocaleString("en-US")}`}
+                  : `Showing ${visible.length.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`}
           </span>
           {chips.map((chip) => (
             <button
@@ -813,7 +830,7 @@ export function WireView({
 
       <Legend kind={scope.kind} />
 
-      <div ref={listRef} className="@container/portal grid scroll-mt-24 gap-2">
+      <div className="@container/portal grid gap-2">
         <div
           className={cn(
             PORTAL_GRID,
@@ -860,49 +877,21 @@ export function WireView({
         {copy.footnote}
       </p>
 
-      {pages > 1 ? (
-        <nav
-          className="flex items-center justify-center gap-1"
-          aria-label="Pages"
-        >
+      {hasMore && loadState !== "loading" ? (
+        <div className="grid justify-items-center gap-2">
           <Button
-            variant="ghost"
-            disabled={page === 1}
-            onClick={() => goToPage(page - 1)}
+            variant="outline"
+            disabled={moreState === "loading"}
+            onClick={loadMore}
           >
-            <ChevronLeft className="size-4" aria-hidden />
-            Previous
+            {moreState === "loading" ? "Loading…" : "Load more"}
           </Button>
-          {pageList(page, pages).map((item, index) =>
-            item === null ? (
-              <span
-                key={`gap-${index}`}
-                className="text-muted-foreground px-2"
-                aria-hidden
-              >
-                …
-              </span>
-            ) : (
-              <Button
-                key={item}
-                variant={item === page ? "outline" : "ghost"}
-                size="icon"
-                aria-current={item === page ? "page" : undefined}
-                onClick={() => goToPage(item)}
-              >
-                {item}
-              </Button>
-            ),
-          )}
-          <Button
-            variant="ghost"
-            disabled={page === pages}
-            onClick={() => goToPage(page + 1)}
-          >
-            Next
-            <ChevronRight className="size-4" aria-hidden />
-          </Button>
-        </nav>
+          {moreState === "error" ? (
+            <p className="text-muted-foreground text-xs" role="status">
+              Couldn't load more players. Try again.
+            </p>
+          ) : null}
+        </div>
       ) : null}
     </div>
   );
