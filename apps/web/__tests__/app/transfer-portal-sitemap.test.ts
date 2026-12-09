@@ -25,7 +25,7 @@ describe("transfer portal sitemap", () => {
     expect(mockCycles).not.toHaveBeenCalled();
   });
 
-  it("lists each sport's tracker and its past cycles", async () => {
+  it("lists each sport's tracker and its past cycles, skipping sports with no moves", async () => {
     mockPublic.mockReturnValue(true);
     mockCycles.mockImplementation(async (sport: string) =>
       sport === "football"
@@ -54,16 +54,6 @@ describe("transfer portal sitemap", () => {
         changeFrequency: "yearly",
         priority: 0.5,
       },
-      {
-        url: "https://redshirtsports.com/college/mens-basketball/transfer-portal",
-        changeFrequency: "daily",
-        priority: 0.8,
-      },
-      {
-        url: "https://redshirtsports.com/college/womens-basketball/transfer-portal",
-        changeFrequency: "daily",
-        priority: 0.8,
-      },
     ]);
   });
 
@@ -83,5 +73,9 @@ describe("transfer portal sitemap", () => {
       "https://redshirtsports.com/college/football/recruiting/2026",
     );
     expect(mockCycles).toHaveBeenCalledWith("football", "high_school");
+    // No transfer moves published yet, so no transfer trackers.
+    expect(urls).not.toContain(
+      "https://redshirtsports.com/college/football/transfer-portal",
+    );
   });
 });

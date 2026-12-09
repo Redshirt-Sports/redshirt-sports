@@ -23,6 +23,7 @@ import {
 } from "@redshirt-sports/db/portal";
 import {
   acceptFilmSubmission,
+  addPastEnrollment,
   addPlayerExternalId,
   addPlayerFilm,
   createHighSchool,
@@ -896,6 +897,56 @@ export async function saveEnrollmentStartYear(input: {
     });
     refresh(id.data);
     return { ok: true, message: "Saved.", playerId: id.data };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+const seasonYear = z.coerce
+  .number({ message: "Enter a year." })
+  .int()
+  .min(1990, "Enter a year.")
+  .max(2100, "Enter a year.");
+
+/** Add a school from before any move on file, like a JUCO year. */
+export async function addPastSchool(input: {
+  playerId: unknown;
+  sportId: unknown;
+  schoolId: unknown;
+  schoolName: unknown;
+  startYear: unknown;
+  endYear: unknown;
+}): Promise<PortalActionResult> {
+  await requireArea("portal", "recruiting");
+  const id = playerId.safeParse(input.playerId);
+  if (!id.success) return invalid(id.error);
+  const school = z
+    .object({
+      sportId: z.string().min(1),
+      schoolId: z
+        .string()
+        .nullish()
+        .transform((value) => value || null),
+      schoolName: z
+        .string()
+        .nullish()
+        .transform((value) => value?.trim() || null),
+      startYear: seasonYear,
+      endYear: seasonYear,
+    })
+    .refine((value) => value.schoolId || value.schoolName, {
+      message: "Pick or type a school.",
+    })
+    .safeParse(input);
+  if (!school.success) return invalid(school.error);
+  try {
+    await addPastEnrollment({
+      ...school.data,
+      playerId: id.data,
+      actorUserId: await actorId(),
+    });
+    refresh(id.data);
+    return { ok: true, message: "Added.", playerId: id.data };
   } catch (error) {
     return failure(error);
   }
