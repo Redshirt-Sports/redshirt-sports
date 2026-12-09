@@ -6,13 +6,13 @@ const { mockCycles, mockWire } = vi.hoisted(() => ({
 vi.mock("@/lib/portal-data", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/portal-data")>()),
   getCachedPortalCycles: mockCycles,
-  getCachedPortalWire: mockWire,
+  getPortalWirePage: mockWire,
 }));
 
 import { getPortalHubData, latestPortalMoves } from "@/lib/portal-hub";
-import { wireData, wireRow } from "../helpers/portal-wire";
+import { fakeWirePage, wireRow } from "../helpers/portal-wire";
 
-const football = wireData([
+const football = fakeWirePage([
   wireRow({
     eventId: 3,
     playerId: 100001,
@@ -35,7 +35,7 @@ const football = wireData([
     occurredAt: "2026-01-05T17:00:00.000Z",
   }),
 ]);
-const hoops = wireData([
+const hoops = fakeWirePage([
   wireRow({
     eventId: 9,
     playerId: 100009,

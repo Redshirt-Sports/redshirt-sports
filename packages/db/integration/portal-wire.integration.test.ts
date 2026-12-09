@@ -2,11 +2,13 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { EMPTY_WIRE_QUERY, type WireQuery } from "../src/portal/wire";
 import { createPortalPlayer } from "../src/queries/portal-admin";
 import { pushPortal } from "../src/queries/portal-publish";
 import {
-  getPublishedWire,
+  getPublishedWirePage,
   listPublishedWireCycles,
+  listPublishedWireSchools,
 } from "../src/queries/portal-wire";
 import {
   openRecruitment,
@@ -16,7 +18,7 @@ import {
   conferenceSportSubdivisionsTable,
   conferencesTable,
   divisionsTable,
-  publishedWireEventsTable,
+  publishedWirePlayersTable,
   recruitmentsTable,
   schoolConferenceAffiliationsTable,
   schoolsTable,
@@ -135,10 +137,10 @@ async function enterAndCommit(
   });
 }
 
-describe("getPublishedWire", () => {
+describe("getPublishedWirePage", () => {
   it("is null for an unknown sport and empty before anything is pushed", async () => {
-    expect(await getPublishedWire("lacrosse", 2026)).toBeNull();
-    expect(await getPublishedWire("football", 2026)).toMatchObject({
+    expect(await getPublishedWirePage("lacrosse", 2026)).toBeNull();
+    expect(await getPublishedWirePage("football", 2026)).toMatchObject({
       v: 1,
       sport: { slug: "football", name: "Football" },
       cycleYear: 2026,
@@ -147,14 +149,14 @@ describe("getPublishedWire", () => {
       conferences: {},
     });
     await enterAndCommit("Unpushed");
-    expect((await getPublishedWire("football", 2026))!.rows).toEqual([]);
+    expect((await getPublishedWirePage("football", 2026))!.rows).toEqual([]);
   });
 
   it("lists moves newest first with the schools, levels, and conferences they name", async () => {
     await enterAndCommit("Brooks");
     await pushPortal({ trigger: "admin" });
 
-    const wire = await getPublishedWire("football", 2026);
+    const wire = await getPublishedWirePage("football", 2026);
     expect(wire!.rows.map((row) => row.type)).toEqual(["committed", "entered"]);
     expect(wire!.rows[0]).toMatchObject({
       lastName: "Brooks",
@@ -210,7 +212,7 @@ describe("getPublishedWire", () => {
       sportId: ids.football,
       subdivisionId: fbs!.id,
     });
-    const wire = await getPublishedWire("football", 2026);
+    const wire = await getPublishedWirePage("football", 2026);
     expect(wire!.rows).toEqual([]);
     expect(wire!.levels).toEqual({
       [ids.d1]: { name: "NCAA DI", slug: "d1", parentId: null },
@@ -218,9 +220,9 @@ describe("getPublishedWire", () => {
       [ids.fcs]: { name: "FCS", slug: "fcs", parentId: ids.d1 },
     });
     // Basketball's conferences have no subdivisions here: nothing to offer.
-    expect((await getPublishedWire("mens-basketball", 2026))!.levels).toEqual(
-      {},
-    );
+    expect(
+      (await getPublishedWirePage("mens-basketball", 2026))!.levels,
+    ).toEqual({});
   });
 
   it("publishes the schools a player was at before the one they're leaving", async () => {
@@ -273,7 +275,7 @@ describe("getPublishedWire", () => {
     await pushPortal({ trigger: "admin" });
 
     const pathOf = async (year: number) =>
-      (await getPublishedWire("football", year))!.rows.find(
+      (await getPublishedWirePage("football", year))!.rows.find(
         (row) => row.lastName === "Man",
       )!;
     expect((await pathOf(2024)).path).toBeUndefined();
@@ -286,7 +288,9 @@ describe("getPublishedWire", () => {
     expect(latest.origin.schoolId).toBe(boise!.id);
     // Earlier schools are in the wire's school dictionary.
     expect(
-      Object.keys((await getPublishedWire("football", 2026))!.schools).sort(),
+      Object.keys(
+        (await getPublishedWirePage("football", 2026))!.schools,
+      ).sort(),
     ).toEqual([boise!.id, ids.idaho, ids.montana].sort());
   });
 
@@ -297,7 +301,9 @@ describe("getPublishedWire", () => {
     await pushPortal({ trigger: "admin" });
 
     const names = async (sport: string, year: number) =>
-      (await getPublishedWire(sport, year))!.rows.map((row) => row.lastName);
+      (await getPublishedWirePage(sport, year))!.rows.map(
+        (row) => row.lastName,
+      );
     expect(new Set(await names("football", 2026))).toEqual(
       new Set(["Football2026"]),
     );
@@ -312,18 +318,139 @@ describe("getPublishedWire", () => {
   it("skips a row it can't read instead of failing the wire", async () => {
     await enterAndCommit("Brooks");
     await pushPortal({ trigger: "admin" });
-    const [first] = await db
-      .select({ eventId: publishedWireEventsTable.eventId })
-      .from(publishedWireEventsTable)
-      .limit(1);
-    await db
-      .update(publishedWireEventsTable)
-      .set({ row: { v: 99 } })
-      .where(eq(publishedWireEventsTable.eventId, first!.eventId));
+    await db.update(publishedWirePlayersTable).set({
+      rows: sql`jsonb_build_array(jsonb_build_object('v', 99)) || ${publishedWirePlayersTable.rows}`,
+    });
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    expect((await getPublishedWire("football", 2026))!.rows).toHaveLength(1);
+    expect((await getPublishedWirePage("football", 2026))!.rows).toHaveLength(
+      2,
+    );
     expect(error).toHaveBeenCalledOnce();
     error.mockRestore();
+  });
+});
+
+describe("getPublishedWirePage: filters, counts, and pages", () => {
+  const page = (query: Partial<WireQuery>, pageSize?: number) =>
+    getPublishedWirePage(
+      "football",
+      2026,
+      "transfer",
+      { ...EMPTY_WIRE_QUERY, ...query },
+      pageSize,
+    );
+  const names = (wire: Awaited<ReturnType<typeof page>>) => [
+    ...new Set(wire!.rows.map((row) => row.lastName)),
+  ];
+
+  async function enter(
+    lastName: string,
+    enteredDay: number,
+    school = ids.montana,
+  ) {
+    await createPortalPlayer({
+      firstName: "Test",
+      lastName,
+      entry: {
+        sportId: ids.football,
+        cycleYear: 2026,
+        origin: { schoolId: school },
+        enteredAt: day(enteredDay),
+      },
+    });
+  }
+
+  beforeEach(async () => {
+    await enter("Adams", 1);
+    await enter("Baker", 2, ids.idaho);
+    await enter("Clark", 3);
+    await enterAndCommit("Davis"); // entered day 2, committed to Idaho day 5
+    await pushPortal({ trigger: "admin" });
+  });
+
+  it("pages newest first, with counts for the whole list", async () => {
+    const first = await page({}, 2);
+    expect(names(first)).toEqual(["Davis", "Clark"]);
+    // Every move of a player on the page comes along.
+    expect(first!.rows.filter((row) => row.lastName === "Davis")).toHaveLength(
+      2,
+    );
+    expect(first!.counts).toEqual({
+      all: 4,
+      announced: 0,
+      entered: 3,
+      committed: 1,
+      withdrawn: 0,
+    });
+    expect(first).toMatchObject({ total: 4, page: 1, pageSize: 2 });
+    expect(names(await page({ page: 2 }, 2))).toEqual(["Baker", "Adams"]);
+    // Past the end: the last page.
+    expect(await page({ page: 9 }, 2)).toMatchObject({ page: 2 });
+  });
+
+  it("sorts oldest first and by name", async () => {
+    expect(names(await page({ sort: "oldest" }))).toEqual([
+      "Adams",
+      "Baker",
+      "Clark",
+      "Davis",
+    ]);
+    expect(names(await page({ sort: "name" }))).toEqual([
+      "Adams",
+      "Baker",
+      "Clark",
+      "Davis",
+    ]);
+  });
+
+  it("filters by status tab, keeping the other tabs' counts", async () => {
+    const committed = await page({ status: "committed" });
+    expect(names(committed)).toEqual(["Davis"]);
+    expect(committed!.total).toBe(1);
+    expect(committed!.counts.all).toBe(4);
+  });
+
+  it("filters by school, division, and search words", async () => {
+    expect(names(await page({ school: "montana" })).sort()).toEqual([
+      "Adams",
+      "Clark",
+      "Davis",
+    ]);
+    // Idaho has no slug: its key is its id. Davis left Montana for Idaho.
+    expect(names(await page({ school: ids.idaho })).sort()).toEqual([
+      "Baker",
+      "Davis",
+    ]);
+    expect((await page({ level: "fcs" }))!.total).toBe(4);
+    expect((await page({ level: "fbs" }))!.total).toBe(0);
+    expect(names(await page({ q: "  CLARK  montana " }))).toEqual(["Clark"]);
+    expect(names(await page({ q: "test idaho" })).sort()).toEqual([
+      "Baker",
+      "Davis",
+    ]);
+    // LIKE's wildcards are only text.
+    expect((await page({ q: "%" }))!.total).toBe(4);
+    expect((await page({ q: "100%" }))!.total).toBe(0);
+  });
+
+  it("lists the cycle's schools with the levels they were at", async () => {
+    const schools = await listPublishedWireSchools("football", 2026);
+    expect(schools.map((school) => [school.key, school.name])).toEqual([
+      [ids.idaho, "Idaho"],
+      ["montana", "Montana"],
+    ]);
+    expect(schools[1]!.levelIds.sort()).toEqual([ids.d1, ids.fcs].sort());
+    expect(await listPublishedWireSchools("lacrosse", 2026)).toEqual([]);
+  });
+
+  it("drops a hidden player's row with the rest of their wire", async () => {
+    const { setPlayerHidden } = await import("../src/queries/portal-publish");
+    const [davis] = await db
+      .select({ playerId: publishedWirePlayersTable.playerId })
+      .from(publishedWirePlayersTable)
+      .where(eq(publishedWirePlayersTable.lastName, "Davis"));
+    await setPlayerHidden({ playerId: davis!.playerId, hidden: true });
+    expect((await page({}))!.counts.all).toBe(3);
   });
 });
 

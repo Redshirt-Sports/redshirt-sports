@@ -174,6 +174,51 @@ const playerDocSql = sql.raw(`jsonb_strip_nulls(jsonb_build_object(
     where ps.player_id = p.id
   ), '[]'::jsonb)))`);
 
+/**
+ * One `published_wire_players` row per recruitment among the wire rows that
+ * `scope` (a condition on `w` = published_wire_events) selects: the latest
+ * row's facts as columns, and every row, newest first, for the tracker card.
+ * Migration 0044 backfilled the table with the same statement.
+ */
+const wirePlayersInsert = (scope: ReturnType<typeof sql>) => sql`
+  insert into public.published_wire_players
+    (recruitment_id, player_id, sport_id, kind, cycle_year, status,
+     last_at, last_event_id, first_name, last_name, position,
+     class_at_entry, is_grad_transfer,
+     origin_school_id, origin_school_name, origin_division_id, origin_subdivision_id,
+     destination_school_id, destination_school_name, destination_division_id,
+     destination_subdivision_id, search_text, rows, push_id)
+  select l.recruitment_id, l.player_id, l.sport_id, l.kind, l.cycle_year,
+         l.row ->> 'status', l.occurred_at, l.event_id,
+         l.row ->> 'firstName', l.row ->> 'lastName', l.row ->> 'position',
+         l.row ->> 'classAtEntry',
+         coalesce((l.row ->> 'isGradTransfer')::boolean, false),
+         l.row -> 'origin' ->> 'schoolId', l.row -> 'origin' ->> 'schoolName',
+         l.row -> 'origin' ->> 'divisionId', l.row -> 'origin' ->> 'subdivisionId',
+         l.row -> 'destination' ->> 'schoolId',
+         l.row -> 'destination' ->> 'schoolName',
+         l.row -> 'destination' ->> 'divisionId',
+         l.row -> 'destination' ->> 'subdivisionId',
+         lower(concat_ws(' ',
+           l.row ->> 'firstName', l.row ->> 'lastName', l.row ->> 'suffix',
+           os.short_name, os.name, l.row -> 'origin' ->> 'schoolName',
+           ds.short_name, ds.name, l.row -> 'destination' ->> 'schoolName')),
+         (select jsonb_agg(m.row order by m.occurred_at desc, m.event_id desc)
+            from public.published_wire_events m
+           where m.recruitment_id = l.recruitment_id),
+         l.push_id
+  from (
+    select distinct on (w.recruitment_id)
+           w.recruitment_id, w.player_id, w.sport_id, w.kind, w.cycle_year,
+           w.occurred_at, w.event_id, w.row, w.push_id
+    from public.published_wire_events w
+    where ${scope}
+    order by w.recruitment_id, w.occurred_at desc, w.event_id desc
+  ) l
+  left join public.schools os on os.id = l.row -> 'origin' ->> 'schoolId'
+  left join public.schools ds on ds.id = l.row -> 'destination' ->> 'schoolId'
+`;
+
 /** The batch this push covers, filled at the start of the transaction. */
 const BATCH = "portal_push_players";
 const inBatch = (column: string) =>
@@ -306,6 +351,12 @@ export async function pushPortal({
       `,
     );
 
+    // The tracker's one-row-per-player copy, rebuilt from the rows above.
+    await tx.execute(
+      sql`delete from public.published_wire_players where ${inBatch("player_id")}`,
+    );
+    await tx.execute(wirePlayersInsert(inBatch("w.player_id")));
+
     // Hidden players leave the site entirely.
     await tx.execute(sql`
       delete from public.published_players pp
@@ -429,6 +480,9 @@ export async function setPlayerHidden(input: {
     `);
     await tx.execute(
       sql`delete from public.published_wire_events where player_id = ${input.playerId}`,
+    );
+    await tx.execute(
+      sql`delete from public.published_wire_players where player_id = ${input.playerId}`,
     );
     const tags = [
       ...new Set([

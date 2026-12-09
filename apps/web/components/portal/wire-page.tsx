@@ -1,34 +1,26 @@
-import {
-  PORTAL_SPORT_SLUGS,
-  playerPath,
-  sliceWire,
-  wirePlayerCount,
-} from "@redshirt-sports/db/portal";
+import { PORTAL_SPORT_SLUGS, playerPath } from "@redshirt-sports/db/portal";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { JsonLdScript } from "@/components/json-ld";
 import {
-  EMPTY_FILTERS,
-  filterWirePlayers,
   groupWirePlayers,
   playerName,
   portalSportLabel,
   TRACKER_COPY,
   type TrackerKind,
-  wireCounts,
 } from "@/components/portal/wire-format";
 import { WireScope } from "@/components/portal/wire-scope";
 import { WireView } from "@/components/portal/wire-view";
 import { buildIndexedPageJsonLd } from "@/lib/page-json-ld";
 import {
   getCachedPortalCycles,
-  getCachedPortalWire,
+  getPortalWirePage,
   isPortalSport,
   portalWireJsonPath,
   portalWirePath,
-  WIRE_FIRST_PLAYERS,
+  portalWireSchoolsJsonPath,
 } from "@/lib/portal-data";
 import { sportHubPath, sportNavLabel } from "@/lib/sport-nav";
 
@@ -80,8 +72,11 @@ export async function WirePage({
   ) {
     notFound();
   }
-  const wire = await getCachedPortalWire(sport, year, kind);
-  if (!wire) notFound();
+  // The default view's first page. Filters live in the URL, but the server
+  // never reads them, so the page stays static; the browser asks the JSON
+  // for any other view.
+  const first = await getPortalWirePage(sport, year, kind);
+  if (!first) notFound();
 
   const years = [...new Set([current, ...cycles])].sort((a, b) => b - a);
   const copy = TRACKER_COPY[kind];
@@ -99,7 +94,6 @@ export async function WirePage({
 
   const path = portalWirePath(sport, cycleYear ?? undefined, kind);
   const sportLabel = sportNavLabel(sport, sport);
-  const first = sliceWire(wire, WIRE_FIRST_PLAYERS);
   // The players the page renders, newest first, as the page's item list.
   const items = [
     ...new Map(
@@ -159,9 +153,8 @@ export async function WirePage({
       <div className="pt-5">
         <WireView
           initial={first}
-          initialCounts={wireCounts(filterWirePlayers(wire, EMPTY_FILTERS))}
-          totalPlayers={wirePlayerCount(wire.rows)}
           jsonUrl={portalWireJsonPath(sport, year, kind)}
+          schoolsUrl={portalWireSchoolsJsonPath(sport, year, kind)}
           scope={scope}
         />
       </div>
