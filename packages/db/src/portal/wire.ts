@@ -70,36 +70,92 @@ export function wireReferences(rows: PublishedWireRow[]) {
   return { schools, levels, conferences };
 }
 
-/**
- * The wire cut to its `players` most recently active players (every move of
- * theirs kept, so no history is cut in half), with only the schools, levels,
- * and conferences those rows name. The page renders this; the browser fetches
- * the whole cycle as JSON only when someone filters or asks for more.
- */
-export function sliceWire(
-  data: PortalWireData,
-  players: number,
-): PortalWireData {
-  const keep = new Set<number>();
-  for (const row of data.rows) {
-    if (keep.size >= players) break;
-    keep.add(row.recruitmentId);
-  }
-  const rows = data.rows.filter((row) => keep.has(row.recruitmentId));
-  const { schools, conferences } = wireReferences(rows);
-  const pick = <T>(all: Record<string, T>, ids: Set<string>) =>
-    Object.fromEntries(Object.entries(all).filter(([id]) => ids.has(id)));
-  return {
-    ...data,
-    rows,
-    schools: pick(data.schools, schools),
-    // Every level stays: the division filter offers the sport's whole tree.
-    levels: data.levels,
-    conferences: pick(data.conferences, conferences),
-  };
+// ---------- One page of the tracker ----------
+
+/** Players per page on the tracker, and per request to its JSON. */
+export const WIRE_PAGE_SIZE = 50;
+
+export const WIRE_SORT_VALUES = ["newest", "oldest", "name"] as const;
+export type WireSort = (typeof WIRE_SORT_VALUES)[number];
+
+/** The status tabs' values; "" is All. Signed and enrolled count as committed. */
+export const WIRE_STATUS_TAB_VALUES = [
+  "announced",
+  "entered",
+  "committed",
+  "withdrawn",
+] as const;
+export type WireStatusTab = "" | (typeof WIRE_STATUS_TAB_VALUES)[number];
+
+/** What a tracker view asks for: its filters, sort, and page. */
+export interface WireQuery {
+  /** Player or school name; every word must match. */
+  q: string;
+  status: WireStatusTab;
+  position: string;
+  /** A division or subdivision slug: the player's last or new team is at it. */
+  level: string;
+  /** A school key (`wireSchoolKey`): the player's last or new team. */
+  school: string;
+  playerClass: string;
+  gradTransfer: boolean;
+  sort: WireSort;
+  page: number;
 }
 
-/** Distinct players (recruitments) in a set of wire rows. */
-export function wirePlayerCount(rows: PublishedWireRow[]) {
-  return new Set(rows.map((row) => row.recruitmentId)).size;
+export const EMPTY_WIRE_QUERY: WireQuery = {
+  q: "",
+  status: "",
+  position: "",
+  level: "",
+  school: "",
+  playerClass: "",
+  gradTransfer: false,
+  sort: "newest",
+  page: 1,
+};
+
+/** How many players stand where, under every filter but status. */
+export interface WireCounts {
+  all: number;
+  announced: number;
+  entered: number;
+  committed: number;
+  withdrawn: number;
+}
+
+/**
+ * One page of a tracker: its players' rows (every move of each, newest
+ * first) with the schools, levels, and conferences they name, and the counts
+ * for the whole filtered list. `levels` is the sport's whole tree, for the
+ * division filter.
+ */
+export interface PortalWirePage extends PortalWireData {
+  counts: WireCounts;
+  /** Players matching the filters and the status tab. */
+  total: number;
+  /** The page served: the one asked for, or the last there is. */
+  page: number;
+  pageSize: number;
+}
+
+/**
+ * A school's key in URLs and the school filter: its slug, its id, or
+ * `name:<text>` for a school we don't have a page for.
+ */
+export function wireSchoolKey(
+  place: { schoolId?: string | null; schoolName?: string | null },
+  school: Pick<WireSchool, "slug"> | null | undefined,
+) {
+  if (place.schoolId) return school?.slug ?? place.schoolId;
+  return place.schoolName ? `name:${place.schoolName}` : null;
+}
+
+/** A school players left or joined this cycle, for the school filter. */
+export interface WireSchoolOption {
+  key: string;
+  name: string;
+  school: WireSchool | null;
+  /** Levels the school was at in these moves, so a division can narrow the list. */
+  levelIds: string[];
 }

@@ -2301,6 +2301,103 @@ export const publishedWireEventsTable = pgTable(
 );
 
 /**
+ * The tracker, one row per player per cycle: their latest move's facts as
+ * columns, so the public tracker filters, sorts, counts, and pages in
+ * Postgres instead of shipping the whole cycle to every browser. Built by
+ * the push from `published_wire_events`, which stays the source of truth.
+ */
+export const publishedWirePlayersTable = pgTable(
+  "published_wire_players",
+  {
+    recruitmentId: bigint("recruitment_id", { mode: "number" })
+      .primaryKey()
+      .references(() => recruitmentsTable.id, { onDelete: "cascade" }),
+    playerId: bigint("player_id", { mode: "number" })
+      .notNull()
+      .references(() => playersTable.id, { onDelete: "cascade" }),
+    sportId: text("sport_id")
+      .notNull()
+      .references(() => sportsTable.id),
+    kind: text("kind").notNull(),
+    cycleYear: smallint("cycle_year").notNull(),
+    /** The recruitment's status: announced, entered, committed, signed, enrolled, withdrawn. */
+    status: text("status").notNull(),
+    /** The status tab it counts under: signed and enrolled are committed. */
+    statusTab: text("status_tab")
+      .notNull()
+      .generatedAlwaysAs(
+        sql`case when status in ('signed', 'enrolled') then 'committed' else status end`,
+      ),
+    /** The latest move: "newest first" sorts by this, then `lastEventId`. */
+    lastAt: timestamp("last_at", { withTimezone: true }).notNull(),
+    lastEventId: bigint("last_event_id", { mode: "number" }).notNull(),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name").notNull(),
+    position: text("position"),
+    classAtEntry: text("class_at_entry"),
+    isGradTransfer: boolean("is_grad_transfer").notNull(),
+    /** A school id, or null with only a name for a school we don't have. */
+    originSchoolId: text("origin_school_id"),
+    originSchoolName: text("origin_school_name"),
+    originDivisionId: text("origin_division_id"),
+    originSubdivisionId: text("origin_subdivision_id"),
+    destinationSchoolId: text("destination_school_id"),
+    destinationSchoolName: text("destination_school_name"),
+    destinationDivisionId: text("destination_division_id"),
+    destinationSubdivisionId: text("destination_subdivision_id"),
+    /** Lowercase player name and both schools' names, for the search box. */
+    searchText: text("search_text").notNull(),
+    /** The player's wire rows this cycle, newest first, as the site renders them. */
+    rows: jsonb("rows").notNull(),
+    pushId: bigint("push_id", { mode: "number" }).references(
+      () => portalPushesTable.id,
+      { onDelete: "set null" },
+    ),
+  },
+  (table) => [
+    check(
+      "published_wire_players_kind_check",
+      inList(table.kind, RECRUITMENT_KINDS),
+    ),
+    // Newest first, the default view, and its reverse.
+    index("published_wire_players_newest_index").on(
+      table.sportId,
+      table.kind,
+      table.cycleYear,
+      table.lastAt.desc().nullsFirst(),
+      table.lastEventId.desc().nullsFirst(),
+    ),
+    index("published_wire_players_name_index").on(
+      table.sportId,
+      table.kind,
+      table.cycleYear,
+      table.lastName,
+      table.firstName,
+    ),
+    // The status tabs: counts, and a tab's newest first.
+    index("published_wire_players_status_index").on(
+      table.sportId,
+      table.kind,
+      table.cycleYear,
+      table.statusTab,
+      table.lastAt.desc().nullsFirst(),
+    ),
+    index("published_wire_players_origin_school_index").on(
+      table.originSchoolId,
+    ),
+    index("published_wire_players_destination_school_index").on(
+      table.destinationSchoolId,
+    ),
+    index("published_wire_players_search_trgm_index").using(
+      "gin",
+      sql`${table.searchText} extensions.gin_trgm_ops`,
+    ),
+    index("published_wire_players_player_id_index").on(table.playerId),
+    index("published_wire_players_push_id_index").on(table.pushId),
+  ],
+);
+
+/**
  * Tips from the public form. An inbox only: nothing here reaches the working
  * tables until an admin accepts it through the normal entry form.
  */
