@@ -1,3 +1,5 @@
+import type { PortalWireData } from "@redshirt-sports/db/portal";
+
 import {
   formatSchoolCount,
   highSchoolStop,
@@ -16,6 +18,9 @@ import {
 import { wireData, wireRow } from "../../helpers/portal-wire";
 
 const data = playerData();
+
+/** The same tracker page behind both sidebar lists. */
+const both = (wire: PortalWireData) => ({ school: wire, position: wire });
 
 describe("profile words", () => {
   it("names positions and counts", () => {
@@ -439,7 +444,7 @@ describe("sidebar", () => {
   const wire = wireData(rows);
 
   it("lists others leaving the same school and others at the position", () => {
-    const lists = sideLists(wire, me, sport, mine, 2026);
+    const lists = sideLists(both(wire), me, sport, mine, 2026);
     expect(lists).toHaveLength(2);
     expect(lists[0]).toMatchObject({
       title: "Montana portal moves",
@@ -479,7 +484,7 @@ describe("sidebar", () => {
 
   it("keeps a list with nobody in it, and links past cycles to their page", () => {
     const lists = sideLists(
-      wireData([]),
+      both(wireData([])),
       me,
       sport,
       recruitment({ cycleYear: 2025 }),
@@ -494,10 +499,21 @@ describe("sidebar", () => {
     );
   });
 
+  it("leaves out a list whose tracker page didn't load", () => {
+    expect(
+      sideLists({ school: null, position: wire }, me, sport, mine, 2026).map(
+        (list) => list.title,
+      ),
+    ).toEqual(["More quarterbacks in the portal"]);
+    expect(
+      sideLists({ school: null, position: null }, me, sport, mine, 2026),
+    ).toEqual([]);
+  });
+
   it("skips a list it can't name", () => {
     expect(
       sideLists(
-        wire,
+        both(wire),
         me,
         playerSport({ position: undefined }),
         recruitment({ origin: {} }),
@@ -506,14 +522,16 @@ describe("sidebar", () => {
     ).toEqual([]);
     // A player with no initials to draw still gets a row.
     const blank = sideLists(
-      wireData([
-        wireRow({
-          eventId: 7,
-          firstName: "",
-          lastName: "",
-          position: undefined,
-        }),
-      ]),
+      both(
+        wireData([
+          wireRow({
+            eventId: 7,
+            firstName: "",
+            lastName: "",
+            position: undefined,
+          }),
+        ]),
+      ),
       me,
       sport,
       mine,
@@ -525,7 +543,7 @@ describe("sidebar", () => {
     });
     // Nobody knows where this one came from.
     const nowhere = sideLists(
-      wireData([wireRow({ eventId: 9, position: "QB", origin: {} })]),
+      both(wireData([wireRow({ eventId: 9, position: "QB", origin: {} })])),
       me,
       sport,
       mine,
@@ -558,7 +576,7 @@ describe("a recruit's sidebar", () => {
       cycleYear: 2027,
       origin: {},
     });
-    const [list] = sideLists(wire, playerDoc(), sport, recruiting, 2027);
+    const [list] = sideLists(both(wire), playerDoc(), sport, recruiting, 2027);
     expect(list).toMatchObject({
       title: "More quarterbacks in the class",
       link: { href: "/college/football/recruiting?pos=QB" },

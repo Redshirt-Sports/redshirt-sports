@@ -1,10 +1,20 @@
-import type {
-  PortalWireData,
-  PublishedWireRow,
-  WireSchool,
+import {
+  EMPTY_WIRE_QUERY,
+  type PortalWireData,
+  type PortalWirePage,
+  type PublishedWireRow,
+  WIRE_SORT_VALUES,
+  WIRE_STATUS_TAB_VALUES,
+  type WireCounts,
+  type WireQuery,
+  type WireSchool,
+  type WireSchoolOption,
+  type WireSort,
+  type WireStatusTab,
+  wireSchoolKey,
 } from "@redshirt-sports/db/portal";
 
-type Place = PublishedWireRow["origin"];
+export type { WireCounts, WireSchoolOption, WireStatusTab };
 
 // ---------- Status ----------
 
@@ -20,8 +30,6 @@ export const WIRE_STATUS_TABS = [
   { value: "committed", label: "Committed" },
   { value: "withdrawn", label: "Withdrawn" },
 ] as const;
-
-export type WireStatusTab = (typeof WIRE_STATUS_TABS)[number]["value"];
 
 export function statusTab(
   status: PublishedWireRow["status"],
@@ -195,22 +203,17 @@ export function schoolView(
   place: { schoolId?: string; schoolName?: string } | undefined,
 ): WireSchoolView | null {
   if (!place) return null;
-  if (place.schoolId) {
-    const school = data.schools[place.schoolId] ?? null;
-    return {
-      key: school?.slug ?? place.schoolId,
-      name: school?.shortName ?? school?.name ?? "Unknown school",
-      school,
-    };
-  }
-  if (place.schoolName) {
-    return {
-      key: `name:${place.schoolName}`,
-      name: place.schoolName,
-      school: null,
-    };
-  }
-  return null;
+  const school = place.schoolId ? (data.schools[place.schoolId] ?? null) : null;
+  const key = wireSchoolKey(place, school);
+  if (!key) return null;
+  return {
+    key,
+    name: place.schoolId
+      ? (school?.shortName ?? school?.name ?? "Unknown school")
+      : // No id: the key is the typed name, so there is one.
+        place.schoolName!,
+    school,
+  };
 }
 
 /** "Sentinel (Missoula, MT)", "Missoula, MT", "Sentinel", or null. */
@@ -224,16 +227,6 @@ export function playerOrigin(
   if (row.highSchoolName && town) return `${row.highSchoolName} (${town})`;
   return row.highSchoolName ?? (town || null);
 }
-
-/** A level's id by slug, as the URL names it. */
-function levelId(data: PortalWireData, slug: string) {
-  return Object.entries(data.levels).find(
-    ([, level]) => level.slug === slug,
-  )?.[0];
-}
-
-const atLevel = (place: Place | undefined, id: string | undefined) =>
-  Boolean(id) && (place?.divisionId === id || place?.subdivisionId === id);
 
 export interface WireLevelOption {
   slug: string;
@@ -267,26 +260,22 @@ export function levelOptions(
   ]);
 }
 
-export type WireSchoolOption = WireSchoolView;
-
 /**
- * Schools players left or joined this cycle, by name, for the school picker.
- * With a level slug, only schools that were at it when the move was saved.
+ * The school filter's choices: every school this cycle, or, with a level
+ * picked, the ones that were at it.
  */
-export function wireSchoolOptions(
-  data: PortalWireData,
-  level = "",
+export function schoolOptionsAt(
+  options: WireSchoolOption[],
+  levels: PortalWireData["levels"],
+  level: string,
 ): WireSchoolOption[] {
-  const id = level ? levelId(data, level) : undefined;
-  const options = new Map<string, WireSchoolOption>();
-  for (const row of data.rows) {
-    for (const place of [row.origin, row.destination]) {
-      if (!place || (level && !atLevel(place, id))) continue;
-      const view = schoolView(data, place);
-      if (view && !options.has(view.key)) options.set(view.key, view);
-    }
-  }
-  return [...options.values()].sort((a, b) => a.name.localeCompare(b.name));
+  if (!level) return options;
+  const ids = new Set(
+    Object.entries(levels)
+      .filter(([, item]) => item.slug === level)
+      .map(([id]) => id),
+  );
+  return options.filter((option) => option.levelIds.some((id) => ids.has(id)));
 }
 
 // ---------- Players ----------
@@ -333,40 +322,16 @@ export const WIRE_SORTS = [
   { value: "newest", label: "Newest first" },
   { value: "oldest", label: "Oldest first" },
   { value: "name", label: "Name" },
-] as const;
+] as const satisfies ReadonlyArray<{ value: WireSort; label: string }>;
 
-type WireSort = (typeof WIRE_SORTS)[number]["value"];
+/** What the tracker's filter bar holds: the query the server answers. */
+export type WireFilters = WireQuery;
 
-export interface WireFilters {
-  /** Player or school name. */
-  q: string;
-  status: WireStatusTab;
-  position: string;
-  /** A division or subdivision slug: the player's last or new team is at it. */
-  level: string;
-  /** A school key from `schoolView`: the player's last or new team. */
-  school: string;
-  playerClass: string;
-  gradTransfer: boolean;
-  sort: WireSort;
-  page: number;
-}
-
-export const EMPTY_FILTERS: WireFilters = {
-  q: "",
-  status: "",
-  position: "",
-  level: "",
-  school: "",
-  playerClass: "",
-  gradTransfer: false,
-  sort: "newest",
-  page: 1,
-};
+export const EMPTY_FILTERS: WireFilters = EMPTY_WIRE_QUERY;
 
 type TextFilter = "q" | "position" | "level" | "school" | "playerClass";
 
-/** URL query keys, so a filtered view can be shared. */
+/** URL query keys, so a filtered view can be shared. The JSON reads the same. */
 const QUERY_KEYS: Record<TextFilter, string> = {
   q: "q",
   level: "division",
@@ -375,10 +340,14 @@ const QUERY_KEYS: Record<TextFilter, string> = {
   playerClass: "class",
 };
 
-const STATUS_VALUES = new Set<string>(["entered", "committed", "withdrawn"]);
-const SORT_VALUES = new Set<string>(["oldest", "name"]);
+const STATUS_VALUES = new Set<string>(WIRE_STATUS_TAB_VALUES);
+const SORT_VALUES = new Set<string>(WIRE_SORT_VALUES);
+/** A page past this is a crawler counting, not a reader. */
+const MAX_PAGE = 2000;
 
-export function filtersFromSearch(search: string): WireFilters {
+export function filtersFromSearch(
+  search: string | URLSearchParams,
+): WireFilters {
   const params = new URLSearchParams(search);
   const filters = { ...EMPTY_FILTERS };
   for (const [key, query] of Object.entries(QUERY_KEYS)) {
@@ -389,7 +358,9 @@ export function filtersFromSearch(search: string): WireFilters {
   const sort = params.get("sort") ?? "";
   if (SORT_VALUES.has(sort)) filters.sort = sort as WireSort;
   const page = Number(params.get("page"));
-  if (Number.isSafeInteger(page) && page > 1) filters.page = page;
+  if (Number.isSafeInteger(page) && page > 1) {
+    filters.page = Math.min(page, MAX_PAGE);
+  }
   filters.gradTransfer = params.get("grad") === "1";
   return filters;
 }
@@ -421,96 +392,6 @@ export function activeFilterCount(filters: WireFilters) {
   ].filter(Boolean).length;
 }
 
-/** Whether these filters need every player, not just what the server sent. */
-export function needsFullWire(filters: WireFilters) {
-  return (
-    activeFilterCount(filters) > 0 ||
-    filters.sort !== "newest" ||
-    filters.page > 1
-  );
-}
-
-/**
- * Players matching every filter except status, sorted: the base for the
- * status tabs' counts and the stat cards.
- */
-export function filterWirePlayers(
-  data: PortalWireData,
-  filters: WireFilters,
-): WirePlayer[] {
-  const level = filters.level ? levelId(data, filters.level) : undefined;
-  const needle = filters.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const players = groupWirePlayers(data.rows).filter(({ latest }) => {
-    if (filters.position && latest.position !== filters.position) return false;
-    if (filters.playerClass && latest.classAtEntry !== filters.playerClass) {
-      return false;
-    }
-    if (filters.gradTransfer && !latest.isGradTransfer) return false;
-    if (
-      filters.level &&
-      !atLevel(latest.origin, level) &&
-      !atLevel(latest.destination, level)
-    ) {
-      return false;
-    }
-    if (
-      filters.school &&
-      schoolView(data, latest.origin)?.key !== filters.school &&
-      schoolView(data, latest.destination)?.key !== filters.school
-    ) {
-      return false;
-    }
-    if (needle.length > 0) {
-      const haystack = [
-        playerName(latest),
-        schoolView(data, latest.origin)?.name,
-        schoolView(data, latest.destination)?.name,
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-      if (!needle.every((word) => haystack.includes(word))) return false;
-    }
-    return true;
-  });
-  if (filters.sort === "oldest") players.reverse();
-  if (filters.sort === "name") {
-    players.sort(
-      (a, b) =>
-        a.latest.lastName.localeCompare(b.latest.lastName) ||
-        a.latest.firstName.localeCompare(b.latest.firstName),
-    );
-  }
-  return players;
-}
-
-export function byStatus(players: WirePlayer[], status: WireStatusTab) {
-  return status
-    ? players.filter(({ latest }) => statusTab(latest.status) === status)
-    : players;
-}
-
-export interface WireCounts {
-  all: number;
-  announced: number;
-  entered: number;
-  committed: number;
-  withdrawn: number;
-}
-
-/** How many players stand where: the status tabs and the stat cards. */
-export function wireCounts(players: WirePlayer[]): WireCounts {
-  const counts = {
-    all: players.length,
-    announced: 0,
-    entered: 0,
-    committed: 0,
-    withdrawn: 0,
-  };
-  for (const { latest } of players) counts[statusTab(latest.status)] += 1;
-  return counts;
-}
-
 /** 7 of 9 → "78%"; one decimal under 10%; nothing of nothing → "0%". */
 export function share(part: number, whole: number) {
   if (whole === 0) return "0%";
@@ -518,15 +399,25 @@ export function share(part: number, whole: number) {
   return `${percent < 10 && percent > 0 ? percent.toFixed(1) : Math.round(percent)}%`;
 }
 
-/** Page numbers to show around `page`, with null for a gap: 1 … 7 8 9 … 36. */
-export function pageList(page: number, pages: number): Array<number | null> {
-  const wanted = new Set([1, pages, page - 1, page, page + 1]);
-  const list: Array<number | null> = [];
-  for (let item = 1; item <= pages; item += 1) {
-    if (!wanted.has(item)) continue;
-    const previous = list.at(-1);
-    if (typeof previous === "number" && item - previous > 1) list.push(null);
-    list.push(item);
-  }
-  return list;
+/**
+ * `current` with the next page's players added under it. A player already
+ * showing is left where it is: players published since the first page push
+ * the rest down, so the next page starts with some already loaded. Counts
+ * and the total come from the newer page.
+ */
+export function appendWirePage(
+  current: PortalWirePage,
+  next: PortalWirePage,
+): PortalWirePage {
+  const shown = new Set(current.rows.map((row) => row.recruitmentId));
+  return {
+    ...next,
+    rows: [
+      ...current.rows,
+      ...next.rows.filter((row) => !shown.has(row.recruitmentId)),
+    ],
+    schools: { ...current.schools, ...next.schools },
+    levels: { ...current.levels, ...next.levels },
+    conferences: { ...current.conferences, ...next.conferences },
+  };
 }

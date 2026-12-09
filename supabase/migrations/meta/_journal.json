@@ -313,29 +313,36 @@
     {
       "idx": 44,
       "version": "7",
-      "when": 1796674969562,
-      "tag": "0044_fantasy_stats_and_leagues",
+      "when": 1796792083362,
+      "tag": "0044_published_wire_players",
       "breakpoints": true
     },
     {
       "idx": 45,
       "version": "7",
-      "when": 1796677863731,
-      "tag": "0045_users_voters_staff",
+      "when": 1796792084362,
+      "tag": "0045_fantasy_stats_and_leagues",
       "breakpoints": true
     },
     {
       "idx": 46,
       "version": "7",
-      "when": 1796682472327,
-      "tag": "0046_fantasy_draft_and_season",
+      "when": 1796792085362,
+      "tag": "0046_users_voters_staff",
       "breakpoints": true
     },
     {
       "idx": 47,
       "version": "7",
-      "when": 1796770813413,
-      "tag": "0047_fantasy_notifications",
+      "when": 1796792086362,
+      "tag": "0047_fantasy_draft_and_season",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1796792087362,
+      "tag": "0048_fantasy_notifications",
       "breakpoints": true
     }
   ]

@@ -809,24 +809,44 @@ function miniPlayer(
 const SIDE_LIST_SIZE = 3;
 
 /**
+ * Players each sidebar list asks the tracker for: its three, the player
+ * themself, and room for players headed to the school rather than leaving it.
+ */
+export const SIDE_LIST_FETCH = 12;
+
+/**
+ * The tracker pages behind the sidebar: the player's school's moves and their
+ * position's, each a small page of the cycle's tracker. Null for a list the
+ * player doesn't get (a recruit has no school list).
+ */
+export interface SideWires {
+  school: PortalWireData | null;
+  position: PortalWireData | null;
+}
+
+/** Players on a tracker page, each at their latest move, without this one. */
+function othersOn(wire: PortalWireData, playerId: number) {
+  return groupWirePlayers(wire.rows)
+    .map((player) => player.latest)
+    .filter(
+      (row, index, rows) =>
+        row.playerId !== playerId &&
+        rows.findIndex((other) => other.playerId === row.playerId) === index,
+    );
+}
+
+/**
  * The sidebar: others leaving the same school this cycle, and others at the
- * same position. Built from the cycle's cached wire, so it costs no
- * extra query. A list with nobody in it yet still shows, with its tracker link.
+ * same position. A list with nobody in it yet still shows, with its tracker
+ * link.
  */
 export function sideLists(
-  wire: PortalWireData,
+  wires: SideWires,
   doc: PublishedPlayerDoc,
   sport: PlayerSport,
   recruitment: PublishedRecruitment,
   currentCycle: number,
 ): SideList[] {
-  const others = groupWirePlayers(wire.rows)
-    .map((player) => player.latest)
-    .filter(
-      (row, index, rows) =>
-        row.playerId !== doc.id &&
-        rows.findIndex((other) => other.playerId === row.playerId) === index,
-    );
   const recruit = isHighSchool(recruitment);
   const base = portalWirePath(
     sport.sportSlug,
@@ -839,12 +859,15 @@ export function sideLists(
   const lists: SideList[] = [];
 
   // A recruit's class is everyone's high school year: no "same school" list.
-  const origin = recruit ? null : schoolView(wire, recruitment.origin);
-  if (origin) {
-    const players = others
+  const schoolWire = wires.school;
+  const origin =
+    recruit || !schoolWire ? null : schoolView(schoolWire, recruitment.origin);
+  if (schoolWire && origin) {
+    // The tracker's school filter also matches players headed there.
+    const players = othersOn(schoolWire, doc.id)
       .filter((row) => samePlace(row.origin, recruitment.origin))
       .slice(0, SIDE_LIST_SIZE)
-      .map((row) => miniPlayer(wire, row));
+      .map((row) => miniPlayer(schoolWire, row));
     lists.push({
       title: `${origin.name} portal moves`,
       description: `${recruitment.cycleYear} · ${sportLabel}`,
@@ -857,11 +880,12 @@ export function sideLists(
     });
   }
 
-  if (sport.position) {
-    const players = others
+  const positionWire = wires.position;
+  if (sport.position && positionWire) {
+    const players = othersOn(positionWire, doc.id)
       .filter((row) => row.position === sport.position)
       .slice(0, SIDE_LIST_SIZE)
-      .map((row) => miniPlayer(wire, row, recruit));
+      .map((row) => miniPlayer(positionWire, row, recruit));
     const group = positionPlural(sport.sportSlug, sport.position);
     lists.push(
       recruit

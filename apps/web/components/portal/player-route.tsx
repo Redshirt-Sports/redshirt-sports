@@ -1,4 +1,9 @@
-import { parsePlayerSlugId, playerPath } from "@redshirt-sports/db/portal";
+import {
+  type PublishedRecruitment,
+  parsePlayerSlugId,
+  playerPath,
+  wireSchoolKey,
+} from "@redshirt-sports/db/portal";
 import { redshirtPlayerKeys } from "@redshirt-sports/sanity/external-refs";
 import { queryPlayerStories } from "@redshirt-sports/sanity/queries";
 import type { Metadata } from "next";
@@ -13,6 +18,8 @@ import {
   playerPageDescription,
   playerPageTitle,
   playerSubpagePath,
+  SIDE_LIST_FETCH,
+  type SideWires,
   sportsByActivity,
   withoutHighSchool,
 } from "@/components/portal/player-format";
@@ -27,12 +34,35 @@ import { getPageMetadata } from "@/lib/global-seo-settings";
 import {
   getCachedPortalCycles,
   getCachedPortalPlayer,
-  getCachedPortalWire,
+  getPortalWirePage,
   isPortalSport,
   portalIsPublic,
   recruitingIsPublic,
 } from "@/lib/portal-data";
 import { sanityFetchPage } from "@/lib/sanity-fetch";
+
+/**
+ * The sidebar's tracker pages: the player's last school's moves this cycle
+ * (a transfer's only) and their position's. Each is a cached page shared by
+ * every player at that school or position.
+ */
+async function sideWires(
+  sport: string,
+  position: string | undefined,
+  recruitment: PublishedRecruitment,
+): Promise<SideWires> {
+  const { cycleYear, kind, origin } = recruitment;
+  const school = kind === "transfer" ? wireSchoolKey(origin, null) : null;
+  const [bySchool, byPosition] = await Promise.all([
+    school
+      ? getPortalWirePage(sport, cycleYear, kind, { school }, SIDE_LIST_FETCH)
+      : null,
+    position
+      ? getPortalWirePage(sport, cycleYear, kind, { position }, SIDE_LIST_FETCH)
+      : null,
+  ]);
+  return { school: bySchool, position: byPosition };
+}
 
 export type PlayerParams = Promise<{ slugId: string }>;
 
@@ -89,8 +119,8 @@ export async function PlayerRoute({ params }: { params: PlayerParams }) {
   const sports = data.doc.sports.filter((sport) =>
     isPortalSport(sport.sportSlug),
   );
-  // The sidebar reads the cycle's wire, which the tracker has already cached,
-  // and links to the tracker at its bare URL when the cycle is current.
+  // The sidebar reads two small, cached pages of the cycle's tracker, and
+  // links to the tracker at its bare URL when the cycle is current.
   const [primary] = sportsByActivity(data.doc);
   const latest = primary?.recruitments[0];
   // The sidebar's lists come from the tracker for the latest recruitment's
@@ -99,11 +129,12 @@ export async function PlayerRoute({ params }: { params: PlayerParams }) {
   const [sidebar, storiesResponse] = await Promise.all([
     tracked
       ? Promise.all([
-          getCachedPortalWire(primary.sportSlug, latest.cycleYear, latest.kind),
+          sideWires(primary.sportSlug, primary.position, latest),
           getCachedPortalCycles(primary.sportSlug, latest.kind),
-        ]).then(([wire, cycles]) =>
-          wire ? { wire, currentCycle: cycles.current } : null,
-        )
+        ]).then(([wires, cycles]) => ({
+          wires,
+          currentCycle: cycles.current,
+        }))
       : null,
     // Articles an editor tagged with this player, or a player merged into them.
     sanityFetchPage({

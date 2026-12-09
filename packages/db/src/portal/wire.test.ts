@@ -1,12 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PublishedWireRow } from "./published";
-import {
-  currentCycleYear,
-  type PortalWireData,
-  sliceWire,
-  wirePlayerCount,
-} from "./wire";
+import { currentCycleYear, wireReferences, wireSchoolKey } from "./wire";
 
 const row = (
   eventId: number,
@@ -43,55 +38,27 @@ describe("currentCycleYear", () => {
   });
 });
 
-describe("sliceWire", () => {
-  it("keeps the newest players whole, and only what they name", () => {
-    const data: PortalWireData = {
-      v: 1,
-      sport: { slug: "football", name: "Football" },
-      cycleYear: 2026,
-      rows: [
-        row(3, "boise", "montana"),
-        row(2, "idaho", "weber"),
-        row(1, "utah", "csu"),
-        // An older move of the newest player: kept with them.
-        { ...row(0, "boise", "montana"), recruitmentId: 3 },
-      ],
-      schools: Object.fromEntries(
-        ["boise", "montana", "idaho", "weber", "utah", "csu"].map((id) => [
-          id,
-          {
-            name: id,
-            shortName: null,
-            abbreviation: null,
-            slug: null,
-            image: null,
-          },
-        ]),
-      ),
-      levels: {
-        d1: { name: "NCAA DI", slug: "d1", parentId: null },
-        fcs: { name: "FCS", slug: "fcs", parentId: "d1" },
-        fbs: { name: "FBS", slug: "fbs", parentId: "d1" },
-      },
-      conferences: {
-        "big-sky": { name: "Big Sky", shortName: null },
-        mw: { name: "Mountain West", shortName: null },
-        other: { name: "Other", shortName: null },
-      },
-    };
-    const sliced = sliceWire(data, 2);
-    expect(sliced.rows.map((r) => r.eventId)).toEqual([3, 2, 0]);
-    expect(wirePlayerCount(sliced.rows)).toBe(2);
-    expect(wirePlayerCount(data.rows)).toBe(3);
-    expect(Object.keys(sliced.schools).sort()).toEqual([
-      "boise",
-      "idaho",
-      "montana",
-      "weber",
+describe("wireReferences", () => {
+  it("names every school, level, and conference the rows point at", () => {
+    const refs = wireReferences([
+      { ...row(1, "unr", "mont"), path: [{ schoolId: "boise" }] },
+      row(2, "unlv", "mont"),
     ]);
-    // Every level stays, for the division filter.
-    expect(Object.keys(sliced.levels).sort()).toEqual(["d1", "fbs", "fcs"]);
-    expect(Object.keys(sliced.conferences).sort()).toEqual(["big-sky", "mw"]);
-    expect(sliceWire(data, 10).rows).toHaveLength(4);
+    expect([...refs.schools].sort()).toEqual(["boise", "mont", "unlv", "unr"]);
+    expect([...refs.levels].sort()).toEqual(["d1", "fcs"]);
+    expect([...refs.conferences].sort()).toEqual(["big-sky", "mw"]);
+  });
+});
+
+describe("wireSchoolKey", () => {
+  it("prefers a school's slug, then its id, then its typed name", () => {
+    expect(wireSchoolKey({ schoolId: "s1" }, { slug: "montana" })).toBe(
+      "montana",
+    );
+    expect(wireSchoolKey({ schoolId: "s1" }, null)).toBe("s1");
+    expect(wireSchoolKey({ schoolName: "Tiny College" }, null)).toBe(
+      "name:Tiny College",
+    );
+    expect(wireSchoolKey({}, null)).toBeNull();
   });
 });

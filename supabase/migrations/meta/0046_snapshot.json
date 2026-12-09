@@ -1,6 +1,6 @@
 {
-  "id": "c7fbf358-3c9f-430b-a1a5-7b41c9c842d3",
-  "prevId": "e2341307-ea40-4f13-95f0-d2e976e717e0",
+  "id": "e2341307-ea40-4f13-95f0-d2e976e717e0",
+  "prevId": "0d54acb3-9730-4619-a50c-dcdeec78bdbc",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2497,375 +2497,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.fantasy_draft_picks": {
-      "name": "fantasy_draft_picks",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "CURRENT_TIMESTAMP"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "CURRENT_TIMESTAMP"
-        },
-        "draft_id": {
-          "name": "draft_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "overall": {
-          "name": "overall",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "round": {
-          "name": "round",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "team_id": {
-          "name": "team_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "athlete_id": {
-          "name": "athlete_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "is_auto": {
-          "name": "is_auto",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        }
-      },
-      "indexes": {
-        "fantasy_draft_picks_team_id_index": {
-          "name": "fantasy_draft_picks_team_id_index",
-          "columns": [
-            {
-              "expression": "team_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "fantasy_draft_picks_athlete_id_index": {
-          "name": "fantasy_draft_picks_athlete_id_index",
-          "columns": [
-            {
-              "expression": "athlete_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "fantasy_draft_picks_draft_id_fantasy_drafts_id_fk": {
-          "name": "fantasy_draft_picks_draft_id_fantasy_drafts_id_fk",
-          "tableFrom": "fantasy_draft_picks",
-          "tableTo": "fantasy_drafts",
-          "columnsFrom": [
-            "draft_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fantasy_draft_picks_team_id_fantasy_teams_id_fk": {
-          "name": "fantasy_draft_picks_team_id_fantasy_teams_id_fk",
-          "tableFrom": "fantasy_draft_picks",
-          "tableTo": "fantasy_teams",
-          "columnsFrom": [
-            "team_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fantasy_draft_picks_athlete_id_athletes_id_fk": {
-          "name": "fantasy_draft_picks_athlete_id_athletes_id_fk",
-          "tableFrom": "fantasy_draft_picks",
-          "tableTo": "athletes",
-          "columnsFrom": [
-            "athlete_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "fantasy_draft_picks_draft_id_overall_unique": {
-          "name": "fantasy_draft_picks_draft_id_overall_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "draft_id",
-            "overall"
-          ]
-        },
-        "fantasy_draft_picks_draft_id_athlete_id_unique": {
-          "name": "fantasy_draft_picks_draft_id_athlete_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "draft_id",
-            "athlete_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.fantasy_draft_queue": {
-      "name": "fantasy_draft_queue",
-      "schema": "",
-      "columns": {
-        "team_id": {
-          "name": "team_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "athlete_id": {
-          "name": "athlete_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "rank": {
-          "name": "rank",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "CURRENT_TIMESTAMP"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "CURRENT_TIMESTAMP"
-        }
-      },
-      "indexes": {
-        "fantasy_draft_queue_athlete_id_index": {
-          "name": "fantasy_draft_queue_athlete_id_index",
-          "columns": [
-            {
-              "expression": "athlete_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "fantasy_draft_queue_team_id_fantasy_teams_id_fk": {
-          "name": "fantasy_draft_queue_team_id_fantasy_teams_id_fk",
-          "tableFrom": "fantasy_draft_queue",
-          "tableTo": "fantasy_teams",
-          "columnsFrom": [
-            "team_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fantasy_draft_queue_athlete_id_athletes_id_fk": {
-          "name": "fantasy_draft_queue_athlete_id_athletes_id_fk",
-          "tableFrom": "fantasy_draft_queue",
-          "tableTo": "athletes",
-          "columnsFrom": [
-            "athlete_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "fantasy_draft_queue_team_id_athlete_id_pk": {
-          "name": "fantasy_draft_queue_team_id_athlete_id_pk",
-          "columns": [
-            "team_id",
-            "athlete_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.fantasy_drafts": {
-      "name": "fantasy_drafts",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "CURRENT_TIMESTAMP"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "CURRENT_TIMESTAMP"
-        },
-        "league_id": {
-          "name": "league_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'scheduled'"
-        },
-        "starts_at": {
-          "name": "starts_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "current_pick": {
-          "name": "current_pick",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        },
-        "pick_deadline": {
-          "name": "pick_deadline",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "completed_at": {
-          "name": "completed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "fantasy_drafts_open_index": {
-          "name": "fantasy_drafts_open_index",
-          "columns": [
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"fantasy_drafts\".\"status\" <> 'complete'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "fantasy_drafts_league_id_fantasy_leagues_id_fk": {
-          "name": "fantasy_drafts_league_id_fantasy_leagues_id_fk",
-          "tableFrom": "fantasy_drafts",
-          "tableTo": "fantasy_leagues",
-          "columnsFrom": [
-            "league_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "fantasy_drafts_league_id_unique": {
-          "name": "fantasy_drafts_league_id_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "league_id"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "fantasy_drafts_status_check": {
-          "name": "fantasy_drafts_status_check",
-          "value": "\"fantasy_drafts\".\"status\" in ('scheduled', 'live', 'complete')"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.fantasy_leagues": {
       "name": "fantasy_leagues",
       "schema": "",
@@ -3224,18 +2855,6 @@
           "notNull": true,
           "default": false
         },
-        "home_seed": {
-          "name": "home_seed",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "away_seed": {
-          "name": "away_seed",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": false
-        },
         "is_final": {
           "name": "is_final",
           "type": "boolean",
@@ -3552,13 +3171,6 @@
           "type": "smallint",
           "primaryKey": false,
           "notNull": false
-        },
-        "autodraft": {
-          "name": "autodraft",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {
@@ -3617,783 +3229,6 @@
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.fantasy_trade_items": {
-      "name": "fantasy_trade_items",
-      "schema": "",
-      "columns": {
-        "offer_id": {
-          "name": "offer_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "athlete_id": {
-          "name": "athlete_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_team_id": {
-          "name": "from_team_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "fantasy_trade_items_athlete_id_index": {
-          "name": "fantasy_trade_items_athlete_id_index",
-          "columns": [
-            {
-              "expression": "athlete_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "fantasy_trade_items_from_team_id_index": {
-          "name": "fantasy_trade_items_from_team_id_index",
-          "columns": [
-            {
-              "expression": "from_team_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "fantasy_trade_items_offer_id_fantasy_trade_offers_id_fk": {
-          "name": "fantasy_trade_items_offer_id_fantasy_trade_offers_id_fk",
-          "tableFrom": "fantasy_trade_items",
-          "tableTo": "fantasy_trade_offers",
-          "columnsFrom": [
-            "offer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fantasy_trade_items_athlete_id_athletes_id_fk": {
-          "name": "fantasy_trade_items_athlete_id_athletes_id_fk",
-          "tableFrom": "fantasy_trade_items",
-          "tableTo": "athletes",
-          "columnsFrom": [
-            "athlete_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fantasy_trade_items_from_team_id_fantasy_teams_id_fk": {
-          "name": "fantasy_trade_items_from_team_id_fantasy_teams_id_fk",
-          "tableFrom": "fantasy_trade_items",
-          "tableTo": "fantasy_teams",
-          "columnsFrom": [
-            "from_team_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "fantasy_trade_items_offer_id_athlete_id_pk": {
-          "name": "fantasy_trade_items_offer_id_athlete_id_pk",
-          "columns": [
-            "offer_id",
-            "athlete_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.fantasy_trade_offers": {
-      "name": "fantasy_trade_offers",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "CURRENT_TIMESTAMP"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "CURRENT_TIMESTAMP"
-        },
-        "league_id": {
-          "name": "league_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "proposer_team_id": {
-          "name": "proposer_team_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "recipient_team_id": {
-          "name": "recipient_team_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "message": {
-          "name": "message",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "responded_at": {
-          "name": "responded_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "fantasy_trade_offers_league_id_index": {
-          "name": "fantasy_trade_offers_league_id_index",
-          "columns": [
-            {
-              "expression": "league_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "fantasy_trade_offers_proposer_team_id_index": {
-          "name": "fantasy_trade_offers_proposer_team_id_index",
-          "columns": [
-            {
-              "expression": "proposer_team_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "fantasy_trade_offers_recipient_team_id_index": {
-          "name": "fantasy_trade_offers_recipient_team_id_index",
-          "columns": [
-            {
-              "expression": "recipient_team_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "fantasy_trade_offers_league_id_fantasy_leagues_id_fk": {
-          "name": "fantasy_trade_offers_league_id_fantasy_leagues_id_fk",
-          "tableFrom": "fantasy_trade_offers",
-          "tableTo": "fantasy_leagues",
-          "columnsFrom": [
-            "league_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fantasy_trade_offers_proposer_team_id_fantasy_teams_id_fk": {
-          "name": "fantasy_trade_offers_proposer_team_id_fantasy_teams_id_fk",
-          "tableFrom": "fantasy_trade_offers",
-          "tableTo": "fantasy_teams",
-          "columnsFrom": [
-            "proposer_team_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fantasy_trade_offers_recipient_team_id_fantasy_teams_id_fk": {
-          "name": "fantasy_trade_offers_recipient_team_id_fantasy_teams_id_fk",
-          "tableFrom": "fantasy_trade_offers",
-          "tableTo": "fantasy_teams",
-          "columnsFrom": [
-            "recipient_team_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "fantasy_trade_offers_status_check": {
-          "name": "fantasy_trade_offers_status_check",
-          "value": "\"fantasy_trade_offers\".\"status\" in ('pending', 'accepted', 'rejected', 'cancelled', 'failed')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.fantasy_transactions": {
-      "name": "fantasy_transactions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "CURRENT_TIMESTAMP"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "CURRENT_TIMESTAMP"
-        },
-        "league_id": {
-          "name": "league_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "team_id": {
-          "name": "team_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "added_athlete_id": {
-          "name": "added_athlete_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "dropped_athlete_id": {
-          "name": "dropped_athlete_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "trade_offer_id": {
-          "name": "trade_offer_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "fantasy_transactions_league_id_created_at_index": {
-          "name": "fantasy_transactions_league_id_created_at_index",
-          "columns": [
-            {
-              "expression": "league_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "fantasy_transactions_team_id_index": {
-          "name": "fantasy_transactions_team_id_index",
-          "columns": [
-            {
-              "expression": "team_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "fantasy_transactions_added_athlete_id_index": {
-          "name": "fantasy_transactions_added_athlete_id_index",
-          "columns": [
-            {
-              "expression": "added_athlete_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "fantasy_transactions_dropped_athlete_id_index": {
-          "name": "fantasy_transactions_dropped_athlete_id_index",
-          "columns": [
-            {
-              "expression": "dropped_athlete_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "fantasy_transactions_trade_offer_id_index": {
-          "name": "fantasy_transactions_trade_offer_id_index",
-          "columns": [
-            {
-              "expression": "trade_offer_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "fantasy_transactions_league_id_fantasy_leagues_id_fk": {
-          "name": "fantasy_transactions_league_id_fantasy_leagues_id_fk",
-          "tableFrom": "fantasy_transactions",
-          "tableTo": "fantasy_leagues",
-          "columnsFrom": [
-            "league_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fantasy_transactions_team_id_fantasy_teams_id_fk": {
-          "name": "fantasy_transactions_team_id_fantasy_teams_id_fk",
-          "tableFrom": "fantasy_transactions",
-          "tableTo": "fantasy_teams",
-          "columnsFrom": [
-            "team_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fantasy_transactions_added_athlete_id_athletes_id_fk": {
-          "name": "fantasy_transactions_added_athlete_id_athletes_id_fk",
-          "tableFrom": "fantasy_transactions",
-          "tableTo": "athletes",
-          "columnsFrom": [
-            "added_athlete_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fantasy_transactions_dropped_athlete_id_athletes_id_fk": {
-          "name": "fantasy_transactions_dropped_athlete_id_athletes_id_fk",
-          "tableFrom": "fantasy_transactions",
-          "tableTo": "athletes",
-          "columnsFrom": [
-            "dropped_athlete_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fantasy_transactions_trade_offer_id_fantasy_trade_offers_id_fk": {
-          "name": "fantasy_transactions_trade_offer_id_fantasy_trade_offers_id_fk",
-          "tableFrom": "fantasy_transactions",
-          "tableTo": "fantasy_trade_offers",
-          "columnsFrom": [
-            "trade_offer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "fantasy_transactions_kind_check": {
-          "name": "fantasy_transactions_kind_check",
-          "value": "\"fantasy_transactions\".\"kind\" in ('add', 'drop', 'waiver', 'trade')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.fantasy_waiver_claims": {
-      "name": "fantasy_waiver_claims",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "CURRENT_TIMESTAMP"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "CURRENT_TIMESTAMP"
-        },
-        "league_id": {
-          "name": "league_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "team_id": {
-          "name": "team_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "add_athlete_id": {
-          "name": "add_athlete_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "drop_athlete_id": {
-          "name": "drop_athlete_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rank": {
-          "name": "rank",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'pending'"
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "processed_at": {
-          "name": "processed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "fantasy_waiver_claims_pending_index": {
-          "name": "fantasy_waiver_claims_pending_index",
-          "columns": [
-            {
-              "expression": "league_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"fantasy_waiver_claims\".\"status\" = 'pending'",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "fantasy_waiver_claims_team_id_index": {
-          "name": "fantasy_waiver_claims_team_id_index",
-          "columns": [
-            {
-              "expression": "team_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "fantasy_waiver_claims_add_athlete_id_index": {
-          "name": "fantasy_waiver_claims_add_athlete_id_index",
-          "columns": [
-            {
-              "expression": "add_athlete_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "fantasy_waiver_claims_drop_athlete_id_index": {
-          "name": "fantasy_waiver_claims_drop_athlete_id_index",
-          "columns": [
-            {
-              "expression": "drop_athlete_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "fantasy_waiver_claims_league_id_fantasy_leagues_id_fk": {
-          "name": "fantasy_waiver_claims_league_id_fantasy_leagues_id_fk",
-          "tableFrom": "fantasy_waiver_claims",
-          "tableTo": "fantasy_leagues",
-          "columnsFrom": [
-            "league_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fantasy_waiver_claims_team_id_fantasy_teams_id_fk": {
-          "name": "fantasy_waiver_claims_team_id_fantasy_teams_id_fk",
-          "tableFrom": "fantasy_waiver_claims",
-          "tableTo": "fantasy_teams",
-          "columnsFrom": [
-            "team_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fantasy_waiver_claims_add_athlete_id_athletes_id_fk": {
-          "name": "fantasy_waiver_claims_add_athlete_id_athletes_id_fk",
-          "tableFrom": "fantasy_waiver_claims",
-          "tableTo": "athletes",
-          "columnsFrom": [
-            "add_athlete_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "fantasy_waiver_claims_drop_athlete_id_athletes_id_fk": {
-          "name": "fantasy_waiver_claims_drop_athlete_id_athletes_id_fk",
-          "tableFrom": "fantasy_waiver_claims",
-          "tableTo": "athletes",
-          "columnsFrom": [
-            "drop_athlete_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "fantasy_waiver_claims_status_check": {
-          "name": "fantasy_waiver_claims_status_check",
-          "value": "\"fantasy_waiver_claims\".\"status\" in ('pending', 'won', 'lost', 'cancelled')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.fantasy_waiver_holds": {
-      "name": "fantasy_waiver_holds",
-      "schema": "",
-      "columns": {
-        "league_id": {
-          "name": "league_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "athlete_id": {
-          "name": "athlete_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "clears_at": {
-          "name": "clears_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "fantasy_waiver_holds_athlete_id_index": {
-          "name": "fantasy_waiver_holds_athlete_id_index",
-          "columns": [
-            {
-              "expression": "athlete_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "fantasy_waiver_holds_league_id_fantasy_leagues_id_fk": {
-          "name": "fantasy_waiver_holds_league_id_fantasy_leagues_id_fk",
-          "tableFrom": "fantasy_waiver_holds",
-          "tableTo": "fantasy_leagues",
-          "columnsFrom": [
-            "league_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fantasy_waiver_holds_athlete_id_athletes_id_fk": {
-          "name": "fantasy_waiver_holds_athlete_id_athletes_id_fk",
-          "tableFrom": "fantasy_waiver_holds",
-          "tableTo": "athletes",
-          "columnsFrom": [
-            "athlete_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "fantasy_waiver_holds_league_id_athlete_id_pk": {
-          "name": "fantasy_waiver_holds_league_id_athlete_id_pk",
-          "columns": [
-            "league_id",
-            "athlete_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -10576,6 +9411,424 @@
       },
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.published_wire_players": {
+      "name": "published_wire_players",
+      "schema": "",
+      "columns": {
+        "recruitment_id": {
+          "name": "recruitment_id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "player_id": {
+          "name": "player_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sport_id": {
+          "name": "sport_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cycle_year": {
+          "name": "cycle_year",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status_tab": {
+          "name": "status_tab",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "generated": {
+            "as": "case when status in ('signed', 'enrolled') then 'committed' else status end",
+            "type": "stored"
+          }
+        },
+        "last_at": {
+          "name": "last_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_event_id": {
+          "name": "last_event_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_name": {
+          "name": "first_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_name": {
+          "name": "last_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "position": {
+          "name": "position",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "class_at_entry": {
+          "name": "class_at_entry",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_grad_transfer": {
+          "name": "is_grad_transfer",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "origin_school_id": {
+          "name": "origin_school_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "origin_school_name": {
+          "name": "origin_school_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "origin_division_id": {
+          "name": "origin_division_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "origin_subdivision_id": {
+          "name": "origin_subdivision_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "destination_school_id": {
+          "name": "destination_school_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "destination_school_name": {
+          "name": "destination_school_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "destination_division_id": {
+          "name": "destination_division_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "destination_subdivision_id": {
+          "name": "destination_subdivision_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "search_text": {
+          "name": "search_text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rows": {
+          "name": "rows",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "push_id": {
+          "name": "push_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "published_wire_players_newest_index": {
+          "name": "published_wire_players_newest_index",
+          "columns": [
+            {
+              "expression": "sport_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cycle_year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            },
+            {
+              "expression": "last_event_id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "published_wire_players_name_index": {
+          "name": "published_wire_players_name_index",
+          "columns": [
+            {
+              "expression": "sport_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cycle_year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "first_name",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "published_wire_players_status_index": {
+          "name": "published_wire_players_status_index",
+          "columns": [
+            {
+              "expression": "sport_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "cycle_year",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status_tab",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "last_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "first"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "published_wire_players_origin_school_index": {
+          "name": "published_wire_players_origin_school_index",
+          "columns": [
+            {
+              "expression": "origin_school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "published_wire_players_destination_school_index": {
+          "name": "published_wire_players_destination_school_index",
+          "columns": [
+            {
+              "expression": "destination_school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "published_wire_players_search_trgm_index": {
+          "name": "published_wire_players_search_trgm_index",
+          "columns": [
+            {
+              "expression": "\"search_text\" extensions.gin_trgm_ops",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "published_wire_players_player_id_index": {
+          "name": "published_wire_players_player_id_index",
+          "columns": [
+            {
+              "expression": "player_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "published_wire_players_push_id_index": {
+          "name": "published_wire_players_push_id_index",
+          "columns": [
+            {
+              "expression": "push_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "published_wire_players_recruitment_id_recruitments_id_fk": {
+          "name": "published_wire_players_recruitment_id_recruitments_id_fk",
+          "tableFrom": "published_wire_players",
+          "tableTo": "recruitments",
+          "columnsFrom": [
+            "recruitment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "published_wire_players_player_id_players_id_fk": {
+          "name": "published_wire_players_player_id_players_id_fk",
+          "tableFrom": "published_wire_players",
+          "tableTo": "players",
+          "columnsFrom": [
+            "player_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "published_wire_players_sport_id_sports_id_fk": {
+          "name": "published_wire_players_sport_id_sports_id_fk",
+          "tableFrom": "published_wire_players",
+          "tableTo": "sports",
+          "columnsFrom": [
+            "sport_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "published_wire_players_push_id_portal_pushes_id_fk": {
+          "name": "published_wire_players_push_id_portal_pushes_id_fk",
+          "tableFrom": "published_wire_players",
+          "tableTo": "portal_pushes",
+          "columnsFrom": [
+            "push_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "published_wire_players_kind_check": {
+          "name": "published_wire_players_kind_check",
+          "value": "\"published_wire_players\".\"kind\" in ('transfer', 'high_school')"
+        }
+      },
       "isRLSEnabled": false
     }
   },
