@@ -351,6 +351,19 @@ describe("WireView", () => {
     expect(screen.queryByText("Jalen New1")).toBeNull();
   });
 
+  it("keeps the list up when a filtered view won't load", async () => {
+    failingFetch();
+    const user = userEvent.setup();
+    renderWire(wireData(many(60)));
+    await pick(user, "Sort", "Name");
+    await waitFor(() =>
+      expect(
+        screen.getByText("Couldn't load these players. Try again."),
+      ).toBeInTheDocument(),
+    );
+    expect(rows()).toHaveLength(50);
+  });
+
   it("keeps the list up when more won't load", async () => {
     const user = userEvent.setup();
     renderWire(wireData(many(60)));
