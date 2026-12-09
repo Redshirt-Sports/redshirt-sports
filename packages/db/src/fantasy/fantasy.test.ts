@@ -45,7 +45,10 @@ describe("stats queries name their columns", () => {
   it.each([
     "athletes.ts",
     "draft.ts",
+    "feeds.ts",
     "leagues.ts",
+    "live.ts",
+    "notifications.ts",
     "rosters.ts",
     "season.ts",
     "stats.ts",

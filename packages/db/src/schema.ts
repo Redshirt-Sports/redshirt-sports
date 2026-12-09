@@ -3078,5 +3078,43 @@ export const fantasyTradeItemsTable = pgTable(
   ],
 );
 
+/**
+ * In-app notices for a fantasy manager: trade offers and answers, waiver
+ * results, a scored week. Written in the same transaction as the event.
+ */
+export const fantasyNotificationsTable = pgTable(
+  "fantasy_notifications",
+  {
+    ...defaultColumns,
+    userId: text("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    leagueId: text("league_id")
+      .notNull()
+      .references(() => fantasyLeaguesTable.id, { onDelete: "cascade" }),
+    /** trade_offer | trade_answer | waiver | week_result | draft. */
+    kind: text("kind").notNull(),
+    message: text("message").notNull(),
+    /** A path on this site to open, e.g. /fantasy/leagues/{id}/activity. */
+    href: text("href").notNull(),
+    readAt: timestamp("read_at", { withTimezone: true }),
+  },
+  (table) => [
+    check(
+      "fantasy_notifications_kind_check",
+      sql`${table.kind} in ('trade_offer', 'trade_answer', 'waiver', 'week_result', 'draft')`,
+    ),
+    // A manager's newest notices, and the unread count, without a sort.
+    index("fantasy_notifications_user_id_created_at_index").on(
+      table.userId,
+      table.createdAt.desc(),
+    ),
+    index("fantasy_notifications_unread_index")
+      .on(table.userId)
+      .where(sql`${table.readAt} is null`),
+    index("fantasy_notifications_league_id_index").on(table.leagueId),
+  ],
+);
+
 export type SelectAthlete = typeof athletesTable.$inferSelect;
 export type InsertAthlete = typeof athletesTable.$inferInsert;

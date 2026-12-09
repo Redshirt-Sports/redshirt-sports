@@ -6,6 +6,7 @@ import {
   cancelTrade,
   cancelWaiverClaim,
   claimOffWaivers,
+  countUnreadNotifications,
   FINALIZE_DELAY_HOURS,
   finalizeWeeks,
   getLeagueActivity,
@@ -14,7 +15,9 @@ import {
   getMatchup,
   getTeamRoster,
   listFreeAgents,
+  listNotifications,
   lockLeague,
+  markNotificationsRead,
   nextWaiverRun,
   processWaivers,
   proposeTrade,
@@ -142,6 +145,11 @@ async function addGame(kickoffAt: Date, status = "scheduled") {
     sourceGameId: `it-season-${kickoffAt.getTime()}`,
     dedupeKey: `${kickoffAt.toISOString()}|155|304`,
   });
+}
+
+/** A manager's notices, newest first, as plain messages. */
+async function inbox(userId: string) {
+  return (await listNotifications({ userId })).map((notice) => notice.message);
 }
 
 describe("free agents", () => {
@@ -389,6 +397,10 @@ describe("waivers", () => {
         .from(fantasyWaiverHoldsTable),
     ).toEqual([]);
     expect(await processWaivers(runAt)).toBe(0);
+    expect(await inbox(last!.userId)).toEqual(["You claimed WR1 off waivers."]);
+    expect(await inbox(first!.userId)).toEqual([
+      "Your waiver claim for WR1 didn't go through.",
+    ]);
   });
 
   it("lets a team cancel its own pending claim only", async () => {
@@ -532,6 +544,12 @@ describe("trades", () => {
     expect(after?.transactions.filter((t) => t.kind === "trade")).toHaveLength(
       2,
     );
+    expect(await inbox(b!.userId)).toEqual([
+      expect.stringMatching(/ sent you a trade offer\.$/),
+    ]);
+    expect(await inbox(a!.userId)).toEqual([
+      expect.stringMatching(/ accepted your trade\.$/),
+    ]);
   });
 
   it("checks offers and lets either side end them", async () => {
@@ -585,6 +603,9 @@ describe("trades", () => {
       "not_found",
     );
     await cancelTrade({ offerId: cancelled.offerId, userId: a!.userId });
+    expect(await inbox(a!.userId)).toEqual([
+      expect.stringMatching(/ turned down your trade offer\.$/),
+    ]);
     await expectFantasyError(
       respondToTrade({
         offerId: "00000000-0000-0000-0000-000000000000",
@@ -655,6 +676,14 @@ describe("trades", () => {
       userId: b!.userId,
     });
     expect(activity?.trades.map((t) => t.status)).toEqual(["failed", "failed"]);
+    expect(await inbox(a!.userId)).toEqual([
+      expect.stringMatching(
+        / accepted your offer, but it fell through: WR1 has changed teams since the offer\.$/,
+      ),
+    ]);
+    expect((await inbox(b!.userId))[0]).toMatch(
+      / accepted your offer, but it fell through: /,
+    );
   });
 
   it("waits for a started game to finish the week", async () => {
@@ -739,6 +768,28 @@ describe("weeks", () => {
       350,
     );
     expect(await finalizeWeeks(afterFinalize(0))).toBe(0);
+
+    // Every manager hears how their week went, once.
+    const notices = await listNotifications({ userId: a!.userId });
+    expect(notices).toEqual([
+      expect.objectContaining({
+        kind: "week_result",
+        message: expect.stringMatching(
+          /^Week 1: you (beat|lost to|tied) .+, 350\.0–\d+\.\d\.$/,
+        ),
+        href: `/fantasy/leagues/${league.leagueId}/matchup?week=1`,
+        leagueName: "Integration League",
+        read: false,
+      }),
+    ]);
+    expect(await countUnreadNotifications(a!.userId)).toBe(1);
+    expect(
+      await markNotificationsRead({ userId: a!.userId, now: MIDWEEK }),
+    ).toBe(1);
+    expect(await countUnreadNotifications(a!.userId)).toBe(0);
+    expect((await listNotifications({ userId: a!.userId }))[0]?.read).toBe(
+      true,
+    );
   });
 
   it("uses a saved lineup and leaves the bench out", async () => {

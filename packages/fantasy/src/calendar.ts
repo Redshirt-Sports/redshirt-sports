@@ -118,3 +118,24 @@ export function buildFantasyWeeks(
       };
     });
 }
+
+const clockParts = new Intl.DateTimeFormat("en-US", {
+  timeZone: EASTERN,
+  weekday: "short",
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
+/** The Eastern weekday ("Sun"…) and hour (0–23) of an instant: when feeds run. */
+export function easternClock(now: Date): { weekday: string; hour: number } {
+  const parts = Object.fromEntries(
+    clockParts.formatToParts(now).map((part) => [part.type, part.value]),
+  );
+  return { weekday: parts.weekday ?? "", hour: Number(parts.hour) };
+}
+
+/** The football season in play: January still belongs to last fall's. */
+export function footballSeasonYear(now: Date): number {
+  const year = now.getUTCFullYear();
+  return now.getUTCMonth() === 0 ? year - 1 : year;
+}

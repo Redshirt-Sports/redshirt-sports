@@ -1,9 +1,5 @@
 import { auth } from "@redshirt-sports/auth/server";
-import {
-  getLeagueForMember,
-  getMatchup,
-  type MatchupSide,
-} from "@redshirt-sports/db/fantasy";
+import { getLeagueForMember, getMatchup } from "@redshirt-sports/db/fantasy";
 import { Skeleton } from "@redshirt-sports/ui/components/skeleton";
 import { cn } from "@redshirt-sports/ui/lib/utils";
 import type { Metadata } from "next";
@@ -13,7 +9,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 
 import { LeagueNav } from "@/components/fantasy/league-nav";
-import { SchoolLogo } from "@/components/fantasy/school-logo";
+import { LiveMatchup } from "@/components/fantasy/live-matchup";
 import { formatWeekRange } from "@/lib/fantasy";
 import { noIndexRobots } from "@/lib/seo";
 
@@ -60,63 +56,6 @@ export function MatchupSkeleton() {
   );
 }
 
-function Side({ side, winning }: { side: MatchupSide; winning: boolean }) {
-  return (
-    <section className="flex min-w-0 flex-col gap-3 rounded-lg border p-4">
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 className="truncate text-xl font-semibold">
-          {side.seed ? (
-            <span className="text-muted-foreground mr-1 text-sm">
-              #{side.seed}
-            </span>
-          ) : null}
-          {side.name}
-        </h2>
-        <p
-          className={cn(
-            "text-3xl font-bold tabular-nums",
-            !winning && "text-muted-foreground",
-          )}
-        >
-          {side.points.toFixed(1)}
-        </p>
-      </div>
-      <ul className="flex flex-col divide-y text-sm">
-        {side.starters.map((player) => (
-          <li
-            key={player.athleteId}
-            className="flex items-center justify-between gap-2 py-2"
-          >
-            <span className="flex min-w-0 items-center gap-3">
-              <span className="text-muted-foreground w-10 shrink-0">
-                {player.slot}
-              </span>
-              <SchoolLogo
-                logo={player.schoolLogo}
-                logoDark={player.schoolLogoDark}
-                school={player.school}
-                size="md"
-              />
-              <span className="min-w-0">
-                <span className="block truncate font-medium">
-                  {player.name}
-                </span>
-                <span className="text-muted-foreground block truncate text-xs">
-                  {player.position}
-                  {player.school ? ` · ${player.school}` : ""}
-                </span>
-              </span>
-            </span>
-            <span className="tabular-nums">
-              {player.points === null ? "–" : player.points.toFixed(1)}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 export async function Matchup({
   params,
   searchParams,
@@ -132,12 +71,8 @@ export async function Matchup({
   const league = await getLeagueForMember({ leagueId, userId });
   if (!league) notFound();
   const weekNumber = week && /^\d{1,2}$/.test(week) ? Number(week) : undefined;
-  const matchup = await getMatchup({
-    leagueId,
-    userId,
-    weekNumber,
-    now: new Date(),
-  });
+  const now = new Date();
+  const matchup = await getMatchup({ leagueId, userId, weekNumber, now });
 
   return (
     <>
@@ -187,26 +122,20 @@ export async function Matchup({
             {matchup.isPlayoff ? " · Playoffs" : ""}
             {matchup.isFinal ? " · Final" : ""}
           </p>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            <Side
-              side={matchup.home}
-              winning={
-                !matchup.away || matchup.home.points >= matchup.away.points
-              }
-            />
-            {matchup.away ? (
-              <Side
-                side={matchup.away}
-                winning={matchup.away.points >= matchup.home.points}
-              />
-            ) : (
-              <p className="text-muted-foreground rounded-lg border p-6">
-                {matchup.isPlayoff
-                  ? "A first-round bye."
-                  : "A bye week: no opponent."}
-              </p>
-            )}
-          </div>
+          <LiveMatchup
+            home={matchup.home}
+            away={matchup.away}
+            isPlayoff={matchup.isPlayoff}
+            live={
+              !matchup.isFinal &&
+              matchup.week.startsAt <= now &&
+              now < matchup.week.endsAt
+                ? {
+                    url: `/api/fantasy-live/${matchup.week.id}/${matchup.preset}`,
+                  }
+                : null
+            }
+          />
         </>
       )}
     </>

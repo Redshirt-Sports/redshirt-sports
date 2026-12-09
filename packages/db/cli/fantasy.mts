@@ -6,6 +6,10 @@
  *            Without --week: every week of the season. Games come from `games`,
  *            so run `pnpm ratings sync` for the weeks first.
  *   status   Athletes, stat lines and scored athletes per week.
+ *   replay   Replay the season through live scoring on a virtual clock with a
+ *            league of bots, then check every final score against the box
+ *            scores. Rebuilds the replayed weeks' stats. Local only.
+ *            [--from 1] [--to 13] [--teams 10] [--step 10 (minutes)] [--keep]
  *
  * The FCS group and ESPN league come from the football/fcs rating pool.
  * Writes go to DATABASE_URL. Anything but a local database needs --allow-remote.
@@ -117,9 +121,42 @@ switch (command) {
     }
     break;
   }
+  case "replay": {
+    if (hasFlag("--allow-remote")) {
+      throw new Error(
+        "The replay rewrites a season's stats; it runs locally only.",
+      );
+    }
+    const { replaySeason } = await import("./fantasy-replay");
+    const number = (flag: string) => {
+      const value = readFlag(flag);
+      return value === undefined ? undefined : Number(value);
+    };
+    const started = performance.now();
+    const report = await replaySeason({
+      season,
+      fromWeek: number("--from"),
+      toWeek: number("--to"),
+      teams: number("--teams"),
+      stepMinutes: number("--step"),
+      keep: hasFlag("--keep"),
+      log,
+    });
+    log(
+      `${report.weeks} weeks, ${report.games} games: ${report.ticks} ticks (${report.liveTicks} live), ${report.boxReads} box score reads, ${report.notifications} notifications (${Math.round((performance.now() - started) / 1000)} s)`,
+    );
+    log(
+      `${report.matchupsChecked} matchups checked against the box scores: ${report.mismatches.length === 0 ? "all match" : `${report.mismatches.length} mismatches`}`,
+    );
+    for (const mismatch of report.mismatches) log(`  ${mismatch}`);
+    if (hasFlag("--keep"))
+      log(`League kept: /fantasy/leagues/${report.leagueId}`);
+    if (report.mismatches.length > 0) process.exit(1);
+    break;
+  }
   default:
     throw new Error(
-      `Unknown command "${command}". Use rosters, weeks, stats or status.`,
+      `Unknown command "${command}". Use rosters, weeks, stats, status or replay.`,
     );
 }
 

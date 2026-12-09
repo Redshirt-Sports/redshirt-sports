@@ -5,6 +5,7 @@ import {
   advanceDueDrafts,
   getDraftRoom,
   getLeagueForMember,
+  listNotifications,
   lockLeague,
   makeDraftPick,
   moveQueuedAthlete,
@@ -28,6 +29,7 @@ import {
   expectFantasyError,
   type FantasySeason,
   leagueWith,
+  SMALL_LEAGUE,
 } from "./fantasy-fixtures";
 import { db, resetDatabase } from "./fixtures";
 
@@ -302,6 +304,15 @@ describe("the clock", () => {
       ]);
     }
     expect(await advanceDueDrafts(at(60 * 60 + 1))).toBe(0);
+    // Everyone hears once that the draft is over.
+    for (const userId of draft.order) {
+      expect(await listNotifications({ userId })).toEqual([
+        expect.objectContaining({
+          kind: "draft",
+          href: `/fantasy/leagues/${draft.leagueId}/lineup`,
+        }),
+      ]);
+    }
   });
 
   it("autodrafts from the queue first, at once when switched on", async () => {
@@ -383,5 +394,110 @@ describe("the clock", () => {
       }),
       "closed",
     );
+  });
+});
+
+describe("a full twelve-team draft", () => {
+  it("survives double clicks, out-of-turn picks and managers who never come", async () => {
+    // Enough players for 12 teams × 5 rounds on top of the shared pool.
+    await createAthletePool(season, { QB: 12, RB: 12, WR: 12, K: 12 });
+    const league = await leagueWith(season, 12, {
+      ...SMALL_LEAGUE,
+      teamCount: 12,
+    });
+    await lockLeague({
+      leagueId: league.leagueId,
+      userId: league.commissioner,
+      now: BEFORE_SEASON,
+    });
+    await scheduleDraft({
+      leagueId: league.leagueId,
+      userId: league.commissioner,
+      startsAt: at(0),
+      now: BEFORE_SEASON,
+    });
+    const owners = await db
+      .select({ id: fantasyTeamsTable.id, userId: fantasyTeamsTable.userId })
+      .from(fantasyTeamsTable)
+      .where(eq(fantasyTeamsTable.leagueId, league.leagueId));
+    const ownerOf = new Map(owners.map((row) => [row.id, row.userId]));
+    // Half the league shows up; the other half is drafted for by the clock.
+    const present = new Set(league.members.filter((_, i) => i % 2 === 0));
+    const limits: Record<string, number> = { QB: 1, RB: 1, WR: 1, K: 1 };
+
+    let now = at(0);
+    let raced = 0;
+    for (let guard = 0; guard < 200; guard += 1) {
+      const clock = await pollDraft({ leagueId: league.leagueId, now });
+      if (clock?.status === "complete") break;
+      const room = (await getDraftRoom({
+        leagueId: league.leagueId,
+        userId: league.commissioner,
+      }))!;
+      const userId = ownerOf.get(room.onClockTeamId!)!;
+      if (!present.has(userId)) {
+        now = new Date(clock!.pickDeadline!.getTime() + 1000);
+        continue;
+      }
+      // A position this team can still start, or anything for the bench.
+      const mine = room.picks.filter((p) => p.teamId === room.onClockTeamId);
+      const count = (position: string) =>
+        mine.filter((p) => p.position === position).length;
+      const benchFree = mine.length < 4 + 1;
+      const fits = room.available.filter(
+        (a) => count(a.position) < (limits[a.position] ?? 0),
+      );
+      const [best] = fits.length > 0 ? fits : room.available;
+      expect(benchFree).toBe(true);
+      now = new Date(now.getTime() + 5000);
+      // A double click, a second choice and someone out of turn, all at once.
+      // Each aims at the same player: autodrafting teams can pick the instant
+      // this pick lands, so whoever is "out of turn" may legitimately be on
+      // the clock a moment later, but that player can only be drafted once.
+      // A manager who showed up: a no-show's picks must all be the clock's.
+      const intruder = league.members.find(
+        (id) => id !== userId && present.has(id),
+      )!;
+      const attempt = (by: string) =>
+        makeDraftPick({
+          leagueId: league.leagueId,
+          userId: by,
+          athleteId: best!.athleteId,
+          now,
+        });
+      const results = await Promise.allSettled([
+        attempt(intruder),
+        attempt(userId),
+        attempt(userId),
+        attempt(intruder),
+      ]);
+      expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+      raced += 1;
+    }
+
+    const room = (await getDraftRoom({
+      leagueId: league.leagueId,
+      userId: league.commissioner,
+    }))!;
+    expect(room.status).toBe("complete");
+    expect(raced).toBeGreaterThanOrEqual(25);
+    expect(room.picks).toHaveLength(60);
+    expect(new Set(room.picks.map((p) => p.athleteId)).size).toBe(60);
+    expect(room.picks.map((p) => p.overall)).toEqual(
+      Array.from({ length: 60 }, (_, i) => i + 1),
+    );
+    for (const [teamId, userId] of ownerOf) {
+      const roster = await rosterOf(teamId);
+      expect(roster.map((row) => row.slot).sort()).toEqual([
+        "BENCH",
+        "K",
+        "QB",
+        "RB",
+        "WR",
+      ]);
+      const picks = room.picks.filter((p) => p.teamId === teamId);
+      // The no-shows were drafted for; the managers who came weren't.
+      expect(picks.every((p) => p.isAuto)).toBe(!present.has(userId));
+    }
   });
 });

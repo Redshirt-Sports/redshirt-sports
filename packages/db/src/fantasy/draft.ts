@@ -29,6 +29,7 @@ import {
   rankingSeasonId,
   rosterableAthlete,
 } from "./athletes";
+import { notifyTeams } from "./notifications";
 import {
   FantasyError,
   leagueLockKey,
@@ -335,7 +336,7 @@ async function saveDraft(tx: Tx, ctx: DraftContext) {
     })
     .where(eq(fantasyDraftsTable.id, draft.id));
   if (draft.status === "complete") {
-    await tx
+    const started = await tx
       .update(fantasyLeaguesTable)
       .set({ status: "in_season", updatedAt: sql`now()` })
       .where(
@@ -343,7 +344,21 @@ async function saveDraft(tx: Tx, ctx: DraftContext) {
           eq(fantasyLeaguesTable.id, ctx.leagueId),
           eq(fantasyLeaguesTable.status, "drafting"),
         ),
+      )
+      .returning({ id: fantasyLeaguesTable.id });
+    // Only the run that ends the draft tells anyone.
+    if (started.length > 0) {
+      await notifyTeams(
+        tx,
+        ctx.leagueId,
+        ctx.teams.map((team) => ({
+          teamId: team.id,
+          kind: "draft" as const,
+          message: "The draft is done. Set your lineup for the first week.",
+          href: `/fantasy/leagues/${ctx.leagueId}/lineup`,
+        })),
       );
+    }
     await tx.delete(fantasyDraftQueueTable).where(
       inArray(
         fantasyDraftQueueTable.teamId,

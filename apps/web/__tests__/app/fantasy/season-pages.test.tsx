@@ -550,6 +550,7 @@ const matchup = (overrides: Record<string, unknown> = {}) => ({
   weeks: [{ number: 2 }, { number: 3 }],
   isPlayoff: false,
   isFinal: false,
+  preset: "half-ppr",
   home: side("Hawks", 101.5),
   away: side("Bison", 99),
   ...overrides,
@@ -600,6 +601,33 @@ describe("matchup page", () => {
     expect(totals.map((total) => total.textContent)).toEqual(["101.5", "99.0"]);
     expect(totals[0]!.className).not.toContain("muted");
     expect(totals[1]!.className).toContain("muted");
+  });
+
+  it("goes live only while its week is in play and unscored", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-09-19T20:00:00Z"));
+      mocks.getLeagueForMember.mockResolvedValue(league());
+      mocks.getMatchup.mockResolvedValueOnce(matchup());
+      const { unmount } = render(
+        await Matchup({ params, searchParams: search() }),
+      );
+      expect(
+        screen.getByText("Live · points update every minute"),
+      ).toBeInTheDocument();
+      unmount();
+
+      mocks.getMatchup.mockResolvedValueOnce(matchup({ isFinal: true }));
+      render(await Matchup({ params, searchParams: search() }));
+      expect(screen.queryByText(/^Live/)).toBeNull();
+
+      vi.setSystemTime(new Date("2026-09-14T20:00:00Z"));
+      mocks.getMatchup.mockResolvedValueOnce(matchup());
+      render(await Matchup({ params, searchParams: search() }));
+      expect(screen.queryByText(/^Live/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("marks playoff games, seeds and byes", async () => {

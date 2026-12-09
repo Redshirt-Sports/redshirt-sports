@@ -2,7 +2,9 @@ import {
   advanceDueDrafts,
   finalizeWeeks,
   processWaivers,
+  pullStatCorrections,
   snapshotLineups,
+  syncFantasySchedule,
 } from "@redshirt-sports/db/fantasy";
 import * as Sentry from "@sentry/nextjs";
 
@@ -13,8 +15,10 @@ export const maxDuration = 60;
 /**
  * Vercel Schedule, hourly from July through January: fantasy's clockwork.
  *
- * In order: write this week's lineups for teams that didn't save one, score
- * weeks whose stat corrections are in (seeding and playing out the playoffs),
+ * In order: load the rest of the schedule (once a day, 4 a.m. Eastern),
+ * re-read box scores for stat corrections (Sunday and Tuesday, 6 a.m.
+ * Eastern), write this week's lineups for teams that didn't save one, score
+ * weeks whose corrections are in (seeding and playing out the playoffs),
  * settle waiver claims that have cleared, and finish drafts nobody is
  * watching. Each step is safe to repeat, so a failed run is made up next hour.
  */
@@ -31,6 +35,8 @@ export async function GET(request: Request) {
 
   const now = new Date();
   const steps = {
+    schedule: () => syncFantasySchedule(now),
+    corrections: () => pullStatCorrections(now),
     lineups: () => snapshotLineups(now),
     weeks: () => finalizeWeeks(now),
     waivers: () => processWaivers(now),

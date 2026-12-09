@@ -51,6 +51,7 @@ import {
   listAvailableAthletes,
   rosterableAthlete,
 } from "./athletes";
+import { type NewNotification, notifyTeams } from "./notifications";
 import {
   type Db,
   FantasyError,
@@ -317,6 +318,21 @@ async function addToTeam(
     })
     .onConflictDoNothing();
 }
+
+async function teamNames(
+  tx: Tx | Db,
+  teamIds: readonly string[],
+): Promise<Map<string, string>> {
+  if (teamIds.length === 0) return new Map();
+  const rows = await tx
+    .select({ id: fantasyTeamsTable.id, name: fantasyTeamsTable.name })
+    .from(fantasyTeamsTable)
+    .where(inArray(fantasyTeamsTable.id, [...teamIds]));
+  return new Map(rows.map((row) => [row.id, row.name]));
+}
+
+const activityHref = (leagueId: string) =>
+  `/fantasy/leagues/${leagueId}/activity`;
 
 async function holdOnWaivers(
   tx: Tx,
@@ -676,8 +692,21 @@ async function runWaivers(tx: Tx, leagueId: string, now: Date) {
     });
 
     const byId = new Map(claims.map((claim) => [claim.id, claim]));
+    const nameOf = new Map(
+      athletes.map((athlete) => [athlete.id, athlete.name]),
+    );
+    const notices: NewNotification[] = [];
     for (const outcome of outcomes) {
       const claim = byId.get(outcome.claimId)!;
+      const player = nameOf.get(claim.addAthleteId) ?? "A player";
+      notices.push({
+        teamId: claim.teamId,
+        kind: "waiver",
+        message: outcome.won
+          ? `You claimed ${player} off waivers.`
+          : `Your waiver claim for ${player} didn't go through.`,
+        href: activityHref(leagueId),
+      });
       if (outcome.won) {
         if (claim.dropAthleteId) {
           await removeFromTeam(tx, claim.teamId, [claim.dropAthleteId], now);
@@ -705,6 +734,7 @@ async function runWaivers(tx: Tx, leagueId: string, now: Date) {
         })
         .where(eq(fantasyWaiverClaimsTable.id, outcome.claimId));
     }
+    await notifyTeams(tx, leagueId, notices);
     for (const [index, teamId] of priority.entries()) {
       await tx
         .update(fantasyTeamsTable)
@@ -793,6 +823,15 @@ export async function proposeTrade(input: {
         fromTeamId: input.recipientTeamId,
       })),
     ]);
+    const names = await teamNames(tx, [league.teamId]);
+    await notifyTeams(tx, input.leagueId, [
+      {
+        teamId: input.recipientTeamId,
+        kind: "trade_offer",
+        message: `${names.get(league.teamId) ?? "A team"} sent you a trade offer.`,
+        href: activityHref(input.leagueId),
+      },
+    ]);
     return { offerId: offer!.id };
   });
 }
@@ -826,6 +865,19 @@ export async function respondToTrade(input: {
     .where(eq(fantasyTradeOffersTable.id, input.offerId));
   if (!offer) throw new FantasyError("not_found", "No such trade offer.");
 
+  /** "{Recipient} accepted your trade." to the team that made the offer. */
+  const tellProposer = async (tx: Tx, what: string) => {
+    const names = await teamNames(tx, [offer.recipientTeamId]);
+    await notifyTeams(tx, offer.leagueId, [
+      {
+        teamId: offer.proposerTeamId,
+        kind: "trade_answer",
+        message: `${names.get(offer.recipientTeamId) ?? "The other team"} ${what}`,
+        href: activityHref(offer.leagueId),
+      },
+    ]);
+  };
+
   // A failed trade is recorded as failed even though the caller gets an error.
   const failure = await db
     .transaction(async (tx) => {
@@ -847,6 +899,7 @@ export async function respondToTrade(input: {
       }
       if (!input.accept) {
         await setOfferStatus(tx, input.offerId, "rejected");
+        await tellProposer(tx, "turned down your trade offer.");
         return null;
       }
 
@@ -877,7 +930,12 @@ export async function respondToTrade(input: {
       const moved = items.find((item) => item.onTeam !== item.fromTeamId);
       if (moved) {
         await setOfferStatus(tx, input.offerId, "failed");
-        return `${moved.name} has changed teams since the offer.`;
+        const reason = `${moved.name} has changed teams since the offer.`;
+        await tellProposer(
+          tx,
+          `accepted your offer, but it fell through: ${reason}`,
+        );
+        return reason;
       }
       const locked = await lockedAthletes(
         tx,
@@ -941,11 +999,18 @@ export async function respondToTrade(input: {
         );
       }
       await setOfferStatus(tx, input.offerId, "accepted");
+      await tellProposer(tx, "accepted your trade.");
       return null;
     })
     .catch(async (error: unknown) => {
       if (!(error instanceof TradeNoRoom)) throw error;
-      await db.transaction((tx) => setOfferStatus(tx, input.offerId, "failed"));
+      await db.transaction(async (tx) => {
+        await setOfferStatus(tx, input.offerId, "failed");
+        await tellProposer(
+          tx,
+          `accepted your offer, but it fell through: ${error.message}`,
+        );
+      });
       return error.message;
     });
   if (failure) throw new FantasyError("invalid_trade", failure);
@@ -1167,6 +1232,39 @@ async function finalizeLeagueWeek(
         updatedAt: sql`now()`,
       })
       .where(eq(fantasyMatchupsTable.id, game.id));
+  }
+  const names = await teamNames(
+    tx,
+    games.flatMap((game) => (game.away ? [game.home, game.away] : [game.home])),
+  );
+  const href = `/fantasy/leagues/${leagueId}/matchup?week=${weekNumber}`;
+  await notifyTeams(
+    tx,
+    leagueId,
+    games.flatMap((game) =>
+      game.away
+        ? [
+            weekResult(game.home, game.homePoints, game.away, game.awayPoints),
+            weekResult(game.away, game.awayPoints, game.home, game.homePoints),
+          ]
+        : [],
+    ),
+  );
+  function weekResult(
+    teamId: string,
+    mine: number,
+    opponentId: string,
+    theirs: number,
+  ): NewNotification {
+    const opponent = names.get(opponentId) ?? "your opponent";
+    const score = `${mine.toFixed(1)}–${theirs.toFixed(1)}`;
+    const verb = mine > theirs ? "beat" : mine < theirs ? "lost to" : "tied";
+    return {
+      teamId,
+      kind: "week_result",
+      message: `Week ${weekNumber}: you ${verb} ${opponent}, ${score}.`,
+      href,
+    };
   }
 
   const lastRegularWeek = league!.lastRegularWeek!;
@@ -1531,6 +1629,8 @@ export type MatchupView = {
   weeks: { number: number }[];
   isPlayoff: boolean;
   isFinal: boolean;
+  /** The league's scoring preset: which live-points file to read. */
+  preset: string;
   home: MatchupSide;
   away: MatchupSide | null;
 };
@@ -1697,6 +1797,7 @@ export async function getMatchup(input: {
     weeks: games.map((g) => ({ number: g.number })),
     isPlayoff: game.isPlayoff,
     isFinal: game.isFinal,
+    preset,
     home: side(game.homeTeamId, game.homeSeed),
     away: game.awayTeamId ? side(game.awayTeamId, game.awaySeed) : null,
   };

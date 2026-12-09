@@ -330,6 +330,13 @@
       "when": 1796682472327,
       "tag": "0046_fantasy_draft_and_season",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796770813413,
+      "tag": "0047_fantasy_notifications",
+      "breakpoints": true
     }
   ]
 }

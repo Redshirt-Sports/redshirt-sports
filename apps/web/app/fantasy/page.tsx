@@ -1,5 +1,8 @@
 import { auth } from "@redshirt-sports/auth/server";
-import { listLeaguesForUser } from "@redshirt-sports/db/fantasy";
+import {
+  countUnreadNotifications,
+  listLeaguesForUser,
+} from "@redshirt-sports/db/fantasy";
 import { Skeleton } from "@redshirt-sports/ui/components/skeleton";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -20,9 +23,14 @@ export default function FantasyPage() {
   return (
     <div className="container flex flex-col gap-10 pt-12 pb-16">
       <header className="flex flex-col gap-4">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
-          FCS Fantasy Football
-        </h1>
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl md:text-5xl">
+            FCS Fantasy Football
+          </h1>
+          <Suspense fallback={<NotificationsLinkSkeleton />}>
+            <NotificationsLink />
+          </Suspense>
+        </div>
         <p className="text-muted-foreground text-lg">
           Season-long leagues where every player is from the FCS. Start a league
           and send your friends the invite code, or join one you were sent.
@@ -47,6 +55,34 @@ export default function FantasyPage() {
         </Suspense>
       </section>
     </div>
+  );
+}
+
+const linkClass =
+  "inline-flex h-9 items-center gap-2 rounded-md border px-3 text-sm font-medium";
+
+/** The same box as the link, so nothing moves when the count arrives. */
+export function NotificationsLinkSkeleton() {
+  return <Skeleton aria-busy="true" className="h-9 w-32 rounded-md" />;
+}
+
+export async function NotificationsLink() {
+  await connection();
+  const { userId } = await auth.protect();
+  const unread = await countUnreadNotifications(userId);
+  return (
+    <Link
+      href="/fantasy/notifications"
+      className={`${linkClass} hover:bg-muted`}
+    >
+      Notifications
+      {unread > 0 ? (
+        <span className="bg-primary text-primary-foreground rounded-full px-2 text-xs tabular-nums">
+          {unread}
+          <span className="sr-only"> unread</span>
+        </span>
+      ) : null}
+    </Link>
   );
 }
 

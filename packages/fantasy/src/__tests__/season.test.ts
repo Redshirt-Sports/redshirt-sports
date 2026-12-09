@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { easternClock, footballSeasonYear } from "../calendar";
 import {
   autodraftPositions,
   draftRounds,
@@ -210,5 +211,27 @@ describe("playoffs", () => {
 
   it("needs enough teams", () => {
     expect(() => firstPlayoffRound(6, ["a", "b"])).toThrow();
+  });
+});
+
+describe("feed clocks", () => {
+  it("reads the Eastern weekday and hour across daylight saving", () => {
+    // 10:00Z is 6 a.m. EDT in September and 5 a.m. EST in November.
+    expect(easternClock(new Date("2026-09-06T10:00:00Z"))).toEqual({
+      weekday: "Sun",
+      hour: 6,
+    });
+    expect(easternClock(new Date("2026-11-08T10:00:00Z"))).toEqual({
+      weekday: "Sun",
+      hour: 5,
+    });
+    // 03:00Z Sunday is still Saturday night in the East.
+    expect(easternClock(new Date("2026-09-06T03:00:00Z")).weekday).toBe("Sat");
+  });
+
+  it("counts January as last fall's season", () => {
+    expect(footballSeasonYear(new Date("2027-01-10T12:00:00Z"))).toBe(2026);
+    expect(footballSeasonYear(new Date("2027-02-01T12:00:00Z"))).toBe(2027);
+    expect(footballSeasonYear(new Date("2026-08-29T12:00:00Z"))).toBe(2026);
   });
 });

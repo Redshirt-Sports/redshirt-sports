@@ -41,7 +41,8 @@
     "./ratings/segments": "./src/ratings/segments.ts",
     "./portal": "./src/portal/index.ts",
     "./portal/cache-tags": "./src/portal/cache-tags.ts",
-    "./fantasy": "./src/fantasy/index.ts"
+    "./fantasy": "./src/fantasy/index.ts",
+    "./fantasy/cache-tags": "./src/fantasy/cache-tags.ts"
   },
   "dependencies": {
     "@redshirt-sports/clients": "workspace:*",
