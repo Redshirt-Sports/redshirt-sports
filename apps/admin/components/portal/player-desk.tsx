@@ -34,6 +34,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useId, useState, useTransition } from "react";
 
 import {
+  addPastSchool,
   addPlayerExternalIdAction,
   addPlayerFilmAction,
   dropStagedPlayer,
@@ -1030,6 +1031,81 @@ function CareerRow({
   );
 }
 
+/** A school from before any move on file: a JUCO year, an earlier transfer. */
+function PastSchoolForm({
+  playerId,
+  sportId,
+}: {
+  playerId: number;
+  sportId: string;
+}) {
+  const { pending, run } = useRunner();
+  const [open, setOpen] = useState(false);
+  const [school, setSchool] = useState<SchoolValue>(EMPTY_SCHOOL);
+  const [startYear, setStartYear] = useState("");
+  const [endYear, setEndYear] = useState("");
+  const reset = () => {
+    setOpen(false);
+    setSchool(EMPTY_SCHOOL);
+    setStartYear("");
+    setEndYear("");
+  };
+
+  if (!open) {
+    return (
+      <div>
+        <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
+          Add a past school
+        </Button>
+      </div>
+    );
+  }
+  return (
+    <form
+      className="flex flex-wrap items-end gap-3 rounded-md border p-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        run(
+          () =>
+            addPastSchool({
+              playerId,
+              sportId,
+              schoolId: school.schoolId,
+              schoolName: school.schoolName,
+              startYear,
+              endYear,
+            }),
+          reset,
+        );
+      }}
+    >
+      <SchoolPicker label="School" value={school} onChange={setSchool} />
+      <TextField
+        label="First season"
+        inputMode="numeric"
+        maxLength={4}
+        className="w-24"
+        value={startYear}
+        onChange={setStartYear}
+      />
+      <TextField
+        label="Last season"
+        inputMode="numeric"
+        maxLength={4}
+        className="w-24"
+        value={endYear}
+        onChange={setEndYear}
+      />
+      <Button size="sm" type="submit" disabled={pending}>
+        Add school
+      </Button>
+      <Button size="sm" variant="ghost" type="button" onClick={reset}>
+        Cancel
+      </Button>
+    </form>
+  );
+}
+
 function SportCard({
   player,
   sport,
@@ -1172,7 +1248,7 @@ function SportCard({
         {sport.enrollments.length > 0 ? (
           <Section
             title="Career"
-            description="Schools they've played for. Fix a first season if it's wrong; the site shows these years."
+            description="Schools they've played for, newest first. Fix a first season if it's wrong; the site shows these years. Add schools from before any move on file, like a JUCO year."
           >
             <ul className="flex flex-col divide-y rounded-md border">
               {sport.enrollments.map((enrollment) => (
@@ -1183,6 +1259,7 @@ function SportCard({
                 />
               ))}
             </ul>
+            <PastSchoolForm playerId={player.id} sportId={sport.sportId} />
           </Section>
         ) : null}
 

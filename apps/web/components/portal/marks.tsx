@@ -154,14 +154,20 @@ export function SchoolMark({
       )}
       title={view.name}
     >
-      <span className={cn("flex", faded && "opacity-45 grayscale-[60%]")}>
+      {/* The logo scales with the circle: about two thirds of it, so a square logo's corners stay inside. */}
+      <span
+        className={cn(
+          "flex size-[68%] items-center justify-center",
+          faded && "opacity-45 grayscale-[60%]",
+        )}
+      >
         {view.school?.image ? (
           <TeamMark
             image={view.school.image}
             shortName={view.school.shortName ?? view.name}
             abbreviation={view.school.abbreviation}
             name={view.school.name ?? view.name}
-            size="xs"
+            size="fill"
             onWhite
           />
         ) : (

@@ -686,6 +686,15 @@ export const queryNavbarData = defineQuery(/* groq */ `
           _key,
           name,
           description,
+          section,
+          "openInNewTab": url.openInNewTab,
+          ${customUrlHrefFragment}
+        },
+        "feature": feature{
+          kicker,
+          title,
+          description,
+          linkText,
           "openInNewTab": url.openInNewTab,
           ${customUrlHrefFragment}
         }

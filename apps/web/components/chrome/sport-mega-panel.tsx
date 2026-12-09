@@ -1,10 +1,11 @@
 import { NavigationMenuLink } from "@redshirt-sports/ui/components/navigation-menu";
-import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 
 import {
+  NavFeatureCard,
   NavListItem,
   NavSectionLabel,
+  navMegaPanelClass,
 } from "@/components/chrome/nav-list-item";
 import type { NavSportMenuItem } from "@/components/navbar";
 import { pollLatestPath } from "@/lib/rankings/poll-paths";
@@ -37,28 +38,14 @@ export function SportMenuContent({ item }: { item: NavSportMenuItem }) {
   );
 
   return (
-    <div className="grid w-[560px] gap-3 p-1 lg:w-[620px] lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)]">
-      <NavigationMenuLink
-        render={
-          <Link
-            href={sportHubPath(sport.slug)}
-            prefetch={false}
-            className="flex h-full min-h-44 flex-col justify-end rounded-md bg-linear-to-br from-primary/15 via-muted/60 to-muted p-5 no-underline outline-hidden select-none focus:shadow-md"
-          />
-        }
-      >
-        <span className="kicker text-primary">News hub</span>
-        <span className="mt-1 font-display text-2xl font-bold leading-tight">
-          {label}
-        </span>
-        <span className="mt-2 text-sm leading-snug text-muted-foreground">
-          {sportHubBlurb(divisions.map((division) => division.name))}
-        </span>
-        <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium">
-          All {label} news
-          <ArrowRight className="size-3.5" aria-hidden />
-        </span>
-      </NavigationMenuLink>
+    <div className={navMegaPanelClass}>
+      <NavFeatureCard
+        href={sportHubPath(sport.slug)}
+        kicker="News hub"
+        title={label}
+        description={sportHubBlurb(divisions.map((division) => division.name))}
+        cta={`All ${label} news`}
+      />
       <div className="grid content-start gap-3">
         {polls.length > 0 ? (
           <div>

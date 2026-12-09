@@ -5,7 +5,8 @@ type TeamMarkProps = {
   shortName?: string | null;
   abbreviation?: string | null;
   name?: string | null;
-  size?: "xs" | "sm" | "md" | "table";
+  /** `fill`: the logo fills its parent, for marks drawn at several sizes. */
+  size?: "xs" | "sm" | "md" | "table" | "fill";
   schoolLabel?: string;
   /**
    * Loads the logo at once and with CORS, for markup that gets printed or
@@ -28,6 +29,16 @@ function lightOnly(image: unknown) {
   return light;
 }
 
+/** Pixel size the logo is fetched at, and its CSS size. */
+const IMAGE_SIZES = {
+  xs: { dim: 20, className: "size-5" },
+  sm: { dim: 28, className: "size-7" },
+  table: { dim: 32, className: "size-8" },
+  md: { dim: 40, className: "size-10" },
+  // Up to a 64px mark.
+  fill: { dim: 64, className: "size-full" },
+} as const;
+
 function initialsForTeam(
   abbreviation?: string | null,
   shortName?: string | null,
@@ -47,8 +58,7 @@ export function TeamMark({
   eager = false,
   onWhite = false,
 }: TeamMarkProps) {
-  const dim =
-    size === "xs" ? 20 : size === "sm" ? 28 : size === "table" ? 32 : 40;
+  const { dim, className: imageSize } = IMAGE_SIZES[size];
   const label = schoolLabel ?? `${shortName ?? name ?? "Team"} logo`;
 
   if (image) {
@@ -61,15 +71,7 @@ export function TeamMark({
         }
         width={dim}
         height={dim}
-        className={
-          size === "xs"
-            ? "size-5 shrink-0 object-contain"
-            : size === "sm"
-              ? "size-7 shrink-0 object-contain"
-              : size === "table"
-                ? "size-8 shrink-0 object-contain"
-                : "size-10 shrink-0 object-contain"
-        }
+        className={`${imageSize} shrink-0 object-contain`}
         mode="contain"
         logo={!onWhite}
         alt={label}
