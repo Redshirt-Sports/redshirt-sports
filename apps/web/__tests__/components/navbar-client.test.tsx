@@ -11,6 +11,7 @@ import {
 } from "@/components/navbar-client";
 import {
   aboutColumn,
+  brokenFeatureColumn,
   brokenLink,
   emptyColumn,
   emptyRankingsMenu,
@@ -18,6 +19,7 @@ import {
   linksRankingsMenu,
   navItems,
   noPollsSportMenu,
+  portalColumn,
   rankingsMenu,
   shopLink,
   singleSportRankingsMenu,
@@ -92,6 +94,8 @@ describe("navItemHasPanel", () => {
     expect(navItemHasPanel(emptyRankingsMenu)).toBe(false);
     expect(navItemHasPanel(aboutColumn)).toBe(true);
     expect(navItemHasPanel(emptyColumn)).toBe(false);
+    expect(navItemHasPanel(portalColumn)).toBe(true);
+    expect(navItemHasPanel(brokenFeatureColumn)).toBe(false);
     expect(navItemHasPanel(teamsLink)).toBe(false);
   });
 });
@@ -321,6 +325,73 @@ describe("NavbarClient", () => {
 
     const short = await openMenu("Short");
     expect(within(short).getAllByRole("link")).toHaveLength(2);
+  });
+
+  it("opens a column with a feature card and sectioned links", async () => {
+    renderNav([portalColumn] as never);
+
+    const menu = await openMenu("Transfer Portal");
+
+    const card = within(menu).getByRole("link", { name: /All portal moves/ });
+    expect(card).toHaveAttribute("href", "/transfer-portal");
+    expect(card).toHaveTextContent("Tracker");
+    expect(card).toHaveTextContent("Every portal move, all sports.");
+
+    // Grouped by section, in the order each section first appears.
+    expect(
+      within(menu)
+        .getAllByRole("link")
+        .slice(1)
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([
+      "/college/football/transfer-portal",
+      "/college/mens-basketball/transfer-portal",
+      "/transfer-portal/submit",
+    ]);
+    expect(within(menu).getAllByText("By sport")).toHaveLength(1);
+  });
+
+  it("shows only a bare feature card's title, opening in a new tab", async () => {
+    const user = userEvent.setup();
+    const bareFeature = {
+      ...portalColumn,
+      _key: "col-bare",
+      title: "Bare",
+      feature: {
+        kicker: null,
+        title: " Partner tracker ",
+        description: null,
+        linkText: null,
+        openInNewTab: true,
+        href: "https://partner.example.com",
+      },
+      links: [],
+    };
+    renderNav([bareFeature] as never);
+
+    const menu = await openMenu("Bare");
+    const card = within(menu).getByRole("link");
+    expect(card).toHaveTextContent(/^Partner tracker$/);
+    expect(card).toHaveAttribute("target", "_blank");
+
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    const sheet = await screen.findByRole("dialog");
+    expect(
+      within(sheet).getByRole("link", { name: "Partner tracker" }),
+    ).toHaveAttribute("target", "_blank");
+  });
+
+  it("lists a column's feature link first in the mobile sheet", async () => {
+    const user = userEvent.setup();
+    renderNav([portalColumn, brokenFeatureColumn] as never);
+
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    const sheet = await screen.findByRole("dialog");
+
+    expect(
+      within(sheet).getByRole("link", { name: "All portal moves" }),
+    ).toHaveAttribute("href", "/transfer-portal");
+    expect(within(sheet).queryByText("Broken Feature")).toBeNull();
   });
 
   it("renders every item in the mobile sheet", async () => {

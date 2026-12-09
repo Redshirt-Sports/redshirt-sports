@@ -20,6 +20,7 @@ import { memo, Suspense, useCallback, useEffect, useState } from "react";
 
 import {
   ColumnMenuContent,
+  columnFeature,
   columnLinks,
 } from "@/components/chrome/link-column-panel";
 import {
@@ -72,7 +73,7 @@ export function navItemHasPanel(item: NavbarItem): boolean {
     case "navRankingsMenu":
       return rankingsMenuSports(item).length > 0;
     case "navbarColumn":
-      return columnLinks(item).length > 0;
+      return columnLinks(item).length > 0 || columnFeature(item) !== null;
     case "navbarLink":
       return false;
   }
