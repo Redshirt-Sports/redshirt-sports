@@ -25,7 +25,9 @@ import {
   enterStagedRecruitment,
   getRecruitmentEvents,
   openRecruitment,
+  recordPastTransfer,
   recordRecruitmentEvent,
+  stageEnteredRecruitment,
   voidRecruitmentEvent,
 } from "../src/queries/recruitments";
 import {
@@ -738,6 +740,146 @@ describe("staged entries", () => {
     await expect(
       move(recruitment.id, "committed", 3, school.idaho),
     ).rejects.toMatchObject({ code: "invalid_transition" });
+  });
+
+  it("switches an entered player back to announced, keeping the history", async () => {
+    const player = await newPlayer();
+    const { recruitment } = await enter(player.id, { enteredAt: day(2) });
+    await pushPortal({ trigger: "admin" });
+
+    const { recruitment: staged } = await stageEnteredRecruitment({
+      recruitmentId: recruitment.id,
+    });
+    expect(staged).toMatchObject({ status: "announced", enteredAt: null });
+    const events = await getRecruitmentEvents(recruitment.id);
+    expect(
+      events.map((event) => [event.type, event.voidedAt !== null]),
+    ).toEqual([
+      ["entered", true],
+      ["announced", false],
+    ]);
+    expect(events[1]).toMatchObject({
+      occurredAt: day(2),
+      sourceType: "social",
+    });
+
+    await pushPortal({ trigger: "admin" });
+    expect((await wireRows(player.id)).map((row) => row.type)).toEqual([
+      "announced",
+    ]);
+    // Already announced, or anything after entering: refused.
+    await expect(
+      stageEnteredRecruitment({ recruitmentId: recruitment.id }),
+    ).rejects.toMatchObject({ code: "invalid_transition" });
+    const other = await newPlayer("Marcus", "Hill");
+    const { recruitment: moved } = await enter(other.id);
+    await move(moved.id, "offered", 3, school.idaho);
+    await expect(
+      stageEnteredRecruitment({ recruitmentId: moved.id }),
+    ).rejects.toMatchObject({ code: "invalid_transition" });
+  });
+});
+
+describe("recordPastTransfer", () => {
+  /** Idaho 2023–24, then Montana 2025–, with no transfer on file between them. */
+  async function careerWithoutTransfer() {
+    const player = await newPlayer();
+    await enter(player.id, { staged: true, enteredAt: day(5, 2026) });
+    await addPastEnrollment({
+      playerId: player.id,
+      sportId,
+      schoolId: school.idaho,
+      schoolName: null,
+      startYear: 2023,
+      endYear: 2024,
+    });
+    const career = await db
+      .select()
+      .from(playerEnrollmentsTable)
+      .orderBy(asc(playerEnrollmentsTable.startYear));
+    return { player, idaho: career[0]!, montana: career[1]! };
+  }
+
+  it("records a closed transfer between two schools and publishes it", async () => {
+    const { player, idaho, montana } = await careerWithoutTransfer();
+    const result = await recordPastTransfer({
+      playerId: player.id,
+      toEnrollmentId: montana.id,
+      enteredAt: day(5, 2024),
+      committedAt: day(20, 2024),
+      enrolledAt: day(12, 2025),
+      classAtEntry: "SO",
+      sourceType: "school",
+    });
+    expect(result.cycleYear).toBe(2025);
+
+    const [transfer] = await db
+      .select()
+      .from(recruitmentsTable)
+      .where(eq(recruitmentsTable.cycleYear, 2025));
+    expect(transfer).toMatchObject({
+      kind: "transfer",
+      status: "enrolled",
+      originEnrollmentId: idaho.id,
+      originSchoolId: school.idaho,
+      destinationSchoolId: school.montana,
+      enteredAt: day(5, 2024),
+      closedAt: day(12, 2025),
+      classAtEntry: "SO",
+    });
+    const [linked] = await db
+      .select({ via: playerEnrollmentsTable.viaRecruitmentId })
+      .from(playerEnrollmentsTable)
+      .where(eq(playerEnrollmentsTable.id, montana.id));
+    expect(linked!.via).toBe(transfer!.id);
+    // The staged 2027 entry is untouched and still the open one.
+    const open = await db
+      .select({ status: recruitmentsTable.status })
+      .from(recruitmentsTable)
+      .where(isNull(recruitmentsTable.closedAt));
+    expect(open).toEqual([{ status: "announced" }]);
+
+    await pushPortal({ trigger: "admin" });
+    const doc = publishedPlayerDocSchema.parse(
+      (await publishedPlayer(player.id))!.doc,
+    );
+    expect(doc.sports[0]!.recruitments.map((row) => row.status)).toEqual([
+      "announced",
+      "enrolled",
+    ]);
+    expect(
+      (await wireRows(player.id)).map((row) => [row.cycleYear, row.type]),
+    ).toEqual([
+      [2025, "entered"],
+      [2025, "committed"],
+      [2025, "enrolled"],
+      [2027, "announced"],
+    ]);
+  });
+
+  it("refuses a recorded move, a missing earlier school, and dates out of order", async () => {
+    const { player, idaho, montana } = await careerWithoutTransfer();
+    const base = {
+      playerId: player.id,
+      toEnrollmentId: montana.id,
+      enteredAt: day(5, 2024),
+      enrolledAt: day(12, 2025),
+    };
+    await expect(
+      recordPastTransfer({ ...base, enrolledAt: day(1, 2024) }),
+    ).rejects.toMatchObject({ code: "invalid_transition" });
+    await expect(
+      recordPastTransfer({ ...base, toEnrollmentId: idaho.id }),
+    ).rejects.toMatchObject({ code: "enrollment_not_found" });
+    const other = await newPlayer("Marcus", "Hill");
+    await expect(
+      recordPastTransfer({ ...base, playerId: other.id }),
+    ).rejects.toMatchObject({ code: "enrollment_not_found" });
+
+    await recordPastTransfer(base);
+    await expect(recordPastTransfer(base)).rejects.toMatchObject({
+      code: "transfer_exists",
+    });
   });
 });
 

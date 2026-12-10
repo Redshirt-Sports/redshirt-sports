@@ -356,6 +356,8 @@ export async function getPortalPlayer(playerId: number) {
             schoolName: sql<string>`coalesce(${schoolsTable.name}, ${playerEnrollmentsTable.schoolName})`,
             startYear: playerEnrollmentsTable.startYear,
             endYear: playerEnrollmentsTable.endYear,
+            /** Set when a recorded transfer brought them here. */
+            viaRecruitmentId: playerEnrollmentsTable.viaRecruitmentId,
           })
           .from(playerEnrollmentsTable)
           .leftJoin(

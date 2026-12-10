@@ -42,6 +42,7 @@ import {
   enterStagedPlayers,
   type PortalActionResult,
   type PortalPlayerPage,
+  recordPastTransferAction,
   recordPortalMove,
   recordPortalMoves,
   removePlayerExternalIdAction,
@@ -987,47 +988,167 @@ function Section({
 function CareerRow({
   playerId,
   enrollment,
+  previous,
 }: {
   playerId: number;
   enrollment: Enrollment;
+  /** The school before this one, when the move between them isn't recorded. */
+  previous: Enrollment | null;
 }) {
   const { pending, run } = useRunner();
   const [startYear, setStartYear] = useState(String(enrollment.startYear));
+  const [recording, setRecording] = useState(false);
   const changed = startYear !== String(enrollment.startYear);
   return (
-    <li className="flex flex-wrap items-center gap-2 px-3 py-2 text-sm">
-      <span className="min-w-40 font-medium">{enrollment.schoolName}</span>
-      <Input
-        aria-label={`First season at ${enrollment.schoolName}`}
-        inputMode="numeric"
-        maxLength={4}
-        className="h-8 w-20"
-        value={startYear}
-        onChange={(event) => setStartYear(event.target.value)}
-      />
-      <span className="text-muted-foreground">
-        – {enrollment.endYear ?? "now"}
-      </span>
-      {changed ? (
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-8"
-          disabled={pending}
-          onClick={() =>
-            run(() =>
-              saveEnrollmentStartYear({
-                playerId,
-                enrollmentId: enrollment.id,
-                startYear,
-              }),
-            )
-          }
-        >
-          Save
-        </Button>
+    <li className="flex flex-col gap-2 px-3 py-2 text-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-40 font-medium">{enrollment.schoolName}</span>
+        <Input
+          aria-label={`First season at ${enrollment.schoolName}`}
+          inputMode="numeric"
+          maxLength={4}
+          className="h-8 w-20"
+          value={startYear}
+          onChange={(event) => setStartYear(event.target.value)}
+        />
+        <span className="text-muted-foreground">
+          – {enrollment.endYear ?? "now"}
+        </span>
+        {changed ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8"
+            disabled={pending}
+            onClick={() =>
+              run(() =>
+                saveEnrollmentStartYear({
+                  playerId,
+                  enrollmentId: enrollment.id,
+                  startYear,
+                }),
+              )
+            }
+          >
+            Save
+          </Button>
+        ) : null}
+        {previous && !recording ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-8"
+            onClick={() => setRecording(true)}
+          >
+            Record the transfer from {previous.schoolName}
+          </Button>
+        ) : null}
+      </div>
+      {previous && recording ? (
+        <PastTransferForm
+          playerId={playerId}
+          from={previous}
+          to={enrollment}
+          onDone={() => setRecording(false)}
+        />
       ) : null}
     </li>
+  );
+}
+
+/**
+ * A move between two schools in their career from before the tracker. Real
+ * dates only: it shows on their page and in that cycle's tracker.
+ */
+function PastTransferForm({
+  playerId,
+  from,
+  to,
+  onDone,
+}: {
+  playerId: number;
+  from: Enrollment;
+  to: Enrollment;
+  onDone: () => void;
+}) {
+  const { pending, run } = useRunner();
+  const [enteredAt, setEnteredAt] = useState("");
+  const [committedAt, setCommittedAt] = useState("");
+  const [signedAt, setSignedAt] = useState("");
+  const [enrolledAt, setEnrolledAt] = useState("");
+  const [classAtEntry, setClassAtEntry] = useState("");
+  const [source, setSource] = useState<SourceValue>(EMPTY_SOURCE);
+  return (
+    <form
+      className="bg-muted/30 flex flex-col gap-3 rounded-md border p-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        run(
+          () =>
+            recordPastTransferAction({
+              playerId,
+              toEnrollmentId: to.id,
+              // Typed in your own time zone, like every other move here.
+              enteredAt: localToIso(enteredAt),
+              committedAt: committedAt ? localToIso(committedAt) : "",
+              signedAt: signedAt ? localToIso(signedAt) : "",
+              enrolledAt: localToIso(enrolledAt),
+              classAtEntry,
+              ...sourcePayload(source),
+            }),
+          onDone,
+        );
+      }}
+    >
+      <p className="text-sm font-medium">
+        {from.schoolName} → {to.schoolName}, {to.startYear} cycle
+      </p>
+      <p className="text-muted-foreground text-xs">
+        Use the real dates. Committed and signed are optional; leave them blank
+        if they weren't reported.
+      </p>
+      <div className="flex flex-wrap items-end gap-3">
+        <DateTimeField
+          label="Entered portal"
+          value={enteredAt}
+          onChange={setEnteredAt}
+        />
+        <DateTimeField
+          label="Committed"
+          value={committedAt}
+          onChange={setCommittedAt}
+        />
+        <DateTimeField label="Signed" value={signedAt} onChange={setSignedAt} />
+        <DateTimeField
+          label="Enrolled"
+          value={enrolledAt}
+          onChange={setEnrolledAt}
+        />
+        <OptionSelect
+          label="Class when they entered"
+          value={classAtEntry}
+          onChange={setClassAtEntry}
+          options={PLAYER_CLASSES.map((item) => ({
+            value: item.code,
+            label: `${item.code} · ${item.label}`,
+          }))}
+          className="w-56"
+        />
+      </div>
+      <SourceFields value={source} onChange={setSource} />
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          type="submit"
+          disabled={pending || !enteredAt || !enrolledAt}
+        >
+          Record transfer
+        </Button>
+        <Button size="sm" variant="ghost" type="button" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+    </form>
   );
 }
 
@@ -1251,13 +1372,22 @@ function SportCard({
             description="Schools they've played for, newest first. Fix a first season if it's wrong; the site shows these years. Add schools from before any move on file, like a JUCO year."
           >
             <ul className="flex flex-col divide-y rounded-md border">
-              {sport.enrollments.map((enrollment) => (
-                <CareerRow
-                  key={enrollment.id}
-                  playerId={player.id}
-                  enrollment={enrollment}
-                />
-              ))}
+              {sport.enrollments.map((enrollment, index) => {
+                // Newest first, so the school before this one is next.
+                const before = sport.enrollments[index + 1];
+                const unrecorded =
+                  before &&
+                  before.endYear !== null &&
+                  enrollment.viaRecruitmentId === null;
+                return (
+                  <CareerRow
+                    key={enrollment.id}
+                    playerId={player.id}
+                    enrollment={enrollment}
+                    previous={unrecorded ? before : null}
+                  />
+                );
+              })}
             </ul>
             <PastSchoolForm playerId={player.id} sportId={sport.sportId} />
           </Section>
