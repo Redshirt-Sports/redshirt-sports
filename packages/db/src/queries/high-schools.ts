@@ -185,19 +185,26 @@ async function lockSchoolPlayers(tx: DbTransaction, highSchoolId: number) {
   return players;
 }
 
-/** Point players at a school's (new) name, and queue the change for the next push. */
+/**
+ * Point players at a school's (new) name, and queue the change for the next
+ * push. `townChanged`: queue them even when the name is the same.
+ */
 async function relinkPlayers(
   tx: DbTransaction,
   players: { id: number; highSchoolName: string | null }[],
   school: { id: number; name: string },
   actorUserId: string | null | undefined,
+  townChanged: boolean,
 ) {
   for (const player of players) {
     await tx
       .update(playersTable)
       .set({ highSchoolId: school.id, highSchoolName: school.name })
       .where(eq(playersTable.id, player.id));
-    if (player.highSchoolName === school.name) continue;
+    if (player.highSchoolName === school.name) {
+      if (townChanged) await markPlayerPending(tx, player.id);
+      continue;
+    }
     await writePlayerAudit(tx, {
       playerId: player.id,
       entity: "players",
@@ -219,6 +226,11 @@ export async function updateHighSchool(
   try {
     return await db.transaction(async (tx) => {
       const players = await lockSchoolPlayers(tx, input.id);
+      const [before] = await tx
+        .select({ city: highSchoolsTable.city, state: highSchoolsTable.state })
+        .from(highSchoolsTable)
+        .where(eq(highSchoolsTable.id, input.id))
+        .for("update");
       const [school] = await tx
         .update(highSchoolsTable)
         .set({ ...values, updatedAt: sql`now()` })
@@ -240,7 +252,10 @@ export async function updateHighSchool(
         .update(playersTable)
         .set({ highSchoolName: school.name })
         .where(eq(playersTable.highSchoolId, school.id));
-      await relinkPlayers(tx, players, school, input.actorUserId);
+      // The push carries the school's town, so a move queues its players too.
+      const moved =
+        before?.city !== school.city || before?.state !== school.state;
+      await relinkPlayers(tx, players, school, input.actorUserId, moved);
       return { ...school, players: players.length };
     });
   } catch (error) {
@@ -282,7 +297,8 @@ export async function mergeHighSchools(input: {
         "One of those high schools isn't on the list any more.",
       );
     }
-    await relinkPlayers(tx, players, into, input.actorUserId);
+    // They now carry the kept school's town on the push.
+    await relinkPlayers(tx, players, into, input.actorUserId, true);
     await tx
       .update(playersTable)
       .set({ highSchoolId: into.id, highSchoolName: into.name })
