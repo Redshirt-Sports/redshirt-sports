@@ -570,7 +570,10 @@ describe("player profile page", () => {
       ),
     );
     const enrolled = render(await content("jalen-brooks-100000"));
-    expect(screen.getByText("Enrolled Jan 5, 2026")).toBeInTheDocument();
+    // Enrolling has no reported day: the season they joined for.
+    expect(
+      screen.getByText("Enrolled for the 2026 season"),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Journey" })).toBeNull();
     enrolled.unmount();
 

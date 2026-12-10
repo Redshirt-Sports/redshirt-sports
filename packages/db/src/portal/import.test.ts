@@ -82,11 +82,11 @@ describe("csvRecordToRow", () => {
         grad_transfer: "Yes",
         committed_school: "Montana",
         committed_at: "2026-12-10",
-        enrolled_at: "2027-01-12",
+        enrolled: "yes",
         past_from_school: "Idaho State",
         past_from_start_year: "2023",
         past_entered_at: "2025-12-08",
-        past_enrolled_at: "2026-01-12",
+        past_signed_at: "2025-12-20",
       }),
       iso,
     );
@@ -107,7 +107,8 @@ describe("csvRecordToRow", () => {
           occurredAt: "iso:2026-12-10",
           school: "Montana",
         },
-        { type: "enrolled", occurredAt: "iso:2027-01-12", school: "Montana" },
+        // A yes, filed at their last move: no day of its own.
+        { type: "enrolled", occurredAt: "iso:2026-12-10", school: "Montana" },
       ],
       pastTransfers: [
         {
@@ -115,7 +116,7 @@ describe("csvRecordToRow", () => {
           fromStartYear: 2023,
           to: null,
           enteredAt: "iso:2025-12-08",
-          enrolledAt: "iso:2026-01-12",
+          signedAt: "iso:2025-12-20",
         },
       ],
     });

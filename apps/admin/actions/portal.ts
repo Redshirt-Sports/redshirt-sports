@@ -1004,7 +1004,6 @@ export async function recordPastTransferAction(input: {
   enteredAt: unknown;
   committedAt?: unknown;
   signedAt?: unknown;
-  enrolledAt: unknown;
   classAtEntry?: unknown;
   isGradTransfer?: unknown;
   sourceType?: unknown;
@@ -1020,7 +1019,6 @@ export async function recordPastTransferAction(input: {
       enteredAt: occurredAt,
       committedAt: optionalOccurredAt,
       signedAt: optionalOccurredAt,
-      enrolledAt: occurredAt,
       classAtEntry: z
         .enum(PLAYER_CLASS_CODES)
         .or(z.literal(""))

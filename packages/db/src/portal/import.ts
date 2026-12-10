@@ -93,8 +93,10 @@ export const PORTAL_IMPORT_COLUMNS = [
   ["committed_at", ""],
   ["signed_school", "Defaults to committed_school"],
   ["signed_at", ""],
-  ["enrolled_school", "Defaults to signed_school, then committed_school"],
-  ["enrolled_at", ""],
+  [
+    "enrolled",
+    "yes once they're on the roster of the school they signed with (no date: nobody reports one)",
+  ],
   ["withdrew_at", "They withdrew from the portal"],
   ["past_from_school", "An earlier transfer: the school they left"],
   [
@@ -109,7 +111,6 @@ export const PORTAL_IMPORT_COLUMNS = [
   ["past_entered_at", "Required for an earlier transfer"],
   ["past_committed_at", ""],
   ["past_signed_at", ""],
-  ["past_enrolled_at", "Required for an earlier transfer"],
   ["past_class", "Their class when they made that move"],
   ["source_type", EVENT_SOURCE_TYPES.join(", ")],
   ["source_url", "https:// link (private, never published)"],
@@ -125,51 +126,34 @@ export const PORTAL_IMPORT_COLUMNS = [
 export type PortalImportColumn = (typeof PORTAL_IMPORT_COLUMNS)[number][0];
 
 /** A template to fill in: the header, then one example. */
+const TEMPLATE_EXAMPLE: Partial<Record<PortalImportColumn, string>> = {
+  sport: "football",
+  cycle_year: "2027",
+  first_name: "Jalen",
+  last_name: "Example",
+  status: "announced",
+  entered_at: "2026-12-08",
+  origin_school: "Weber State",
+  origin_start_year: "2026",
+  position: "WR",
+  height: "6-0",
+  weight: "185",
+  class: "JR",
+  hometown_city: "Boise",
+  hometown_state: "ID",
+  past_from_school: "Idaho State",
+  past_from_start_year: "2023",
+  past_from_end_year: "2025",
+  past_entered_at: "2025-12-08",
+  past_committed_at: "2025-12-20",
+  past_class: "SO",
+  source_type: "social",
+  source_url: "https://x.com/example/status/1",
+};
+
 export const PORTAL_IMPORT_TEMPLATE = [
   PORTAL_IMPORT_COLUMNS.map(([name]) => name).join(","),
-  [
-    "football",
-    "2027",
-    "Jalen",
-    "Example",
-    "",
-    "announced",
-    "2026-12-08",
-    "Weber State",
-    "",
-    "2026",
-    "WR",
-    "6-0",
-    "185",
-    "JR",
-    "",
-    "",
-    "Boise",
-    "ID",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "",
-    "Idaho State",
-    "2023",
-    "2025",
-    "",
-    "2025-12-08",
-    "2025-12-20",
-    "",
-    "2026-01-12",
-    "SO",
-    "social",
-    "https://x.com/example/status/1",
-    "",
-    "",
-    "",
-    "",
-  ].join(","),
+  PORTAL_IMPORT_COLUMNS.map(([name]) => TEMPLATE_EXAMPLE[name] ?? "").join(","),
 ].join("\n");
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -227,20 +211,24 @@ export function csvRecordToRow(
 
   const committed = text("committed_school");
   const signed = text("signed_school") ?? committed;
-  const enrolled = text("enrolled_school") ?? signed;
   const events = [
     { type: "committed", occurredAt: at("committed_at"), school: committed },
     { type: "signed", occurredAt: at("signed_at"), school: signed },
-    { type: "enrolled", occurredAt: at("enrolled_at"), school: enrolled },
+    // A yes on the school they signed with. It has no day of its own: the
+    // server files it right after their last move.
+    {
+      type: "enrolled",
+      occurredAt: yes(get("enrolled"))
+        ? (at("signed_at") ?? at("committed_at") ?? at("entered_at"))
+        : null,
+      school: signed,
+    },
     { type: "withdrew", occurredAt: at("withdrew_at"), school: null },
   ].filter((event) => event.occurredAt !== null);
 
   const pastFrom = text("past_from_school");
   const pastTransfers =
-    pastFrom ||
-    text("past_entered_at") ||
-    text("past_enrolled_at") ||
-    text("past_to_school")
+    pastFrom || text("past_entered_at") || text("past_to_school")
       ? [
           {
             from: pastFrom,
@@ -250,7 +238,6 @@ export function csvRecordToRow(
             enteredAt: at("past_entered_at"),
             committedAt: at("past_committed_at"),
             signedAt: at("past_signed_at"),
-            enrolledAt: at("past_enrolled_at"),
             classAtEntry: text("past_class")?.toUpperCase() ?? null,
           },
         ]
@@ -374,7 +361,6 @@ const pastTransferSchema = z.object({
   enteredAt: instant,
   committedAt: instant.nullish(),
   signedAt: instant.nullish(),
-  enrolledAt: instant,
   classAtEntry: z.enum(PLAYER_CLASS_CODES).nullish(),
   isGradTransfer: z.boolean().optional(),
 });

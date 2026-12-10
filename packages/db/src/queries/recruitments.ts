@@ -663,6 +663,11 @@ export interface RecordEventInput extends EventSource {
   recruitmentId: number;
   /** `entered` only follows a staged entry: see `enterStagedRecruitment`. */
   type: Exclude<RecruitmentEventType, "announced">;
+  /**
+   * When it happened. Ignored for `enrolled`: nobody reports the day a
+   * player enrolls, so it's a yes on the school they signed with, stored at
+   * the entry's last move (see `enrolledAt`).
+   */
   occurredAt: Date;
   /** Required for offer, contact, visits, commit, decommit, sign, enroll. */
   school?: SchoolRef | null;
@@ -678,6 +683,20 @@ export interface RecordEventInput extends EventSource {
  * re-reduced with the new event; an impossible sequence writes nothing.
  */
 /** Record one event on a recruitment whose player is already locked in `tx`. */
+/**
+ * The time stored on an `enrolled` move. Enrolling has no reported day: it's
+ * confirmed later, off the roster. Storing it at the entry's last live move
+ * keeps it right after that move in every list (the wire doesn't jump to
+ * whenever an editor marked it), and the site never shows its date.
+ */
+export function enrolledAt(
+  events: Array<{ occurredAt: Date; voidedAt?: Date | null }>,
+) {
+  const live = events.filter((event) => !event.voidedAt);
+  if (live.length === 0) return new Date();
+  return new Date(Math.max(...live.map((event) => event.occurredAt.getTime())));
+}
+
 async function insertEventLocked(
   tx: DbTransaction,
   playerId: number,
@@ -712,6 +731,8 @@ async function insertEventLocked(
     );
   }
   const existing = await loadReducerEvents(tx, input.recruitmentId);
+  const occurredAt =
+    input.type === "enrolled" ? enrolledAt(existing) : input.occurredAt;
   const schoolNames = await knownSchoolNames(tx, school.schoolId);
   const state = reduceOrReject([
     ...existing.map(toReducerEvent),
@@ -719,7 +740,7 @@ async function insertEventLocked(
       // Sorts after every stored event that shares its timestamp.
       id: Number.MAX_SAFE_INTEGER,
       type: input.type,
-      occurredAt: input.occurredAt,
+      occurredAt,
       ...school,
       schoolNames,
     },
@@ -730,7 +751,7 @@ async function insertEventLocked(
     .values({
       recruitmentId: input.recruitmentId,
       type: input.type,
-      occurredAt: input.occurredAt,
+      occurredAt,
       ...school,
       recruiterName,
       visitType,
@@ -1056,7 +1077,6 @@ export interface PastTransferInput extends EventSource {
   enteredAt: Date;
   committedAt?: Date | null;
   signedAt?: Date | null;
-  enrolledAt: Date;
   classAtEntry?: PlayerClassCode | null;
   isGradTransfer?: boolean;
   actorUserId?: string | null;
@@ -1068,7 +1088,10 @@ export interface PastTransferInput extends EventSource {
  * the way a live one ends up (entered, maybe committed and signed, enrolled),
  * closed, with the destination stint linked to it, so the site shows the move
  * on the player's page and in that cycle's tracker. The cycle is the season
- * they started at the new school. Needs real dates: nothing is guessed.
+ * they started at the new school. Entering needs its real date; committing
+ * and signing are recorded when known. Enrolling has no date anyone reports:
+ * their stint at the new school is the proof, so it's stored at the last move
+ * (see `enrolledAt`).
  */
 export async function recordPastTransfer(input: PastTransferInput) {
   return db.transaction(async (tx) => {
@@ -1158,7 +1181,6 @@ export async function recordPastTransfer(input: PastTransferInput) {
       ...(input.signedAt
         ? [{ type: "signed" as const, occurredAt: input.signedAt }]
         : []),
-      { type: "enrolled", occurredAt: input.enrolledAt },
     ];
     for (const [index, move] of moves.entries()) {
       const previous = moves[index - 1];
@@ -1169,12 +1191,14 @@ export async function recordPastTransfer(input: PastTransferInput) {
         );
       }
     }
-    if (input.enrolledAt.getTime() > Date.now() + 86_400_000) {
+    const last = moves.at(-1) as (typeof moves)[number];
+    if (last.occurredAt.getTime() > Date.now() + 86_400_000) {
       throw new PortalWriteError(
         "invalid_transition",
-        "That enrollment date is in the future.",
+        `That ${last.type} date is in the future.`,
       );
     }
+    moves.push({ type: "enrolled", occurredAt: enrolledAt(moves) });
     const schoolNames = await knownSchoolNames(tx, destination.schoolId);
     const state = reduceOrReject(
       moves.map((move, index) => ({

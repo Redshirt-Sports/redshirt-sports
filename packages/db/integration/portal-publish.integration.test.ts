@@ -808,7 +808,6 @@ describe("recordPastTransfer", () => {
       toEnrollmentId: montana.id,
       enteredAt: day(5, 2024),
       committedAt: day(20, 2024),
-      enrolledAt: day(12, 2025),
       classAtEntry: "SO",
       sourceType: "school",
     });
@@ -825,7 +824,8 @@ describe("recordPastTransfer", () => {
       originSchoolId: school.idaho,
       destinationSchoolId: school.montana,
       enteredAt: day(5, 2024),
-      closedAt: day(12, 2025),
+      // Enrolled has no day of its own: it's filed at the last move.
+      closedAt: day(20, 2024),
       classAtEntry: "SO",
     });
     const [linked] = await db
@@ -864,10 +864,9 @@ describe("recordPastTransfer", () => {
       playerId: player.id,
       toEnrollmentId: montana.id,
       enteredAt: day(5, 2024),
-      enrolledAt: day(12, 2025),
     };
     await expect(
-      recordPastTransfer({ ...base, enrolledAt: day(1, 2024) }),
+      recordPastTransfer({ ...base, signedAt: day(1, 2024) }),
     ).rejects.toMatchObject({ code: "invalid_transition" });
     await expect(
       recordPastTransfer({ ...base, toEnrollmentId: idaho.id }),
@@ -881,6 +880,39 @@ describe("recordPastTransfer", () => {
     await expect(recordPastTransfer(base)).rejects.toMatchObject({
       code: "transfer_exists",
     });
+  });
+});
+
+describe("enrolled", () => {
+  it("is a yes, filed at the entry's last move whatever date is sent", async () => {
+    const player = await newPlayer();
+    const { recruitment } = await enter(player.id);
+    await move(recruitment.id, "committed", 5, school.boiseState);
+    await move(recruitment.id, "signed", 9, school.boiseState);
+    // An editor marks it weeks later; the date they send is ignored.
+    await move(recruitment.id, "enrolled", 28, school.boiseState);
+    const events = await getRecruitmentEvents(recruitment.id);
+    expect(events.at(-1)).toMatchObject({
+      type: "enrolled",
+      occurredAt: day(9),
+    });
+    const [row] = await db
+      .select({
+        status: recruitmentsTable.status,
+        closedAt: recruitmentsTable.closedAt,
+      })
+      .from(recruitmentsTable)
+      .where(eq(recruitmentsTable.id, recruitment.id));
+    expect(row).toEqual({ status: "enrolled", closedAt: day(9) });
+
+    // It sorts right after the signing on the wire.
+    await pushPortal({ trigger: "admin" });
+    expect((await wireRows(player.id)).map((each) => each.type)).toEqual([
+      "entered",
+      "committed",
+      "signed",
+      "enrolled",
+    ]);
   });
 });
 
@@ -1065,7 +1097,7 @@ describe("importPortalRows", () => {
               from: "Idaho",
               fromStartYear: 2023,
               enteredAt: "2025-12-08T15:00:00.000Z",
-              enrolledAt: "2026-01-12T15:00:00.000Z",
+              signedAt: "2025-12-20T15:00:00.000Z",
             },
           ],
         }),
