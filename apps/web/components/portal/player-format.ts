@@ -22,6 +22,7 @@ import {
   formatSize,
   formatWireDate,
   groupWirePlayers,
+  highSchoolTown,
   playerName,
   playerOrigin,
   portalSportLabel,
@@ -598,7 +599,7 @@ export function highSchoolStop(
           .reverse()
           .flatMap((recruitment) => departureEvents(data, recruitment))
       : [];
-  const town = [doc.hometownCity, doc.hometownState].filter(Boolean).join(", ");
+  const town = highSchoolTown(doc);
   return {
     key: "high-school",
     kind: "high-school",

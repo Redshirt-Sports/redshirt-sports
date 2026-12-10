@@ -82,6 +82,29 @@ describe("wire formatting", () => {
     expect(playerOrigin(wireRow())).toBeNull();
   });
 
+  it("puts the high school in its own town, not the hometown", () => {
+    const row = {
+      highSchoolName: "Mt. Lebanon",
+      highSchoolCity: "Pittsburgh",
+      highSchoolState: "PA",
+    };
+    expect(playerOrigin(wireRow(row))).toBe("Mt. Lebanon (Pittsburgh, PA)");
+    expect(
+      playerOrigin(
+        wireRow({ ...row, hometownCity: "Pittsburgh", hometownState: "pa" }),
+      ),
+    ).toBe("Mt. Lebanon (Pittsburgh, PA)");
+    expect(
+      playerOrigin(
+        wireRow({
+          ...row,
+          hometownCity: "Lotzwil",
+          hometownState: "Switzerland",
+        }),
+      ),
+    ).toBe("Lotzwil, Switzerland");
+  });
+
   it("captions the new school's tile only when it needs saying", () => {
     expect(chainCaption(wireRow({ status: "withdrawn" }))).toBe("Returning");
     expect(chainCaption(wireRow({ status: "signed" }))).toBe("Signed");
