@@ -181,12 +181,15 @@ function WireItem({ move }: { move: HubMove }) {
     <li className="flex flex-col gap-2 border-b py-3 last:border-0">
       <div className="flex items-center gap-2">
         <StatusPill status={row.status} className="h-5 px-2 text-[10px]" />
-        <time
-          dateTime={row.occurredAt}
-          className="text-muted-foreground tabular text-xs"
-        >
-          {formatWireDate(row.occurredAt, true)}
-        </time>
+        {/* Enrolling has no reported day: its stored time only orders it. */}
+        {row.type === "enrolled" ? null : (
+          <time
+            dateTime={row.occurredAt}
+            className="text-muted-foreground tabular text-xs"
+          >
+            {formatWireDate(row.occurredAt, true)}
+          </time>
+        )}
         <span className="text-muted-foreground ml-auto text-[11px] font-semibold tracking-wide uppercase">
           {portalSportLabel(move.sport)}
         </span>

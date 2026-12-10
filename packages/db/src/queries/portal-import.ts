@@ -225,7 +225,7 @@ function importer(options: PortalImportOptions) {
     ];
   }
 
-  /** The row's moves the entry doesn't have yet (same type, school and day). */
+  /** The row's moves the entry doesn't have yet (same type, school and day; enrolled: any day). */
   async function newEvents(recruitmentId: number, events: PendingEvent[]) {
     const stored = await db
       .select({
@@ -246,7 +246,9 @@ function importer(options: PortalImportOptions) {
         !stored.some(
           (row) =>
             row.type === event.type &&
-            dayOf(row.occurredAt) === dayOf(event.occurredAt) &&
+            // Enrolled has no day of its own: one at the school is enough.
+            (event.type === "enrolled" ||
+              dayOf(row.occurredAt) === dayOf(event.occurredAt)) &&
             (event.school === null
               ? row.schoolId === null && row.schoolName === null
               : sameSchool(row, event.school)),
@@ -497,14 +499,11 @@ function importer(options: PortalImportOptions) {
       const label = `${schoolLabel(past.from)} → ${past.to ? schoolLabel(past.to) : "origin"}`;
       const done = (outcome: PortalImportPastOutcome, note: string) =>
         results.push({ outcome, note: `${label}: ${note}` });
-      const dates = [
-        past.enteredAt,
-        past.committedAt,
-        past.signedAt,
-        past.enrolledAt,
-      ].filter((value): value is Date => value instanceof Date);
+      const dates = [past.enteredAt, past.committedAt, past.signedAt].filter(
+        (value): value is Date => value instanceof Date,
+      );
       if (dates.some((value, i) => i > 0 && value < (dates[i - 1] as Date))) {
-        done("skipped", "dates must run entered, committed, signed, enrolled");
+        done("skipped", "dates must run entered, committed, signed");
         continue;
       }
       if (!player.playerId || !player.sportId || !player.origin) {
@@ -573,7 +572,6 @@ function importer(options: PortalImportOptions) {
           enteredAt: past.enteredAt,
           committedAt: past.committedAt ?? null,
           signedAt: past.signedAt ?? null,
-          enrolledAt: past.enrolledAt,
           classAtEntry: past.classAtEntry ?? null,
           isGradTransfer: past.isGradTransfer,
           sourceType: row.sourceType ?? null,

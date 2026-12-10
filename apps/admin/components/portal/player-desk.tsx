@@ -63,6 +63,7 @@ import {
 import {
   DateField,
   DateTimeField,
+  dayToIso,
   EMPTY_SCHOOL,
   EMPTY_SOURCE,
   EVENT_LABELS,
@@ -526,11 +527,19 @@ function MoveForm({
             onChange={setRecruiterName}
           />
         ) : null}
-        <DateTimeField
-          label="When"
-          value={occurredAt}
-          onChange={setOccurredAt}
-        />
+        {type === "enrolled" ? (
+          // Nobody reports the day: confirm it once they're on the roster.
+          <p className="text-muted-foreground max-w-xs pb-2 text-xs">
+            No date: mark them enrolled once they&apos;re on the school&apos;s
+            roster. The site shows it without a day.
+          </p>
+        ) : (
+          <DateTimeField
+            label="When"
+            value={occurredAt}
+            onChange={setOccurredAt}
+          />
+        )}
       </div>
       <SourceFields value={source} onChange={setSource} />
       <div>
@@ -1057,8 +1066,9 @@ function CareerRow({
 }
 
 /**
- * A move between two schools in their career from before the tracker. Real
- * dates only: it shows on their page and in that cycle's tracker.
+ * A move between two schools in their career from before the tracker: it
+ * shows on their page and in that cycle's tracker. Days only. Enrolled isn't
+ * asked: their stint at the new school says they did.
  */
 function PastTransferForm({
   playerId,
@@ -1075,7 +1085,6 @@ function PastTransferForm({
   const [enteredAt, setEnteredAt] = useState("");
   const [committedAt, setCommittedAt] = useState("");
   const [signedAt, setSignedAt] = useState("");
-  const [enrolledAt, setEnrolledAt] = useState("");
   const [classAtEntry, setClassAtEntry] = useState("");
   const [source, setSource] = useState<SourceValue>(EMPTY_SOURCE);
   return (
@@ -1088,11 +1097,10 @@ function PastTransferForm({
             recordPastTransferAction({
               playerId,
               toEnrollmentId: to.id,
-              // Typed in your own time zone, like every other move here.
-              enteredAt: localToIso(enteredAt),
-              committedAt: committedAt ? localToIso(committedAt) : "",
-              signedAt: signedAt ? localToIso(signedAt) : "",
-              enrolledAt: localToIso(enrolledAt),
+              // A day, read as midnight in your own time zone.
+              enteredAt: dayToIso(enteredAt),
+              committedAt: committedAt ? dayToIso(committedAt) : "",
+              signedAt: signedAt ? dayToIso(signedAt) : "",
               classAtEntry,
               ...sourcePayload(source),
             }),
@@ -1104,25 +1112,25 @@ function PastTransferForm({
         {from.schoolName} → {to.schoolName}, {to.startYear} cycle
       </p>
       <p className="text-muted-foreground text-xs">
-        Use the real dates. Committed and signed are optional; leave them blank
-        if they weren't reported.
+        The day they entered is required. Add committed and signed if they were
+        reported. Enrolled is implied: they&apos;re on {to.schoolName}
+        &apos;s roster.
       </p>
       <div className="flex flex-wrap items-end gap-3">
-        <DateTimeField
+        <DateField
           label="Entered portal"
           value={enteredAt}
           onChange={setEnteredAt}
         />
-        <DateTimeField
-          label="Committed"
+        <DateField
+          label="Committed (optional)"
           value={committedAt}
           onChange={setCommittedAt}
         />
-        <DateTimeField label="Signed" value={signedAt} onChange={setSignedAt} />
-        <DateTimeField
-          label="Enrolled"
-          value={enrolledAt}
-          onChange={setEnrolledAt}
+        <DateField
+          label="Signed (optional)"
+          value={signedAt}
+          onChange={setSignedAt}
         />
         <OptionSelect
           label="Class when they entered"
@@ -1137,11 +1145,7 @@ function PastTransferForm({
       </div>
       <SourceFields value={source} onChange={setSource} />
       <div className="flex gap-2">
-        <Button
-          size="sm"
-          type="submit"
-          disabled={pending || !enteredAt || !enrolledAt}
-        >
+        <Button size="sm" type="submit" disabled={pending || !enteredAt}>
           Record transfer
         </Button>
         <Button size="sm" variant="ghost" type="button" onClick={onDone}>

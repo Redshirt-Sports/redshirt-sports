@@ -52,6 +52,11 @@ export function localToIso(value: string) {
   return Number.isNaN(date.getTime()) ? value : date.toISOString();
 }
 
+/** A calendar day ("2026-11-28") as midnight in the browser's zone, for the server. */
+export function dayToIso(day: string) {
+  return localToIso(`${day}T00:00`);
+}
+
 const NONE = "__none";
 
 export function OptionSelect({
