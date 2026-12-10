@@ -15,6 +15,7 @@ export * from "./player-submissions";
 export * from "./players";
 export * from "./polls";
 export * from "./portal-admin";
+export * from "./portal-import";
 export * from "./portal-player";
 export * from "./portal-publish";
 export * from "./portal-wire";

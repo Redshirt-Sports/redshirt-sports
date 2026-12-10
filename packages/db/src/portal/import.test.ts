@@ -1,0 +1,206 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  csvRecordToRow,
+  localDateToIso,
+  PORTAL_IMPORT_COLUMNS,
+  PORTAL_IMPORT_TEMPLATE,
+  parseCsv,
+  parsePortalCsv,
+  portalImportRowSchema,
+} from "./import";
+
+describe("parseCsv", () => {
+  it("reads quoted commas, quotes and line breaks", () => {
+    expect(
+      parseCsv('a,b,c\r\n"Smith, Jr.","say ""hi""","two\nlines"\n'),
+    ).toEqual([
+      ["a", "b", "c"],
+      ["Smith, Jr.", 'say "hi"', "two\nlines"],
+    ]);
+  });
+
+  it("drops a byte-order mark and blank lines, keeps a last line with no newline", () => {
+    expect(parseCsv("﻿a,b\n\n,\n1,2")).toEqual([
+      ["a", "b"],
+      ["1", "2"],
+    ]);
+  });
+
+  it("keeps empty cells", () => {
+    expect(parseCsv("a,,c\n,,\n1,,")).toEqual([
+      ["a", "", "c"],
+      ["1", "", ""],
+    ]);
+  });
+});
+
+describe("localDateToIso", () => {
+  it("reads a bare day as local midnight, not UTC", () => {
+    const iso = localDateToIso("2026-12-08");
+    const local = new Date(iso);
+    expect([local.getFullYear(), local.getMonth(), local.getDate()]).toEqual([
+      2026, 11, 8,
+    ]);
+    expect(local.getHours()).toBe(0);
+  });
+
+  it("reads a typed time in local time, with a space or a T", () => {
+    for (const typed of ["2026-12-08 14:30", "2026-12-08T14:30"]) {
+      const local = new Date(localDateToIso(typed));
+      expect([local.getDate(), local.getHours(), local.getMinutes()]).toEqual([
+        8, 14, 30,
+      ]);
+    }
+  });
+
+  it("passes junk through for the server to reject", () => {
+    expect(localDateToIso("next Tuesday")).toBe("next Tuesday");
+    expect(localDateToIso(" ")).toBe("");
+  });
+});
+
+describe("csvRecordToRow", () => {
+  const record =
+    (values: Record<string, string>) =>
+    (column: string): string =>
+      values[column] ?? "";
+  const iso = (value: string) => `iso:${value}`;
+
+  it("maps moves and an earlier transfer, with schools carried forward", () => {
+    const row = csvRecordToRow(
+      record({
+        sport: " Football ",
+        cycle_year: "2027",
+        first_name: "Jalen",
+        last_name: "Brooks",
+        entered_at: "2026-12-08",
+        origin_school: "Weber State",
+        height: `6'2"`,
+        position: "wr",
+        class: "rs-jr",
+        grad_transfer: "Yes",
+        committed_school: "Montana",
+        committed_at: "2026-12-10",
+        enrolled_at: "2027-01-12",
+        past_from_school: "Idaho State",
+        past_from_start_year: "2023",
+        past_entered_at: "2025-12-08",
+        past_enrolled_at: "2026-01-12",
+      }),
+      iso,
+    );
+    expect(row).toMatchObject({
+      sport: "football",
+      cycleYear: 2027,
+      status: "entered",
+      enteredAt: "iso:2026-12-08",
+      origin: "Weber State",
+      heightIn: 74,
+      position: "WR",
+      classAtEntry: "RS-JR",
+      isGradTransfer: true,
+      newPlayer: false,
+      events: [
+        {
+          type: "committed",
+          occurredAt: "iso:2026-12-10",
+          school: "Montana",
+        },
+        { type: "enrolled", occurredAt: "iso:2027-01-12", school: "Montana" },
+      ],
+      pastTransfers: [
+        {
+          from: "Idaho State",
+          fromStartYear: 2023,
+          to: null,
+          enteredAt: "iso:2025-12-08",
+          enrolledAt: "iso:2026-01-12",
+        },
+      ],
+    });
+  });
+
+  it("prefers a school id, and leaves bad numbers for the server", () => {
+    const row = csvRecordToRow(
+      record({
+        origin_school: "MSU",
+        origin_school_id: "abc-123",
+        cycle_year: "twenty",
+        height: "74",
+      }),
+      iso,
+    );
+    expect(row.origin).toEqual({ schoolId: "abc-123" });
+    expect(row.cycleYear).toBe("twenty");
+    expect(row.heightIn).toBe(74);
+    expect(row.pastTransfers).toEqual([]);
+    expect(row.events).toEqual([]);
+  });
+});
+
+describe("parsePortalCsv", () => {
+  it("matches columns in any order and case, and names unknown and missing ones", () => {
+    const parsed = parsePortalCsv(
+      "Last Name,FIRST_NAME,sport,Cycle_Year,entered_at,origin_school,nickname\nBrooks,Jalen,football,2027,2026-12-08,Montana,JB",
+    );
+    expect(parsed.missingColumns).toEqual([]);
+    expect(parsed.unknownColumns).toEqual(["nickname"]);
+    expect(parsed.rows[0]).toMatchObject({
+      firstName: "Jalen",
+      lastName: "Brooks",
+      origin: "Montana",
+    });
+    expect(parsePortalCsv("first_name\nJalen").missingColumns).toEqual([
+      "sport",
+      "cycle_year",
+      "last_name",
+      "entered_at",
+      "origin_school",
+    ]);
+  });
+
+  it("reads its own template into a row the server accepts", () => {
+    const [header, example] = parseCsv(PORTAL_IMPORT_TEMPLATE);
+    expect(header).toHaveLength(PORTAL_IMPORT_COLUMNS.length);
+    expect(example).toHaveLength(PORTAL_IMPORT_COLUMNS.length);
+    const parsed = parsePortalCsv(PORTAL_IMPORT_TEMPLATE);
+    expect(parsed.unknownColumns).toEqual([]);
+    const row = portalImportRowSchema.parse(parsed.rows[0]);
+    expect(row).toMatchObject({
+      status: "announced",
+      heightIn: 72,
+      origin: "Weber State",
+      originStartYear: 2026,
+      sourceType: "social",
+      pastTransfers: [{ from: "Idaho State", classAtEntry: "SO" }],
+    });
+  });
+});
+
+describe("portalImportRowSchema", () => {
+  const base = {
+    sport: "football",
+    cycleYear: 2027,
+    firstName: "Jalen",
+    lastName: "Brooks",
+    enteredAt: "2026-12-08T07:00:00.000Z",
+    origin: "Montana",
+  };
+
+  it("names the field that's wrong", () => {
+    const result = portalImportRowSchema.safeParse({
+      ...base,
+      enteredAt: "next Tuesday",
+    });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.path).toEqual(["enteredAt"]);
+  });
+
+  it("refuses player_id with new_player", () => {
+    expect(
+      portalImportRowSchema.safeParse({ ...base, playerId: 4, newPlayer: true })
+        .success,
+    ).toBe(false);
+  });
+});

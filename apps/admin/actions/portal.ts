@@ -15,6 +15,7 @@ import {
   PLAYER_CLASS_CODES,
   PLAYER_ID_PROVIDERS,
   PLAYER_SUBMISSION_STATUSES,
+  PORTAL_IMPORT_BATCH_SIZE,
   parseFilmUrl,
   parsePlayerExternalId,
   RECRUITMENT_EVENT_TYPES,
@@ -36,6 +37,7 @@ import {
   getPlayerSubmission,
   getPortalPendingSummary,
   getPortalPlayer,
+  importPortalRows,
   listDuplicateCandidates,
   listHighSchools,
   listPlayerExternalIds,
@@ -951,6 +953,35 @@ export async function addPastSchool(input: {
   } catch (error) {
     return failure(error);
   }
+}
+
+// ---------- CSV import ----------
+
+const importBatchSchema = z.object({
+  rows: z.array(z.unknown()).min(1).max(PORTAL_IMPORT_BATCH_SIZE),
+  /** The first row's place in the file, so results keep their line numbers. */
+  firstLine: z.number().int().min(1),
+  allowUnlistedSchools: z.boolean().optional(),
+});
+
+/** What a batch of CSV rows would do. Writes nothing. */
+export async function previewPortalImport(input: unknown) {
+  await requireArea("portal");
+  const batch = importBatchSchema.parse(input);
+  return importPortalRows(batch.rows, { ...batch, apply: false });
+}
+
+/** Import a batch of CSV rows. Live at the next push, like any save. */
+export async function applyPortalImport(input: unknown) {
+  await requireArea("portal");
+  const batch = importBatchSchema.parse(input);
+  const results = await importPortalRows(batch.rows, {
+    ...batch,
+    apply: true,
+    actorUserId: await actorId(),
+  });
+  refresh();
+  return results;
 }
 
 /** Optional: blank means it wasn't reported. */
