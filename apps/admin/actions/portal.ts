@@ -51,6 +51,7 @@ import {
   previewMerge,
   previewMergeIdConflicts,
   pushPortal,
+  recordPastTransfer,
   recordRecruitmentEvent,
   recordRecruitmentEvents,
   removePlayerExternalId,
@@ -947,6 +948,62 @@ export async function addPastSchool(input: {
     });
     refresh(id.data);
     return { ok: true, message: "Added.", playerId: id.data };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** Optional: blank means it wasn't reported. */
+const optionalOccurredAt = z.preprocess(
+  (value) => (value === "" || value === undefined ? null : value),
+  occurredAt.nullable(),
+);
+
+/** A move between two schools already in their career, from before the tracker. */
+export async function recordPastTransferAction(input: {
+  playerId: unknown;
+  toEnrollmentId: unknown;
+  enteredAt: unknown;
+  committedAt?: unknown;
+  signedAt?: unknown;
+  enrolledAt: unknown;
+  classAtEntry?: unknown;
+  isGradTransfer?: unknown;
+  sourceType?: unknown;
+  sourceUrl?: unknown;
+  sourceNote?: unknown;
+}): Promise<PortalActionResult> {
+  await requireArea("portal", "recruiting");
+  const id = playerId.safeParse(input.playerId);
+  if (!id.success) return invalid(id.error);
+  const transfer = sourceSchema
+    .extend({
+      toEnrollmentId: positiveId,
+      enteredAt: occurredAt,
+      committedAt: optionalOccurredAt,
+      signedAt: optionalOccurredAt,
+      enrolledAt: occurredAt,
+      classAtEntry: z
+        .enum(PLAYER_CLASS_CODES)
+        .or(z.literal(""))
+        .nullish()
+        .transform((value) => value || null),
+      isGradTransfer: z.boolean().optional(),
+    })
+    .safeParse(input);
+  if (!transfer.success) return invalid(transfer.error);
+  try {
+    const result = await recordPastTransfer({
+      ...transfer.data,
+      playerId: id.data,
+      actorUserId: await actorId(),
+    });
+    refresh(id.data);
+    return {
+      ok: true,
+      message: `Recorded in the ${result.cycleYear} cycle. Push to put it on the site.`,
+      playerId: id.data,
+    };
   } catch (error) {
     return failure(error);
   }

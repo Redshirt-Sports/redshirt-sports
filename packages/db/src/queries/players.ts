@@ -28,6 +28,7 @@ export class PortalWriteError extends Error {
       | "not_staged"
       | "mixed_recruitments"
       | "current_school_mismatch"
+      | "transfer_exists"
       | "invalid_transition"
       | "event_not_found"
       | "event_already_voided"
