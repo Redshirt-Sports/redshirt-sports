@@ -18,9 +18,10 @@ import {
 import { addPlayerFilmLocked } from "./player-film";
 import { lockPlayer, PortalWriteError, requireActivePlayer } from "./players";
 
-// The public submissions inbox. A reported move never touches the player
-// tables: an editor reads it and enters the move themselves. A film link is
-// one click: `acceptFilmSubmission` attaches it once an editor has watched it.
+// The public submissions inbox. A reported move's details never touch the
+// player tables: an editor reads it and enters the move themselves. Film is
+// attached on accept: a "suggest film" link by `acceptFilmSubmission`, and the
+// optional film link on a reported move by `reviewPlayerSubmission`.
 
 /** Store a submission from the public form. Inputs are validated by the caller. */
 export async function createPlayerSubmission(
@@ -172,9 +173,21 @@ export async function countNewPlayerSubmissions() {
   return Number(row?.count ?? 0);
 }
 
+/** What happened to a reported move's film link when it was accepted. */
+export type MoveFilmOutcome =
+  | { status: "added" }
+  | { status: "already_had" }
+  | { status: "not_added"; reason: string };
+
+/** The title and kind a reported move's film gets: the form asks for neither. */
+const MOVE_FILM = { title: "Highlights", kind: "highlights" } as const;
+
 /**
  * Record what an editor decided. `matchedPlayerId` ties an accepted
- * submission to the player it was entered for. Returns false for an unknown id.
+ * submission to the player it was entered for. Accepting a reported move
+ * that carries a film link also adds that link to the player, in the same
+ * transaction; a film problem never blocks the accept, it's reported in
+ * `film`. Returns null for an unknown id.
  */
 export async function reviewPlayerSubmission(input: {
   id: number;
@@ -182,19 +195,74 @@ export async function reviewPlayerSubmission(input: {
   matchedPlayerId?: number | null;
   reviewNote?: string | null;
   reviewerUserId?: string | null;
-}) {
-  const updated = await db
-    .update(playerSubmissionsTable)
-    .set({
-      status: input.status,
-      matchedPlayerId: input.matchedPlayerId ?? null,
-      reviewNote: input.reviewNote ?? null,
-      reviewedByUserId: input.reviewerUserId ?? null,
-      reviewedAt: new Date(),
-    })
-    .where(eq(playerSubmissionsTable.id, input.id))
-    .returning({ id: playerSubmissionsTable.id });
-  return updated.length > 0;
+}): Promise<{ film: MoveFilmOutcome | null } | null> {
+  return db.transaction(async (tx) => {
+    const updated = await tx
+      .update(playerSubmissionsTable)
+      .set({
+        status: input.status,
+        matchedPlayerId: input.matchedPlayerId ?? null,
+        reviewNote: input.reviewNote ?? null,
+        reviewedByUserId: input.reviewerUserId ?? null,
+        reviewedAt: new Date(),
+      })
+      .where(eq(playerSubmissionsTable.id, input.id))
+      .returning({ payload: playerSubmissionsTable.payload });
+    const [row] = updated;
+    if (!row) return null;
+    const parsed = submissionPayloadSchema.safeParse(row.payload);
+    const playerId = input.matchedPlayerId;
+    if (
+      input.status !== "accepted" ||
+      !playerId ||
+      !parsed.success ||
+      parsed.data.type !== "move" ||
+      !parsed.data.filmUrl
+    ) {
+      return { film: null };
+    }
+    const move = parsed.data;
+    await lockPlayer(tx, playerId);
+    const [sport] = await tx
+      .select({ id: playerSportsTable.id })
+      .from(playerSportsTable)
+      .innerJoin(sportsTable, eq(sportsTable.id, playerSportsTable.sportId))
+      .where(
+        and(
+          eq(playerSportsTable.playerId, playerId),
+          eq(sportsTable.slug, move.sportSlug),
+        ),
+      );
+    if (!sport) {
+      return {
+        film: {
+          status: "not_added",
+          reason: `the player has no ${move.sportSlug} record`,
+        },
+      };
+    }
+    try {
+      // A savepoint, so a refused link leaves the accept itself intact.
+      await tx.transaction((inner) =>
+        addPlayerFilmLocked(inner, {
+          playerId,
+          playerSportId: sport.id,
+          url: move.filmUrl as string,
+          ...MOVE_FILM,
+          actorUserId: input.reviewerUserId,
+        }),
+      );
+      return { film: { status: "added" } };
+    } catch (error) {
+      if (!(error instanceof PortalWriteError)) throw error;
+      return {
+        film:
+          error.code === "film_exists"
+            ? { status: "already_had" }
+            : { status: "not_added", reason: error.message },
+      };
+    }
+  });
 }
 
 /**

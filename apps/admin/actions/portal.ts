@@ -45,6 +45,7 @@ import {
   listPortalPlayers,
   listPortalSports,
   listStagedRecruitments,
+  type MoveFilmOutcome,
   matchEspnIds,
   mergeHighSchools,
   mergePlayers,
@@ -576,17 +577,23 @@ export async function createPortalPlayerAction(input: {
         actorUserId,
       });
     }
+    let filmNote = "";
     if (submissionId.data) {
-      await reviewPlayerSubmission({
+      const reviewed = await reviewPlayerSubmission({
         id: submissionId.data,
         status: "accepted",
         matchedPlayerId: player.id,
         reviewerUserId: actorUserId,
       });
+      filmNote = moveFilmNote(reviewed?.film ?? null);
       revalidatePath("/portal/submissions");
     }
     refresh(player.id);
-    return { ok: true, message: "Player saved.", playerId: player.id };
+    return {
+      ok: true,
+      message: `Player saved.${filmNote}`,
+      playerId: player.id,
+    };
   } catch (error) {
     return failure(error);
   }
@@ -1471,6 +1478,16 @@ export async function acceptFilmSubmissionAction(
   }
 }
 
+/** A sentence on a reported move's film link, for the save message. */
+function moveFilmNote(film: MoveFilmOutcome | null) {
+  if (!film) return "";
+  if (film.status === "added") {
+    return " Their film link was added as Highlights: rename it on their page if needed, then push.";
+  }
+  if (film.status === "already_had") return " They already had that film link.";
+  return ` Their film link wasn't added (${film.reason}): add it on their page.`;
+}
+
 const reviewSchema = z.object({
   id: positiveId,
   status: z.enum(PLAYER_SUBMISSION_STATUSES).exclude(["new"]),
@@ -1495,7 +1512,10 @@ export async function reviewSubmission(
     });
     if (!found) return { ok: false, message: "Submission not found." };
     revalidatePath("/portal/submissions");
-    return { ok: true, message: "Saved." };
+    if (found.film && review.data.matchedPlayerId) {
+      refresh(review.data.matchedPlayerId);
+    }
+    return { ok: true, message: `Saved.${moveFilmNote(found.film)}` };
   } catch (error) {
     return failure(error);
   }
