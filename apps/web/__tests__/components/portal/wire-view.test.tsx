@@ -319,6 +319,27 @@ describe("WireView", () => {
     expect(rows()).toHaveLength(2);
   });
 
+  it("shows an enrolled player without a day: nobody reports one", async () => {
+    renderWire(
+      wireData([
+        wireRow({ eventId: 8, recruitmentId: 8, lastName: "Pending" }),
+        wireRow({
+          eventId: 9,
+          recruitmentId: 9,
+          lastName: "Rostered",
+          type: "enrolled",
+          status: "enrolled",
+          schoolId: "boise",
+          destination: { schoolId: "boise" },
+        }),
+      ]),
+    );
+    const row = (name: string) =>
+      rows().find((item) => within(item).queryByText(name, { exact: false }))!;
+    expect(within(row("Pending")).getByText("Jan 5, 2026")).toBeInTheDocument();
+    expect(within(row("Rostered")).queryByText(/Jan 5/)).toBeNull();
+  });
+
   it("searches players and schools", async () => {
     const data = wireData([
       wireRow({ eventId: 2, recruitmentId: 2, lastName: "Hill" }),
