@@ -109,7 +109,7 @@ const asText = (value: string | number | null | undefined) =>
   value === null || value === undefined ? "" : String(value);
 
 const formatDate = (date: Date | string) =>
-  new Date(date).toLocaleString(undefined, {
+  new Date(date).toLocaleString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",

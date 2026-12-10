@@ -11,14 +11,107 @@ import {
 import { cn } from "@redshirt-sports/ui/lib/utils";
 import { format } from "date-fns";
 import { ChevronDownIcon, XIcon } from "lucide-react";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, type KeyboardEvent, useState } from "react";
 
 /*
  * shadcn's date-and-time picker composition: a Calendar in a Popover for the
  * day and a time Input beside it. The value is a zone-free wall-clock string
  * ("2026-11-28T14:00", the `datetime-local` format), so the caller decides
  * which time zone it means.
+ *
+ * The time is our own text box, not `<input type="time">`: the browser's box
+ * follows each computer's 12/24-hour setting and clips AM/PM at this width,
+ * so the same field read differently from one machine to the next. This one
+ * always shows a 12-hour time and accepts what people type off a post.
  */
+
+/**
+ * What someone typed as a time, as "HH:mm", or null if it isn't one.
+ * "2:30 PM", "2:30p", "230pm", "2 pm" and "12am" are 12-hour; without AM or
+ * PM it's a 24-hour time ("14:30", "1430", "9:05").
+ */
+export function parseTime(text: string): string | null {
+  const match = text
+    .trim()
+    .toLowerCase()
+    .replace(/[\s.]/g, "")
+    .match(/^(\d{1,2})(?::?(\d{2}))?(am?|pm?)?$/);
+  if (!match) return null;
+  let hour = Number(match[1]);
+  const minute = Number(match[2] ?? "0");
+  const half = match[3]?.[0];
+  if (minute > 59) return null;
+  if (half) {
+    if (hour < 1 || hour > 12) return null;
+    hour = (hour % 12) + (half === "p" ? 12 : 0);
+  } else if (hour > 23) {
+    return null;
+  }
+  return `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
+}
+
+/** "14:30" as "2:30 PM". */
+export function formatTime(time: string): string {
+  const [hour = 0, minute = 0] = time.split(":").map(Number);
+  const half = hour < 12 ? "AM" : "PM";
+  return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${half}`;
+}
+
+/**
+ * A 12-hour time box. A time is passed up as soon as what's typed reads as
+ * one, so saving straight from the box never loses it; on blur or Enter the
+ * box tidies to "2:30 PM", or goes back to its time if it isn't one.
+ */
+function TimeInput({
+  time,
+  onTime,
+  label,
+  disabled,
+}: {
+  /** "HH:mm", or "" when unset. */
+  time: string;
+  onTime: (time: string) => void;
+  label: string;
+  disabled?: boolean;
+}) {
+  // What's being typed; null shows the current time, formatted.
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = draft ?? (time ? formatTime(time) : "");
+  const invalid = draft !== null && draft.trim() !== "" && !parseTime(draft);
+
+  function type(text: string) {
+    setDraft(text);
+    const parsed = parseTime(text);
+    if (parsed && parsed !== time) onTime(parsed);
+  }
+
+  // Tidy up: the last readable time was already passed up.
+  const commit = () => setDraft(null);
+
+  return (
+    <Input
+      type="text"
+      inputMode="text"
+      autoComplete="off"
+      aria-label={label}
+      aria-invalid={invalid || undefined}
+      placeholder="2:30 PM"
+      disabled={disabled}
+      value={shown}
+      onChange={(event) => type(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event: KeyboardEvent<HTMLInputElement>) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          commit();
+        } else if (event.key === "Escape") {
+          setDraft(null);
+        }
+      }}
+      className="w-28 bg-background tabular-nums"
+    />
+  );
+}
 
 function parseDay(value: string | null) {
   return value && /^\d{4}-\d{2}-\d{2}/.test(value) ? value.slice(0, 10) : null;
@@ -193,17 +286,13 @@ export function DateTimePicker({
           else if (clearable) onChange(null);
         }}
       />
-      <Input
-        type="time"
-        aria-label={timeLabel}
+      <TimeInput
+        time={time}
+        label={timeLabel}
         disabled={disabled || !day}
-        value={time}
-        onChange={(event) => {
-          if (day && event.target.value) {
-            onChange(`${day}T${event.target.value}`);
-          }
+        onTime={(next) => {
+          if (day) onChange(`${day}T${next}`);
         }}
-        className="w-28 appearance-none bg-background [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none"
       />
       {clearable && day ? (
         <ClearButton

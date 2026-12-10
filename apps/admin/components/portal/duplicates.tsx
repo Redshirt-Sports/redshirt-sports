@@ -196,7 +196,7 @@ function History({ player }: { player: DetailPlayer }) {
                   .filter((event) => event.voidedAt === null)
                   .map((event) => (
                     <li key={event.id}>
-                      {new Date(event.occurredAt).toLocaleDateString()}{" "}
+                      {new Date(event.occurredAt).toLocaleDateString("en-US")}{" "}
                       {EVENT_LABELS[event.type] ?? event.type}
                       {event.schoolName ? `: ${event.schoolName}` : ""}
                     </li>
