@@ -1,0 +1,32 @@
+{
+  "name": "@redshirt-sports/fantasy",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./calendar": "./src/calendar.ts",
+    "./draft": "./src/draft.ts",
+    "./league": "./src/league.ts",
+    "./playoffs": "./src/playoffs.ts",
+    "./roster": "./src/roster.ts",
+    "./schedule": "./src/schedule.ts",
+    "./scoring": "./src/scoring.ts",
+    "./waivers": "./src/waivers.ts"
+  },
+  "dependencies": {
+    "@redshirt-sports/clients": "workspace:*",
+    "zod": "catalog:"
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "check:types": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "devDependencies": {
+    "@redshirt-sports/typescript-config": "workspace:*",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
