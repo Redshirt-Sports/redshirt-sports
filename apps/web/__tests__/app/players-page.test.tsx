@@ -407,6 +407,59 @@ describe("player profile page", () => {
     expect(screen.getByText("2024 cycle")).toBeInTheDocument();
   });
 
+  it("shows enrolling without a day: nobody reports one", async () => {
+    const doc = playerDoc({
+      sports: [
+        playerSport({
+          enrollments: [
+            { schoolId: "montana", startYear: 2023, endYear: 2025 },
+            { schoolId: "boise", startYear: 2026 },
+          ],
+          recruitments: [
+            recruitment({
+              status: "enrolled",
+              statusAt: "2026-01-05T17:00:00.000Z",
+              events: [
+                {
+                  id: 1,
+                  type: "entered",
+                  occurredAt: "2026-01-02T17:00:00.000Z",
+                  superseded: false,
+                },
+                {
+                  id: 2,
+                  type: "signed",
+                  occurredAt: "2026-01-05T17:00:00.000Z",
+                  schoolId: "boise",
+                  superseded: false,
+                },
+                {
+                  id: 3,
+                  type: "enrolled",
+                  occurredAt: "2026-01-05T17:00:00.000Z",
+                  schoolId: "boise",
+                  superseded: false,
+                },
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+    mockPlayer.mockResolvedValue(player(playerData({ doc })));
+    render(await content("jalen-brooks-100000"));
+    expect(
+      screen.getByText("Enrolled for the 2026 season"),
+    ).toBeInTheDocument();
+    const moveLine = (label: string) =>
+      screen
+        .getAllByText(label)
+        .map((node) => node.closest("li"))
+        .find(Boolean)!;
+    expect(moveLine("Signed")).toHaveTextContent("Jan 5, 2026");
+    expect(moveLine("Enrolled").textContent).toBe("Enrolled");
+  });
+
   it("handles a player with little on record", async () => {
     mockWire.mockResolvedValue(fakeWirePage([]));
     mockPlayer.mockResolvedValueOnce(
@@ -570,7 +623,10 @@ describe("player profile page", () => {
       ),
     );
     const enrolled = render(await content("jalen-brooks-100000"));
-    expect(screen.getByText("Enrolled Jan 5, 2026")).toBeInTheDocument();
+    // Enrolling has no reported day: the season they joined for.
+    expect(
+      screen.getByText("Enrolled for the 2026 season"),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Journey" })).toBeNull();
     enrolled.unmount();
 

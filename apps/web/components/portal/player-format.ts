@@ -22,6 +22,7 @@ import {
   formatSize,
   formatWireDate,
   groupWirePlayers,
+  highSchoolTown,
   playerName,
   playerOrigin,
   portalSportLabel,
@@ -311,7 +312,11 @@ export function moveCard(
   data: PortalPlayerData,
   recruitment: PublishedRecruitment,
 ): MoveCard {
-  const statusLine = `${STATUS_VERBS[recruitment.status]} ${formatWireDate(recruitment.statusAt)}`;
+  // Enrolling has no reported day, only the season they joined for.
+  const statusLine =
+    recruitment.status === "enrolled"
+      ? `Enrolled for the ${recruitment.cycleYear} season`
+      : `${STATUS_VERBS[recruitment.status]} ${formatWireDate(recruitment.statusAt)}`;
   if (isHighSchool(recruitment)) {
     // A recruit leaves a high school, not a college: no transfer type, and
     // a withdrawal just means uncommitted again.
@@ -388,7 +393,8 @@ interface JourneyEvent {
   id: number;
   kind: JourneyEventKind;
   label: string;
-  date: string;
+  /** Null for enrolling: nobody reports the day, only that they did. */
+  date: string | null;
   superseded: boolean;
 }
 
@@ -455,7 +461,7 @@ function journeyEvent(
       id: event.id,
       kind,
       label,
-      date: formatWireDate(event.occurredAt),
+      date: kind === "enroll" ? null : formatWireDate(event.occurredAt),
       superseded: event.superseded,
     },
   ];
@@ -593,7 +599,7 @@ export function highSchoolStop(
           .reverse()
           .flatMap((recruitment) => departureEvents(data, recruitment))
       : [];
-  const town = [doc.hometownCity, doc.hometownState].filter(Boolean).join(", ");
+  const town = highSchoolTown(doc);
   return {
     key: "high-school",
     kind: "high-school",

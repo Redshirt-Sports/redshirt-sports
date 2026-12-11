@@ -15,6 +15,7 @@ import {
   PLAYER_CLASS_CODES,
   PLAYER_ID_PROVIDERS,
   PLAYER_SUBMISSION_STATUSES,
+  PORTAL_IMPORT_BATCH_SIZE,
   parseFilmUrl,
   parsePlayerExternalId,
   RECRUITMENT_EVENT_TYPES,
@@ -36,6 +37,7 @@ import {
   getPlayerSubmission,
   getPortalPendingSummary,
   getPortalPlayer,
+  importPortalRows,
   listDuplicateCandidates,
   listHighSchools,
   listPlayerExternalIds,
@@ -43,6 +45,7 @@ import {
   listPortalPlayers,
   listPortalSports,
   listStagedRecruitments,
+  type MoveFilmOutcome,
   matchEspnIds,
   mergeHighSchools,
   mergePlayers,
@@ -51,6 +54,7 @@ import {
   previewMerge,
   previewMergeIdConflicts,
   pushPortal,
+  recordPastTransfer,
   recordRecruitmentEvent,
   recordRecruitmentEvents,
   removePlayerExternalId,
@@ -573,17 +577,23 @@ export async function createPortalPlayerAction(input: {
         actorUserId,
       });
     }
+    let filmNote = "";
     if (submissionId.data) {
-      await reviewPlayerSubmission({
+      const reviewed = await reviewPlayerSubmission({
         id: submissionId.data,
         status: "accepted",
         matchedPlayerId: player.id,
         reviewerUserId: actorUserId,
       });
+      filmNote = moveFilmNote(reviewed?.film ?? null);
       revalidatePath("/portal/submissions");
     }
     refresh(player.id);
-    return { ok: true, message: "Player saved.", playerId: player.id };
+    return {
+      ok: true,
+      message: `Player saved.${filmNote}`,
+      playerId: player.id,
+    };
   } catch (error) {
     return failure(error);
   }
@@ -947,6 +957,89 @@ export async function addPastSchool(input: {
     });
     refresh(id.data);
     return { ok: true, message: "Added.", playerId: id.data };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+// ---------- CSV import ----------
+
+const importBatchSchema = z.object({
+  rows: z.array(z.unknown()).min(1).max(PORTAL_IMPORT_BATCH_SIZE),
+  /** The first row's place in the file, so results keep their line numbers. */
+  firstLine: z.number().int().min(1),
+  allowUnlistedSchools: z.boolean().optional(),
+});
+
+/** What a batch of CSV rows would do. Writes nothing. */
+export async function previewPortalImport(input: unknown) {
+  await requireArea("portal");
+  const batch = importBatchSchema.parse(input);
+  return importPortalRows(batch.rows, { ...batch, apply: false });
+}
+
+/** Import a batch of CSV rows. Live at the next push, like any save. */
+export async function applyPortalImport(input: unknown) {
+  await requireArea("portal");
+  const batch = importBatchSchema.parse(input);
+  const results = await importPortalRows(batch.rows, {
+    ...batch,
+    apply: true,
+    actorUserId: await actorId(),
+  });
+  refresh();
+  return results;
+}
+
+/** Optional: blank means it wasn't reported. */
+const optionalOccurredAt = z.preprocess(
+  (value) => (value === "" || value === undefined ? null : value),
+  occurredAt.nullable(),
+);
+
+/** A move between two schools already in their career, from before the tracker. */
+export async function recordPastTransferAction(input: {
+  playerId: unknown;
+  toEnrollmentId: unknown;
+  enteredAt: unknown;
+  committedAt?: unknown;
+  signedAt?: unknown;
+  classAtEntry?: unknown;
+  isGradTransfer?: unknown;
+  sourceType?: unknown;
+  sourceUrl?: unknown;
+  sourceNote?: unknown;
+}): Promise<PortalActionResult> {
+  await requireArea("portal", "recruiting");
+  const id = playerId.safeParse(input.playerId);
+  if (!id.success) return invalid(id.error);
+  const transfer = sourceSchema
+    .extend({
+      toEnrollmentId: positiveId,
+      enteredAt: occurredAt,
+      committedAt: optionalOccurredAt,
+      signedAt: optionalOccurredAt,
+      classAtEntry: z
+        .enum(PLAYER_CLASS_CODES)
+        .or(z.literal(""))
+        .nullish()
+        .transform((value) => value || null),
+      isGradTransfer: z.boolean().optional(),
+    })
+    .safeParse(input);
+  if (!transfer.success) return invalid(transfer.error);
+  try {
+    const result = await recordPastTransfer({
+      ...transfer.data,
+      playerId: id.data,
+      actorUserId: await actorId(),
+    });
+    refresh(id.data);
+    return {
+      ok: true,
+      message: `Recorded in the ${result.cycleYear} cycle. Push to put it on the site.`,
+      playerId: id.data,
+    };
   } catch (error) {
     return failure(error);
   }
@@ -1383,6 +1476,16 @@ export async function acceptFilmSubmissionAction(
   }
 }
 
+/** A sentence on a reported move's film link, for the save message. */
+function moveFilmNote(film: MoveFilmOutcome | null) {
+  if (!film) return "";
+  if (film.status === "added") {
+    return " Their film link was added as Highlights: rename it on their page if needed, then push.";
+  }
+  if (film.status === "already_had") return " They already had that film link.";
+  return ` Their film link wasn't added (${film.reason}): add it on their page.`;
+}
+
 const reviewSchema = z.object({
   id: positiveId,
   status: z.enum(PLAYER_SUBMISSION_STATUSES).exclude(["new"]),
@@ -1407,7 +1510,10 @@ export async function reviewSubmission(
     });
     if (!found) return { ok: false, message: "Submission not found." };
     revalidatePath("/portal/submissions");
-    return { ok: true, message: "Saved." };
+    if (found.film && review.data.matchedPlayerId) {
+      refresh(review.data.matchedPlayerId);
+    }
+    return { ok: true, message: `Saved.${moveFilmNote(found.film)}` };
   } catch (error) {
     return failure(error);
   }

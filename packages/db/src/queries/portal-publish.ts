@@ -107,6 +107,8 @@ const playerDocSql = sql.raw(`jsonb_strip_nulls(jsonb_build_object(
   'firstName', p.first_name, 'lastName', p.last_name, 'suffix', p.suffix,
   'hometownCity', p.hometown_city, 'hometownState', p.hometown_state,
   'highSchoolName', p.high_school_name, 'hsGradYear', p.hs_grad_year,
+  'highSchoolCity', (select hs.city from public.high_schools hs where hs.id = p.high_school_id),
+  'highSchoolState', (select hs.state from public.high_schools hs where hs.id = p.high_school_id),
   'sports', coalesce((
     select jsonb_agg(jsonb_build_object(
       'sportId', ps.sport_id, 'sportSlug', sp.slug,
@@ -324,6 +326,7 @@ export async function pushPortal({
                    'firstName', p.first_name, 'lastName', p.last_name,
                    'suffix', p.suffix,
                    'highSchoolName', p.high_school_name,
+                   'highSchoolCity', hs.city, 'highSchoolState', hs.state,
                    'hometownCity', p.hometown_city,
                    'hometownState', p.hometown_state,
                    'position', ps.position, 'heightIn', ps.height_in,
@@ -338,6 +341,7 @@ export async function pushPortal({
           join public.recruitments r on r.id = e.recruitment_id
           join public.player_sports ps on ps.id = r.player_sport_id
           join public.players p on p.id = ps.player_id
+          left join public.high_schools hs on hs.id = p.high_school_id
           cross join lateral (select ${supersededSql} as superseded) s
           where ${inBatch("p.id")}
             and p.merged_into_id is null

@@ -1406,7 +1406,7 @@ describe("portal admin actions", () => {
     });
 
     it("closes a submission as accepted, rejected, or spam", async () => {
-      db.reviewPlayerSubmission.mockResolvedValue(true);
+      db.reviewPlayerSubmission.mockResolvedValue({ film: null });
       expect(
         await reviewSubmission({
           id: 7,
@@ -1423,7 +1423,7 @@ describe("portal admin actions", () => {
       expect(mockRevalidatePath).toHaveBeenCalledWith("/portal/submissions");
       // It can't be reopened as new, and it has to exist.
       expect((await reviewSubmission({ id: 7, status: "new" })).ok).toBe(false);
-      db.reviewPlayerSubmission.mockResolvedValueOnce(false);
+      db.reviewPlayerSubmission.mockResolvedValueOnce(null);
       expect(await reviewSubmission({ id: 9, status: "spam" })).toEqual({
         ok: false,
         message: "Submission not found.",
@@ -1432,6 +1432,34 @@ describe("portal admin actions", () => {
       expect((await reviewSubmission({ id: 9, status: "spam" })).ok).toBe(
         false,
       );
+    });
+
+    it("says what happened to a reported move's film link", async () => {
+      db.createPortalPlayer.mockResolvedValue({ id: 100050 });
+      db.reviewPlayerSubmission.mockResolvedValueOnce({
+        film: { status: "added" },
+      });
+      expect(
+        (await createPortalPlayerAction({ bio, entry, submissionId: 7 }))
+          .message,
+      ).toContain("film link was added as Highlights");
+      db.reviewPlayerSubmission.mockResolvedValueOnce({
+        film: {
+          status: "not_added",
+          reason: "the player has no football record",
+        },
+      });
+      expect(
+        await reviewSubmission({
+          id: 7,
+          status: "accepted",
+          matchedPlayerId: 100050,
+        }),
+      ).toEqual({
+        ok: true,
+        message:
+          "Saved. Their film link wasn't added (the player has no football record): add it on their page.",
+      });
     });
 
     it("marks the submission accepted when its player is saved", async () => {

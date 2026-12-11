@@ -126,6 +126,9 @@ export const publishedPlayerDocSchema = z.object({
   hometownCity: z.string().optional(),
   hometownState: z.string().optional(),
   highSchoolName: z.string().optional(),
+  /** Where the high school is, which isn't always the hometown. */
+  highSchoolCity: z.string().optional(),
+  highSchoolState: z.string().optional(),
   hsGradYear: z.number().optional(),
   sports: z.array(publishedPlayerSportSchema),
 });
@@ -148,6 +151,8 @@ export const publishedWireRowSchema = publishedSchoolSchema.extend({
   lastName: z.string(),
   suffix: z.string().optional(),
   highSchoolName: z.string().optional(),
+  highSchoolCity: z.string().optional(),
+  highSchoolState: z.string().optional(),
   hometownCity: z.string().optional(),
   hometownState: z.string().optional(),
   position: z.string().optional(),

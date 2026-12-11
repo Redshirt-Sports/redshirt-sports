@@ -17,6 +17,7 @@ import {
   highSchoolsTable,
   playerAuditLogTable,
   playersTable,
+  publishedPlayersTable,
 } from "../src/schema";
 import { db, resetDatabase } from "./fixtures";
 
@@ -151,15 +152,33 @@ describe("high schools", () => {
         .where(isNull(playerAuditLogTable.pushId)),
     ).toEqual([{ after: { highSchoolName: "Benedictine College Prep" } }]);
 
-    // Moving it without a rename leaves players alone.
+    // Saving it unchanged leaves players alone.
     await pushPortal({ trigger: "admin" });
+    await updateHighSchool({
+      id: school!.id,
+      name: "Benedictine College Prep",
+      city: "Richmond",
+      state: "VA",
+    });
+    expect((await player(id)).pendingSince).toBeNull();
+
+    // Moving it queues them: the push carries the school's town.
     await updateHighSchool({
       id: school!.id,
       name: "Benedictine College Prep",
       city: "Goochland",
       state: "VA",
     });
-    expect((await player(id)).pendingSince).toBeNull();
+    expect((await player(id)).pendingSince).toEqual(expect.any(Date));
+    await pushPortal({ trigger: "admin" });
+    const [published] = await db
+      .select({ doc: publishedPlayersTable.doc })
+      .from(publishedPlayersTable)
+      .where(eq(publishedPlayersTable.playerId, id));
+    expect(published?.doc).toMatchObject({
+      highSchoolCity: "Goochland",
+      highSchoolState: "VA",
+    });
   });
 
   it("merges a duplicate into the school to keep", async () => {
