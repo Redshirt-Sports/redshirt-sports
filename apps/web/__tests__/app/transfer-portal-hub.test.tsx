@@ -258,6 +258,37 @@ describe("transfer portal hub", () => {
     ).toHaveAttribute("href", "/college/football/transfer-portal");
   });
 
+  it("shows an enrolled move without a day: nobody reports one", async () => {
+    mockHub.mockResolvedValueOnce({
+      ...hub,
+      moves: [
+        {
+          sport: "football",
+          wire,
+          row: wireRow({ eventId: 5, firstName: "Eli", lastName: "Ward" }),
+        },
+        {
+          sport: "football",
+          wire,
+          row: wireRow({
+            eventId: 6,
+            firstName: "Max",
+            lastName: "Hale",
+            type: "enrolled",
+            status: "enrolled",
+            destination: { schoolId: "boise" },
+          }),
+        },
+      ],
+    });
+    render(await content());
+    const moves = screen.getByRole("region", { name: "Portal wire" });
+    const item = (name: string) =>
+      within(moves).getByRole("link", { name }).closest("li")!;
+    expect(item("Eli Ward").querySelector("time")).not.toBeNull();
+    expect(item("Max Hale").querySelector("time")).toBeNull();
+  });
+
   it("shows portal stories and describes them in JSON-LD", async () => {
     const { container } = render(await content());
     expect(mockFetch).toHaveBeenCalledWith({

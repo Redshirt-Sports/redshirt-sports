@@ -63,6 +63,9 @@ async function DeskContent({
               <Button variant="outline" render={<Link href="/portal/staged" />}>
                 Staged
               </Button>
+              <Button variant="outline" render={<Link href="/portal/import" />}>
+                Import CSV
+              </Button>
               <Button
                 variant="outline"
                 render={<Link href="/portal/submissions" />}

@@ -14,6 +14,7 @@ import {
   updateEnrollmentStartYear,
   updateRecruitmentDetails,
 } from "../src/queries/portal-admin";
+import { importPortalRows } from "../src/queries/portal-import";
 import {
   expirePendingPortalPushes,
   getPortalPendingSummary,
@@ -25,7 +26,9 @@ import {
   enterStagedRecruitment,
   getRecruitmentEvents,
   openRecruitment,
+  recordPastTransfer,
   recordRecruitmentEvent,
+  stageEnteredRecruitment,
   voidRecruitmentEvent,
 } from "../src/queries/recruitments";
 import {
@@ -739,6 +742,178 @@ describe("staged entries", () => {
       move(recruitment.id, "committed", 3, school.idaho),
     ).rejects.toMatchObject({ code: "invalid_transition" });
   });
+
+  it("switches an entered player back to announced, keeping the history", async () => {
+    const player = await newPlayer();
+    const { recruitment } = await enter(player.id, { enteredAt: day(2) });
+    await pushPortal({ trigger: "admin" });
+
+    const { recruitment: staged } = await stageEnteredRecruitment({
+      recruitmentId: recruitment.id,
+    });
+    expect(staged).toMatchObject({ status: "announced", enteredAt: null });
+    const events = await getRecruitmentEvents(recruitment.id);
+    expect(
+      events.map((event) => [event.type, event.voidedAt !== null]),
+    ).toEqual([
+      ["entered", true],
+      ["announced", false],
+    ]);
+    expect(events[1]).toMatchObject({
+      occurredAt: day(2),
+      sourceType: "social",
+    });
+
+    await pushPortal({ trigger: "admin" });
+    expect((await wireRows(player.id)).map((row) => row.type)).toEqual([
+      "announced",
+    ]);
+    // Already announced, or anything after entering: refused.
+    await expect(
+      stageEnteredRecruitment({ recruitmentId: recruitment.id }),
+    ).rejects.toMatchObject({ code: "invalid_transition" });
+    const other = await newPlayer("Marcus", "Hill");
+    const { recruitment: moved } = await enter(other.id);
+    await move(moved.id, "offered", 3, school.idaho);
+    await expect(
+      stageEnteredRecruitment({ recruitmentId: moved.id }),
+    ).rejects.toMatchObject({ code: "invalid_transition" });
+  });
+});
+
+describe("recordPastTransfer", () => {
+  /** Idaho 2023–24, then Montana 2025–, with no transfer on file between them. */
+  async function careerWithoutTransfer() {
+    const player = await newPlayer();
+    await enter(player.id, { staged: true, enteredAt: day(5, 2026) });
+    await addPastEnrollment({
+      playerId: player.id,
+      sportId,
+      schoolId: school.idaho,
+      schoolName: null,
+      startYear: 2023,
+      endYear: 2024,
+    });
+    const career = await db
+      .select()
+      .from(playerEnrollmentsTable)
+      .orderBy(asc(playerEnrollmentsTable.startYear));
+    return { player, idaho: career[0]!, montana: career[1]! };
+  }
+
+  it("records a closed transfer between two schools and publishes it", async () => {
+    const { player, idaho, montana } = await careerWithoutTransfer();
+    const result = await recordPastTransfer({
+      playerId: player.id,
+      toEnrollmentId: montana.id,
+      enteredAt: day(5, 2024),
+      committedAt: day(20, 2024),
+      classAtEntry: "SO",
+      sourceType: "school",
+    });
+    expect(result.cycleYear).toBe(2025);
+
+    const [transfer] = await db
+      .select()
+      .from(recruitmentsTable)
+      .where(eq(recruitmentsTable.cycleYear, 2025));
+    expect(transfer).toMatchObject({
+      kind: "transfer",
+      status: "enrolled",
+      originEnrollmentId: idaho.id,
+      originSchoolId: school.idaho,
+      destinationSchoolId: school.montana,
+      enteredAt: day(5, 2024),
+      // Enrolled has no day of its own: it's filed at the last move.
+      closedAt: day(20, 2024),
+      classAtEntry: "SO",
+    });
+    const [linked] = await db
+      .select({ via: playerEnrollmentsTable.viaRecruitmentId })
+      .from(playerEnrollmentsTable)
+      .where(eq(playerEnrollmentsTable.id, montana.id));
+    expect(linked!.via).toBe(transfer!.id);
+    // The staged 2027 entry is untouched and still the open one.
+    const open = await db
+      .select({ status: recruitmentsTable.status })
+      .from(recruitmentsTable)
+      .where(isNull(recruitmentsTable.closedAt));
+    expect(open).toEqual([{ status: "announced" }]);
+
+    await pushPortal({ trigger: "admin" });
+    const doc = publishedPlayerDocSchema.parse(
+      (await publishedPlayer(player.id))!.doc,
+    );
+    expect(doc.sports[0]!.recruitments.map((row) => row.status)).toEqual([
+      "announced",
+      "enrolled",
+    ]);
+    expect(
+      (await wireRows(player.id)).map((row) => [row.cycleYear, row.type]),
+    ).toEqual([
+      [2025, "entered"],
+      [2025, "committed"],
+      [2025, "enrolled"],
+      [2027, "announced"],
+    ]);
+  });
+
+  it("refuses a recorded move, a missing earlier school, and dates out of order", async () => {
+    const { player, idaho, montana } = await careerWithoutTransfer();
+    const base = {
+      playerId: player.id,
+      toEnrollmentId: montana.id,
+      enteredAt: day(5, 2024),
+    };
+    await expect(
+      recordPastTransfer({ ...base, signedAt: day(1, 2024) }),
+    ).rejects.toMatchObject({ code: "invalid_transition" });
+    await expect(
+      recordPastTransfer({ ...base, toEnrollmentId: idaho.id }),
+    ).rejects.toMatchObject({ code: "enrollment_not_found" });
+    const other = await newPlayer("Marcus", "Hill");
+    await expect(
+      recordPastTransfer({ ...base, playerId: other.id }),
+    ).rejects.toMatchObject({ code: "enrollment_not_found" });
+
+    await recordPastTransfer(base);
+    await expect(recordPastTransfer(base)).rejects.toMatchObject({
+      code: "transfer_exists",
+    });
+  });
+});
+
+describe("enrolled", () => {
+  it("is a yes, filed at the entry's last move whatever date is sent", async () => {
+    const player = await newPlayer();
+    const { recruitment } = await enter(player.id);
+    await move(recruitment.id, "committed", 5, school.boiseState);
+    await move(recruitment.id, "signed", 9, school.boiseState);
+    // An editor marks it weeks later; the date they send is ignored.
+    await move(recruitment.id, "enrolled", 28, school.boiseState);
+    const events = await getRecruitmentEvents(recruitment.id);
+    expect(events.at(-1)).toMatchObject({
+      type: "enrolled",
+      occurredAt: day(9),
+    });
+    const [row] = await db
+      .select({
+        status: recruitmentsTable.status,
+        closedAt: recruitmentsTable.closedAt,
+      })
+      .from(recruitmentsTable)
+      .where(eq(recruitmentsTable.id, recruitment.id));
+    expect(row).toEqual({ status: "enrolled", closedAt: day(9) });
+
+    // It sorts right after the signing on the wire.
+    await pushPortal({ trigger: "admin" });
+    expect((await wireRows(player.id)).map((each) => each.type)).toEqual([
+      "entered",
+      "committed",
+      "signed",
+      "enrolled",
+    ]);
+  });
 });
 
 describe("push and save locking", () => {
@@ -818,5 +993,132 @@ describe("expirePendingPortalPushes", () => {
       expired: 0,
       failed: [],
     });
+  });
+});
+
+describe("importPortalRows", () => {
+  const row = (overrides: Record<string, unknown> = {}) => ({
+    sport: "football",
+    cycleYear: 2027,
+    firstName: "Jalen",
+    lastName: "Brooks",
+    enteredAt: "2026-12-02T15:00:00.000Z",
+    origin: "Montana",
+    originStartYear: 2026,
+    classAtEntry: "JR",
+    sourceType: "social",
+    ...overrides,
+  });
+  const outcomes = (results: Array<{ outcome: string }>) =>
+    results.map((result) => result.outcome);
+
+  it("previews without writing, then imports, and a re-run changes nothing", async () => {
+    const rows = [row(), row({ firstName: "Marcus", lastName: "Sample" })];
+    expect(outcomes(await importPortalRows(rows, { apply: false }))).toEqual([
+      "created",
+      "created",
+    ]);
+    expect(await db.select().from(playersTable)).toHaveLength(0);
+
+    const imported = await importPortalRows(rows, { apply: true });
+    expect(outcomes(imported)).toEqual(["created", "created"]);
+    expect(imported[0]!.playerId).toBeDefined();
+    const players = await db
+      .select({ pendingSince: playersTable.pendingSince })
+      .from(playersTable);
+    expect(players.every((player) => player.pendingSince !== null)).toBe(true);
+
+    expect(outcomes(await importPortalRows(rows, { apply: true }))).toEqual([
+      "unchanged",
+      "unchanged",
+    ]);
+    expect(await db.select().from(playersTable)).toHaveLength(2);
+  });
+
+  it("adds later moves, and switches an entered player to announced", async () => {
+    await importPortalRows([row(), row({ firstName: "Marcus" })], {
+      apply: true,
+    });
+    const results = await importPortalRows(
+      [
+        row({
+          events: [
+            {
+              type: "committed",
+              occurredAt: "2026-12-05T15:00:00.000Z",
+              school: "Boise State",
+            },
+          ],
+        }),
+        row({ firstName: "Marcus", status: "announced" }),
+      ],
+      { apply: true },
+    );
+    expect(outcomes(results)).toEqual(["updated", "staged"]);
+    const statuses = await db
+      .select({ status: recruitmentsTable.status })
+      .from(recruitmentsTable)
+      .orderBy(asc(recruitmentsTable.id));
+    expect(statuses.map((each) => each.status)).toEqual([
+      "committed",
+      "announced",
+    ]);
+  });
+
+  it("skips bad rows, unknown schools and namesakes elsewhere, and keeps going", async () => {
+    const someone = await newPlayer();
+    await enter(someone.id, { origin: { schoolId: school.idaho } });
+    const results = await importPortalRows(
+      [
+        row({ enteredAt: "next Tuesday" }),
+        row({ origin: "Nowhere Tech" }),
+        row(),
+        row({ newPlayer: true }),
+      ],
+      { apply: true, firstLine: 10 },
+    );
+    expect(results.map((result) => [result.line, result.outcome])).toEqual([
+      [10, "skipped"],
+      [11, "skipped"],
+      [12, "skipped"],
+      [13, "created"],
+    ]);
+    expect(results[0]!.note).toContain("enteredAt");
+    expect(results[1]!.note).toContain("Nowhere Tech");
+    expect(results[2]!.note).toContain(String(someone.id));
+  });
+
+  it("records an earlier transfer, adding the school they left", async () => {
+    const [result] = await importPortalRows(
+      [
+        row({
+          pastTransfers: [
+            {
+              from: "Idaho",
+              fromStartYear: 2023,
+              enteredAt: "2025-12-08T15:00:00.000Z",
+              signedAt: "2025-12-20T15:00:00.000Z",
+            },
+          ],
+        }),
+      ],
+      { apply: true },
+    );
+    expect(result!.outcome).toBe("created");
+    expect(result!.past).toEqual([
+      { outcome: "recorded", note: "Idaho → origin: the 2026 transfer" },
+    ]);
+    const career = await db
+      .select({
+        schoolId: playerEnrollmentsTable.schoolId,
+        viaRecruitmentId: playerEnrollmentsTable.viaRecruitmentId,
+      })
+      .from(playerEnrollmentsTable)
+      .orderBy(asc(playerEnrollmentsTable.startYear));
+    expect(career.map((stint) => stint.schoolId)).toEqual([
+      school.idaho,
+      school.montana,
+    ]);
+    expect(career[1]!.viaRecruitmentId).not.toBeNull();
   });
 });

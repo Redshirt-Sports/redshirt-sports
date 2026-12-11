@@ -37,7 +37,7 @@ function matches(row: Staged, query: string) {
 }
 
 const shortDate = (date: Date | string) =>
-  new Date(date).toLocaleDateString(undefined, {
+  new Date(date).toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
   });

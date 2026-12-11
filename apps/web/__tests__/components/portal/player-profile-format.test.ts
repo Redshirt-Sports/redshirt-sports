@@ -264,6 +264,20 @@ describe("journey", () => {
     ).toMatchObject({ line: "high school", years: null });
     expect(highSchoolStop(playerDoc({ highSchoolName: undefined }))).toBeNull();
   });
+
+  it("places the high school in its own town when we know it", () => {
+    expect(
+      highSchoolStop(
+        playerDoc({
+          highSchoolName: "Mt. Lebanon",
+          highSchoolCity: "Pittsburgh",
+          highSchoolState: "PA",
+          hometownCity: "Lotzwil",
+          hometownState: "Switzerland",
+        }),
+      ),
+    ).toMatchObject({ line: "Pittsburgh, PA · high school" });
+  });
 });
 
 describe("offers and reported interest", () => {

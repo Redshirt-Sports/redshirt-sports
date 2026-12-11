@@ -233,14 +233,17 @@ function PlayerRow({
         >
           {TRACKER_COPY[kind].statusLabels[row.status]}
         </span>
-        <span className="text-muted-foreground tabular text-[11px]">
-          <span className="@min-[40rem]/portal:hidden">
-            {formatWireDate(row.occurredAt, true)}
+        {/* Enrolling has no reported day: its stored time only orders it. */}
+        {row.type === "enrolled" ? null : (
+          <span className="text-muted-foreground tabular text-[11px]">
+            <span className="@min-[40rem]/portal:hidden">
+              {formatWireDate(row.occurredAt, true)}
+            </span>
+            <span className="hidden @min-[40rem]/portal:inline">
+              {formatWireDate(row.occurredAt)}
+            </span>
           </span>
-          <span className="hidden @min-[40rem]/portal:inline">
-            {formatWireDate(row.occurredAt)}
-          </span>
-        </span>
+        )}
       </div>
 
       <div className="min-w-0 [grid-area:chain]">

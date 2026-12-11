@@ -216,14 +216,43 @@ export function schoolView(
   };
 }
 
-/** "Sentinel (Missoula, MT)", "Missoula, MT", "Sentinel", or null. */
-export function playerOrigin(
-  row: Pick<
-    PublishedWireRow,
-    "highSchoolName" | "hometownCity" | "hometownState"
-  >,
-) {
-  const town = [row.hometownCity, row.hometownState].filter(Boolean).join(", ");
+/** "Missoula, MT", or "" when neither part is known. */
+export const placeName = (city?: string, state?: string) =>
+  [city, state].filter(Boolean).join(", ");
+
+type OriginFields = Pick<
+  PublishedWireRow,
+  | "highSchoolName"
+  | "highSchoolCity"
+  | "highSchoolState"
+  | "hometownCity"
+  | "hometownState"
+>;
+
+/**
+ * Where the high school is: its own town, or the hometown when the list
+ * doesn't say (most players stay home for high school).
+ */
+export function highSchoolTown(row: OriginFields) {
+  return (
+    placeName(row.highSchoolCity, row.highSchoolState) ||
+    placeName(row.hometownCity, row.hometownState)
+  );
+}
+
+/**
+ * "Sentinel (Missoula, MT)", "Missoula, MT", "Sentinel", or null. A player who
+ * grew up somewhere other than where the high school is reads as their
+ * hometown alone: "Mt. Lebanon (Lotzwil, Switzerland)" would put the school
+ * in the wrong country.
+ */
+export function playerOrigin(row: OriginFields) {
+  const home = placeName(row.hometownCity, row.hometownState);
+  const school = placeName(row.highSchoolCity, row.highSchoolState);
+  if (home && school && home.toLowerCase() !== school.toLowerCase()) {
+    return home;
+  }
+  const town = highSchoolTown(row);
   if (row.highSchoolName && town) return `${row.highSchoolName} (${town})`;
   return row.highSchoolName ?? (town || null);
 }
