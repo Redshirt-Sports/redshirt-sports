@@ -494,7 +494,7 @@ describe("pushPortal", () => {
 
   it("adds past schools before the one they left, and publishes the path", async () => {
     const player = await newPlayer();
-    const recruitment = await enter(player.id); // Montana, 2025–
+    const { recruitment } = await enter(player.id); // Montana, 2025–
     const base = {
       playerId: player.id,
       sportId,
