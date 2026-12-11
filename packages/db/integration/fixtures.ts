@@ -12,7 +12,9 @@ import {
   seasonsTable,
   seasonTypesTable,
   sportsTable,
+  staffRolesTable,
   usersTable,
+  votersTable,
   weeksTable,
 } from "../src/schema";
 import { assertIntegrationDatabaseUrl } from "./database-url";
@@ -104,23 +106,47 @@ export async function createPollWeekFixture({ weekCount = 1 } = {}) {
 /** A credentialed voter assigned to the fixture's poll. */
 export async function createVoter(
   fixture: PollWeekFixture,
-  overrides: Partial<typeof usersTable.$inferInsert> = {},
+  overrides: {
+    firstName?: string;
+    lastName?: string;
+    organization?: string;
+    /** Staff access on top of voting, as some voters have. */
+    isAdmin?: boolean;
+    roles?: string[];
+  } = {},
 ) {
+  const {
+    organization = "Test Org",
+    isAdmin,
+    roles = [],
+    ...names
+  } = overrides;
   const [user] = await db
     .insert(usersTable)
     .values({
       id: `user_${randomUUID()}`,
       firstName: "Test",
       lastName: "Voter",
-      organization: "Test Org",
-      isVoter: true,
-      ...overrides,
+      ...names,
     })
-    .returning();
+    .returning({
+      id: usersTable.id,
+      firstName: usersTable.firstName,
+      lastName: usersTable.lastName,
+    });
+  await db
+    .insert(votersTable)
+    .values({ userId: user!.id, organization, active: true });
+  const staff = [...roles, ...(isAdmin ? ["admin"] : [])];
+  if (staff.length > 0) {
+    await db
+      .insert(staffRolesTable)
+      .values(staff.map((role) => ({ userId: user!.id, role })));
+  }
   await db
     .insert(pollVotersTable)
     .values({ pollId: fixture.pollId, userId: user!.id });
-  return user!;
+  return { ...user!, organization };
 }
 
 /** A full Top 25 ballot; `offset` rotates the order so ballots differ. */

@@ -18,7 +18,8 @@
     "db:sync-from-prod": "tsx cli/db-sync-from-prod.ts",
     "team-ids": "tsx cli/team-ids.mts",
     "ratings": "tsx cli/ratings.mts",
-    "ratings:calibrate": "tsx cli/ratings-calibrate.mts"
+    "ratings:calibrate": "tsx cli/ratings-calibrate.mts",
+    "fantasy": "tsx cli/fantasy.mts"
   },
   "exports": {
     "./client": "./src/client.ts",
@@ -39,10 +40,12 @@
     "./ratings/engine": "./src/ratings/engine/index.ts",
     "./ratings/segments": "./src/ratings/segments.ts",
     "./portal": "./src/portal/index.ts",
-    "./portal/cache-tags": "./src/portal/cache-tags.ts"
+    "./portal/cache-tags": "./src/portal/cache-tags.ts",
+    "./fantasy": "./src/fantasy/index.ts"
   },
   "dependencies": {
     "@redshirt-sports/clients": "workspace:*",
+    "@redshirt-sports/fantasy": "workspace:*",
     "@t3-oss/env-nextjs": "^0.13.11",
     "drizzle-orm": "catalog:",
     "postgres": "^4.1.1",

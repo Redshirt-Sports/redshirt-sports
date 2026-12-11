@@ -73,6 +73,15 @@ export function scopedTables(sinceInput: number): ScopedTable[] {
     { table: "bracket_editions", where: `season_id in (${seasons(since)})` },
     { table: "bracket_slots", where: `edition_id in (${editions(since)})` },
     { table: "bracket_games", where: `edition_id in (${editions(since)})` },
+    // The stats layer grows every week of every season; athletes are reference data.
+    {
+      table: "athlete_game_stats",
+      where: `game_id in (select id from public.games where season_id in (${seasons(since)}))`,
+    },
+    {
+      table: "athlete_week_points",
+      where: `fantasy_week_id in (select id from public.fantasy_weeks where season_id in (${seasons(since)}))`,
+    },
   ];
 }
 
