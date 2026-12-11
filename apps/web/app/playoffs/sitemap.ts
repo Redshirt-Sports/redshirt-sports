@@ -38,7 +38,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   };
 
-  for (const edition of await getCachedAllPublishedBrackets()) {
+  const editions = await getCachedAllPublishedBrackets();
+  // The newest season's page names the landing page as canonical; list only
+  // the landing page for it.
+  const newestSeason = new Map<string, number>();
+  for (const edition of editions) {
+    const key = `${edition.sportSlug}/${edition.divisionSlug}`;
+    newestSeason.set(key, Math.max(newestSeason.get(key) ?? 0, edition.year));
+  }
+
+  for (const edition of editions) {
     // Bracket pages live under a division; a division-less format has none.
     if (!edition.divisionSlug) continue;
     const paths = bracketPaths(edition.sportSlug, edition.divisionSlug);
@@ -50,7 +59,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly",
       priority: 0.5,
     });
-    add(paths.season(edition.year), date, { priority: 0.7 });
+    const key = `${edition.sportSlug}/${edition.divisionSlug}`;
+    if (edition.year !== newestSeason.get(key)) {
+      add(paths.season(edition.year), date, { priority: 0.7 });
+    }
     if (edition.kind === "projection") {
       add(bracketEditionPath(edition), date, { priority: 0.6 });
     }

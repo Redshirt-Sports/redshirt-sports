@@ -32,7 +32,7 @@ import {
 } from "@/components/portal/wire-format";
 import { absoluteUrl } from "@/lib/page-json-ld";
 import { portalWirePath } from "@/lib/portal-data";
-import { sportNavLabel } from "@/lib/sport-nav";
+import { sportHubPath, sportNavLabel } from "@/lib/sport-nav";
 
 export type PlayerSport = PublishedPlayerDoc["sports"][number];
 export type PlayerEvent = PublishedRecruitment["events"][number];
@@ -1117,6 +1117,41 @@ export function playerVisits(
 }
 
 /** `/players/<slug>-<id>/schools` and `/visits`. */
+/**
+ * The profile's breadcrumb trail, Home to the player. A recruit's runs
+ * through the recruiting tracker; a transfer's through the sport to its
+ * portal tracker. Subpages add their own page on the end.
+ */
+export function playerBreadcrumbs(
+  doc: PortalPlayerData["doc"],
+): { name: string; path: string }[] {
+  const [primary] = sportsByActivity(doc);
+  const latest = primary?.recruitments[0];
+  return [
+    { name: "Home", path: "/" },
+    ...(!primary
+      ? []
+      : isHighSchool(latest)
+        ? [
+            {
+              name: "Recruiting",
+              path: portalWirePath(primary.sportSlug, undefined, "high_school"),
+            },
+          ]
+        : [
+            {
+              name: sportNavLabel(primary.sportSlug, primary.sportSlug),
+              path: sportHubPath(primary.sportSlug),
+            },
+            {
+              name: "Transfer Portal",
+              path: portalWirePath(primary.sportSlug),
+            },
+          ]),
+    { name: playerFullName(doc), path: playerPath(doc) },
+  ];
+}
+
 export function playerSubpagePath(
   doc: { id: number; slug: string },
   page: "schools" | "visits",

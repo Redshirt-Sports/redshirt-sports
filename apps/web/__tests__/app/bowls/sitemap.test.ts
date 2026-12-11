@@ -21,7 +21,7 @@ import sitemap from "@/app/bowls/sitemap";
 const base = "https://www.redshirtsports.com/college/football/bowls";
 
 describe("bowls sitemap", () => {
-  it("lists the landing page, seasons and each writer's weeks, newest date wins", async () => {
+  it("lists the landing page, past seasons and each writer's weeks, newest date wins", async () => {
     data.getBowlAuthors.mockResolvedValue(new Map([[jane.id, jane]]));
     data.getCachedAllPublishedBowls.mockResolvedValue([
       bowlSummary({ updatedAt: new Date("2026-12-02T00:00:00Z") }),
@@ -64,11 +64,7 @@ describe("bowls sitemap", () => {
         lastModified: new Date("2026-12-07T00:00:00Z"),
         priority: 0.8,
       },
-      {
-        url: `${base}/2026`,
-        lastModified: new Date("2026-12-07T00:00:00Z"),
-        priority: 0.7,
-      },
+      // 2026 is the newest season: its page's canonical is the landing page.
       {
         url: `${base}/2025`,
         lastModified: new Date("2025-12-01T00:00:00Z"),

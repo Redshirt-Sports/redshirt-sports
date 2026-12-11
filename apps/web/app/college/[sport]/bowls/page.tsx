@@ -3,11 +3,13 @@ import { Suspense } from "react";
 
 import { BowlPageView } from "@/components/bowls/bowl-page-view";
 import { BowlSkeleton } from "@/components/bowls/bowl-skeleton";
+import { JsonLdScript } from "@/components/json-ld";
 import {
   bowlDescription,
   bowlTitle,
   loadLatestBowlPage,
 } from "@/lib/bowl-data";
+import { bowlPageJsonLd } from "@/lib/bowl-json-ld";
 import {
   fetchGlobalSeoSettings,
   getPageMetadata,
@@ -40,7 +42,15 @@ async function LatestBowls({ params }: { params: Params }) {
     loadLatestBowlPage({ sport }),
     fetchGlobalSeoSettings(),
   ]);
-  return <BowlPageView model={model} logo={settings?.footerLogo} />;
+  return (
+    <>
+      <JsonLdScript
+        id={`bowls-${sport}`}
+        data={bowlPageJsonLd(model.edition, `/college/${sport}/bowls`)}
+      />
+      <BowlPageView model={model} logo={settings?.footerLogo} />
+    </>
+  );
 }
 
 export default function LatestBowlsPage({ params }: { params: Params }) {
