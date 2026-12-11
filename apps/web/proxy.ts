@@ -1,12 +1,15 @@
 import { authMiddleware } from "@redshirt-sports/auth/proxy";
 import { parsePlayerSlugId, playerPath } from "@redshirt-sports/db/portal";
 import { getPublishedPlayerAddress } from "@redshirt-sports/db/queries";
+import { client } from "@redshirt-sports/sanity/client";
+import { queryPostSlugExists } from "@redshirt-sports/sanity/queries";
 import {
   type NextFetchEvent,
   type NextRequest,
   NextResponse,
 } from "next/server";
 
+import { createArticleSlugCache } from "@/lib/article-slug-cache";
 import {
   createPlayerAddressCache,
   type PlayerAddress,
@@ -107,18 +110,107 @@ export async function handlePlayerProxy(req: NextRequest) {
   return NextResponse.next();
 }
 
+/**
+ * Top-level paths that are routes of their own, not articles. A test
+ * checks this against `app/`, so a new top-level route can't be 404'd.
+ */
+export const TOP_LEVEL_ROUTES = new Set([
+  "about",
+  "admin",
+  "api",
+  "bowls",
+  "college",
+  "contact",
+  "legal",
+  "onboarding",
+  "people",
+  "players",
+  "playoffs",
+  "rankings",
+  "ratings",
+  "search",
+  "sign-in",
+  "sign-up",
+  "transfer-portal",
+  "vote",
+]);
+
+/** Auth's own top-level paths; they go to Clerk, not the article check. */
+const AUTH_TOP_LEVEL = new Set(["admin", "onboarding", "vote"]);
+
+/** The one segment of `/<slug>`, or null for any other path. */
+function topLevelSegment(pathname: string): string | null {
+  const match = /^\/([^/]+)\/?$/.exec(pathname);
+  return match?.[1] ?? null;
+}
+
+const articleExists = createArticleSlugCache((slug) =>
+  client
+    .withConfig({ useCdn: true, stega: false })
+    .fetch(queryPostSlugExists, { slug }),
+);
+
+/**
+ * `/<slug>`: an article that doesn't exist is a real 404. With Cache
+ * Components the page's own `notFound()` comes after the shell has
+ * streamed, so it can only answer 200 with a noindex tag.
+ *
+ * Passes through: other top-level routes, files (anything with a dot),
+ * Next's own paths, draft mode (Studio previews unpublished drafts), and
+ * a failed lookup, where the page's own check is the fallback.
+ */
+export async function handleArticleProxy(req: NextRequest) {
+  const segment = topLevelSegment(req.nextUrl.pathname);
+  if (
+    !segment ||
+    TOP_LEVEL_ROUTES.has(segment) ||
+    segment.includes(".") ||
+    segment.startsWith("_") ||
+    req.cookies.has("__prerender_bypass")
+  ) {
+    return NextResponse.next();
+  }
+
+  let slug: string;
+  try {
+    slug = decodeURIComponent(segment);
+  } catch {
+    // Malformed percent-encoding can't be any article's slug. A plain 404:
+    // Next can't decode this URL to render even the not-found page.
+    return new NextResponse("Not Found", { status: 404 });
+  }
+
+  let exists: boolean;
+  try {
+    exists = await articleExists(slug);
+  } catch (error) {
+    console.warn("Article proxy lookup failed; passing through", error);
+    return NextResponse.next();
+  }
+  return exists ? NextResponse.next() : notFoundResponse(req);
+}
+
 const authProxy = authMiddleware(handleAuthProxy);
 
-/** Player URLs skip Clerk entirely; everything else matched is auth. */
+/**
+ * Player URLs and article URLs skip Clerk entirely; everything else
+ * matched is auth.
+ */
 export default function proxy(req: NextRequest, event: NextFetchEvent) {
-  if (req.nextUrl.pathname.startsWith(PLAYERS_PREFIX)) {
+  const { pathname } = req.nextUrl;
+  if (pathname.startsWith(PLAYERS_PREFIX)) {
     return handlePlayerProxy(req);
+  }
+  const segment = topLevelSegment(pathname);
+  if (segment && !AUTH_TOP_LEVEL.has(segment)) {
+    return handleArticleProxy(req);
   }
   return authProxy(req, event);
 }
 
 export const config = {
   matcher: [
+    "/:slug",
     "/players/:slugId",
     "/admin/:path*",
     "/vote/:path*",
