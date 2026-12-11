@@ -1,6 +1,6 @@
 {
-  "id": "e2341307-ea40-4f13-95f0-d2e976e717e0",
-  "prevId": "0d54acb3-9730-4619-a50c-dcdeec78bdbc",
+  "id": "0d54acb3-9730-4619-a50c-dcdeec78bdbc",
+  "prevId": "4fcc5e99-2f60-4c45-98fd-99c229064ae4",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -795,10 +795,10 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "ballots_user_id_users_id_fk": {
-          "name": "ballots_user_id_users_id_fk",
+        "ballots_user_id_users_table_id_fk": {
+          "name": "ballots_user_id_users_table_id_fk",
           "tableFrom": "ballots",
-          "tableTo": "users",
+          "tableTo": "users_table",
           "columnsFrom": [
             "user_id"
           ],
@@ -1187,10 +1187,10 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "bowl_projections_created_by_user_id_users_id_fk": {
-          "name": "bowl_projections_created_by_user_id_users_id_fk",
+        "bowl_projections_created_by_user_id_users_table_id_fk": {
+          "name": "bowl_projections_created_by_user_id_users_table_id_fk",
           "tableFrom": "bowl_projections",
-          "tableTo": "users",
+          "tableTo": "users_table",
           "columnsFrom": [
             "created_by_user_id"
           ],
@@ -1200,10 +1200,10 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "bowl_projections_published_by_user_id_users_id_fk": {
-          "name": "bowl_projections_published_by_user_id_users_id_fk",
+        "bowl_projections_published_by_user_id_users_table_id_fk": {
+          "name": "bowl_projections_published_by_user_id_users_table_id_fk",
           "tableFrom": "bowl_projections",
-          "tableTo": "users",
+          "tableTo": "users_table",
           "columnsFrom": [
             "published_by_user_id"
           ],
@@ -1556,10 +1556,10 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "bracket_editions_published_by_user_id_users_id_fk": {
-          "name": "bracket_editions_published_by_user_id_users_id_fk",
+        "bracket_editions_published_by_user_id_users_table_id_fk": {
+          "name": "bracket_editions_published_by_user_id_users_table_id_fk",
           "tableFrom": "bracket_editions",
-          "tableTo": "users",
+          "tableTo": "users_table",
           "columnsFrom": [
             "published_by_user_id"
           ],
@@ -2617,10 +2617,10 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "fantasy_leagues_commissioner_user_id_users_id_fk": {
-          "name": "fantasy_leagues_commissioner_user_id_users_id_fk",
+        "fantasy_leagues_commissioner_user_id_users_table_id_fk": {
+          "name": "fantasy_leagues_commissioner_user_id_users_table_id_fk",
           "tableFrom": "fantasy_leagues",
-          "tableTo": "users",
+          "tableTo": "users_table",
           "columnsFrom": [
             "commissioner_user_id"
           ],
@@ -3204,10 +3204,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "fantasy_teams_user_id_users_id_fk": {
-          "name": "fantasy_teams_user_id_users_id_fk",
+        "fantasy_teams_user_id_users_table_id_fk": {
+          "name": "fantasy_teams_user_id_users_table_id_fk",
           "tableFrom": "fantasy_teams",
-          "tableTo": "users",
+          "tableTo": "users_table",
           "columnsFrom": [
             "user_id"
           ],
@@ -3918,10 +3918,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "player_audit_log_actor_user_id_users_id_fk": {
-          "name": "player_audit_log_actor_user_id_users_id_fk",
+        "player_audit_log_actor_user_id_users_table_id_fk": {
+          "name": "player_audit_log_actor_user_id_users_table_id_fk",
           "tableFrom": "player_audit_log",
-          "tableTo": "users",
+          "tableTo": "users_table",
           "columnsFrom": [
             "actor_user_id"
           ],
@@ -4057,10 +4057,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "player_duplicate_dismissals_dismissed_by_user_id_users_id_fk": {
-          "name": "player_duplicate_dismissals_dismissed_by_user_id_users_id_fk",
+        "player_duplicate_dismissals_dismissed_by_user_id_users_table_id_fk": {
+          "name": "player_duplicate_dismissals_dismissed_by_user_id_users_table_id_fk",
           "tableFrom": "player_duplicate_dismissals",
-          "tableTo": "users",
+          "tableTo": "users_table",
           "columnsFrom": [
             "dismissed_by_user_id"
           ],
@@ -4473,10 +4473,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "player_external_ids_created_by_user_id_users_id_fk": {
-          "name": "player_external_ids_created_by_user_id_users_id_fk",
+        "player_external_ids_created_by_user_id_users_table_id_fk": {
+          "name": "player_external_ids_created_by_user_id_users_table_id_fk",
           "tableFrom": "player_external_ids",
-          "tableTo": "users",
+          "tableTo": "users_table",
           "columnsFrom": [
             "created_by_user_id"
           ],
@@ -4628,10 +4628,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "player_film_created_by_user_id_users_id_fk": {
-          "name": "player_film_created_by_user_id_users_id_fk",
+        "player_film_created_by_user_id_users_table_id_fk": {
+          "name": "player_film_created_by_user_id_users_table_id_fk",
           "tableFrom": "player_film",
-          "tableTo": "users",
+          "tableTo": "users_table",
           "columnsFrom": [
             "created_by_user_id"
           ],
@@ -4977,10 +4977,10 @@
           "onDelete": "set null",
           "onUpdate": "no action"
         },
-        "player_submissions_reviewed_by_user_id_users_id_fk": {
-          "name": "player_submissions_reviewed_by_user_id_users_id_fk",
+        "player_submissions_reviewed_by_user_id_users_table_id_fk": {
+          "name": "player_submissions_reviewed_by_user_id_users_table_id_fk",
           "tableFrom": "player_submissions",
-          "tableTo": "users",
+          "tableTo": "users_table",
           "columnsFrom": [
             "reviewed_by_user_id"
           ],
@@ -5355,10 +5355,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "poll_missed_ballots_user_id_users_id_fk": {
-          "name": "poll_missed_ballots_user_id_users_id_fk",
+        "poll_missed_ballots_user_id_users_table_id_fk": {
+          "name": "poll_missed_ballots_user_id_users_table_id_fk",
           "tableFrom": "poll_missed_ballots",
-          "tableTo": "users",
+          "tableTo": "users_table",
           "columnsFrom": [
             "user_id"
           ],
@@ -5697,10 +5697,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "poll_voters_user_id_users_id_fk": {
-          "name": "poll_voters_user_id_users_id_fk",
+        "poll_voters_user_id_users_table_id_fk": {
+          "name": "poll_voters_user_id_users_table_id_fk",
           "tableFrom": "poll_voters",
-          "tableTo": "users",
+          "tableTo": "users_table",
           "columnsFrom": [
             "user_id"
           ],
@@ -5964,10 +5964,10 @@
         }
       },
       "foreignKeys": {
-        "portal_pushes_actor_user_id_users_id_fk": {
-          "name": "portal_pushes_actor_user_id_users_id_fk",
+        "portal_pushes_actor_user_id_users_table_id_fk": {
+          "name": "portal_pushes_actor_user_id_users_table_id_fk",
           "tableFrom": "portal_pushes",
-          "tableTo": "users",
+          "tableTo": "users_table",
           "columnsFrom": [
             "actor_user_id"
           ],
@@ -7691,10 +7691,10 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "recruitment_events_created_by_user_id_users_id_fk": {
-          "name": "recruitment_events_created_by_user_id_users_id_fk",
+        "recruitment_events_created_by_user_id_users_table_id_fk": {
+          "name": "recruitment_events_created_by_user_id_users_table_id_fk",
           "tableFrom": "recruitment_events",
-          "tableTo": "users",
+          "tableTo": "users_table",
           "columnsFrom": [
             "created_by_user_id"
           ],
@@ -8834,67 +8834,8 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.staff_roles": {
-      "name": "staff_roles",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "role": {
-          "name": "role",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "staff_roles_user_id_users_id_fk": {
-          "name": "staff_roles_user_id_users_id_fk",
-          "tableFrom": "staff_roles",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "staff_roles_user_id_role_pk": {
-          "name": "staff_roles_user_id_role_pk",
-          "columns": [
-            "user_id",
-            "role"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "staff_roles_role_check": {
-          "name": "staff_roles_role_check",
-          "value": "\"staff_roles\".\"role\" in ('admin', 'portal', 'recruiting', 'ballots', 'postseason')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.users": {
-      "name": "users",
+    "public.users_table": {
+      "name": "users_table",
       "schema": "",
       "columns": {
         "id": {
@@ -8903,24 +8844,50 @@
           "primaryKey": true,
           "notNull": true
         },
-        "first_name": {
-          "name": "first_name",
+        "firstName": {
+          "name": "firstName",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "last_name": {
-          "name": "last_name",
+        "lastName": {
+          "name": "lastName",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
+        "organization": {
+          "name": "organization",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "organizationRole": {
+          "name": "organizationRole",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "isAdmin": {
+          "name": "isAdmin",
+          "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": "now()"
+          "default": false
+        },
+        "isVoter": {
+          "name": "isVoter",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "roles": {
+          "name": "roles",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
         }
       },
       "indexes": {},
@@ -8928,7 +8895,12 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "users_table_roles_check": {
+          "name": "users_table_roles_check",
+          "value": "\"users_table\".\"roles\" <@ array['portal', 'recruiting', 'ballots', 'postseason']::text[]"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.voter_ballot": {
@@ -9045,72 +9017,6 @@
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.voters": {
-      "name": "voters",
-      "schema": "",
-      "columns": {
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "organization": {
-          "name": "organization",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "organization_role": {
-          "name": "organization_role",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "active": {
-          "name": "active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "CURRENT_TIMESTAMP"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "CURRENT_TIMESTAMP"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "voters_user_id_users_id_fk": {
-          "name": "voters_user_id_users_id_fk",
-          "tableFrom": "voters",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false

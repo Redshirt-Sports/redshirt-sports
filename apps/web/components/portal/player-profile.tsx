@@ -509,9 +509,11 @@ function StopItem({ stop, last }: { stop: JourneyStop; last: boolean }) {
                     />
                     {event.label}
                   </span>
-                  <span className="text-muted-foreground tabular">
-                    {event.date}
-                  </span>
+                  {event.date ? (
+                    <span className="text-muted-foreground tabular">
+                      {event.date}
+                    </span>
+                  ) : null}
                   {/* Strikethrough isn't announced; the word is. */}
                   {event.superseded ? (
                     <span className="text-muted-foreground text-[10px] font-semibold uppercase">
