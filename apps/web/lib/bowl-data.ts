@@ -279,6 +279,17 @@ export async function loadLatestBowlPage(input: {
   return loadBowlSeasonPage({ ...input, year: String(latest) });
 }
 
+/**
+ * The canonical address of a season page: the newest season is what the
+ * landing page shows, so it is the landing page; older seasons are their own.
+ */
+export function bowlSeasonPath(
+  model: Pick<BowlPageModel, "edition" | "seasons">,
+) {
+  const paths = bowlPaths(model.edition.sportSlug, model.edition.year);
+  return model.edition.year === model.seasons[0] ? paths.landing : paths.season;
+}
+
 /** The page's h1 and meta title. */
 export function bowlTitle(edition: BowlEdition) {
   return edition.kind === "official"

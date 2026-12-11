@@ -12,6 +12,7 @@ import type {
   Graph,
   ImageObject,
   NewsArticle,
+  NewsMediaOrganization,
   Organization,
   SportsTeam,
   WebPage,
@@ -35,6 +36,12 @@ import { getCollegeSportSection } from "@/lib/sport-section";
 const baseUrl = getBaseUrl();
 
 export const organizationId = `${baseUrl}/#organization`;
+/**
+ * The newsroom is a news publisher: NewsMediaOrganization is the Organization
+ * subtype that carries the masthead, ethics and corrections policies Google
+ * News reads. It stays a valid Article publisher.
+ */
+const PUBLISHER_TYPE = "NewsMediaOrganization";
 export const websiteId = `${baseUrl}/#website`;
 
 type PostArticle = ArticleEntityInput & {
@@ -79,11 +86,22 @@ type PublisherSettings = {
   logo?: string | null;
 };
 
+/**
+ * JSON for an inline script. `<` becomes `<` so a value containing
+ * `</script>` (a reader-submitted player name, a CMS headline) can't close
+ * the tag early; JSON parsers read the escape back as `<`.
+ */
+export function serializeJsonLd(data: unknown) {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
 export function JsonLdScript<T>({ data, id }: { data: T; id: string }) {
   return (
-    <script type="application/ld+json" id={id}>
-      {JSON.stringify(data, null, 0)}
-    </script>
+    <script
+      type="application/ld+json"
+      id={id}
+      dangerouslySetInnerHTML={{ __html: serializeJsonLd(data) }}
+    />
   );
 }
 
@@ -155,7 +173,7 @@ function buildPublisher({
   logo,
 }: PublisherSettings = {}): Organization {
   return {
-    "@type": "Organization",
+    "@type": PUBLISHER_TYPE,
     "@id": organizationId,
     name: siteBrand || "Redshirt Sports",
     ...(logo
@@ -508,9 +526,9 @@ export function OrganizationJsonLd({ settings }: { settings: any }) {
     ? (Object.values(settings.socialLinks).filter(Boolean) as string[])
     : undefined;
 
-  const organizationJsonLd: WithContext<Organization> = {
+  const organizationJsonLd: WithContext<NewsMediaOrganization> = {
     "@context": "https://schema.org",
-    "@type": "Organization",
+    "@type": PUBLISHER_TYPE,
     "@id": organizationId,
     name: settings.siteBrand || "Redshirt Sports",
     description: settings.siteDescription || undefined,

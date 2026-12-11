@@ -630,6 +630,7 @@ export const queryGlobalSeoSettings = defineQuery(/* groq */ `
     ${footerLogoFragment},
     ${footerLogoDarkModeFragment},
     "defaultOpenGraphImage": defaultOpenGraphImage.asset->url + "?w=1200&h=630&dpr=3&fit=max",
+    "googleFavoritesIcon": googleFavoritesIcon.asset->url,
     socialLinks{
       facebook,
       twitter,

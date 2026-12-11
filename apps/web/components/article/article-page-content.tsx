@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { ArticleAnalytics } from "@/components/analytics/article-analytics";
+import { AddToFavoritesCallout } from "@/components/article/add-to-favorites";
 import { ArticleByline } from "@/components/article/article-byline";
 import { ArticleRelatedPosts } from "@/components/article/article-related-posts";
 import { ArticleSidebar } from "@/components/article/article-sidebar";
@@ -37,6 +38,7 @@ export function ArticlePageContent({
   readingTimeMinutes,
   adSlot,
   rankings,
+  favoritesIconUrl,
 }: {
   post: ArticlePost;
   slug: string;
@@ -44,6 +46,8 @@ export function ArticlePageContent({
   /** Sidebar sponsorship and rankings card. Each loads its own data. */
   adSlot?: ReactNode;
   rankings?: ReactNode;
+  /** The Google logo for the "Add to favorites" button, from settings. */
+  favoritesIconUrl?: string | null;
 }) {
   const breadcrumbs = buildArticleBreadcrumbs(post);
   const teamsInStory = articleTeamsInStory(post);
@@ -112,6 +116,7 @@ export function ArticlePageContent({
             readingTimeMinutes={readingTimeMinutes}
             slug={slug}
             title={post.title}
+            favoritesIconUrl={favoritesIconUrl}
           />
 
           {post.image ? (
@@ -151,6 +156,7 @@ export function ArticlePageContent({
             sources={post.sources}
             corrections={post.corrections}
           />
+          <AddToFavoritesCallout iconUrl={favoritesIconUrl} />
 
           <ArticleAnalytics
             slug={slug}

@@ -10,6 +10,13 @@ const data = vi.hoisted(() => ({
 }));
 const mockGetPageMetadata = vi.hoisted(() => vi.fn((input: unknown) => input));
 
+vi.mock("@/components/json-ld", () => ({
+  JsonLdScript: ({ data, id }: { data: unknown; id: string }) => (
+    <script type="application/ld+json" id={id} data-testid="json-ld">
+      {JSON.stringify(data)}
+    </script>
+  ),
+}));
 vi.mock("@/lib/sanity-fetch", () => ({ sanityFetchPage: vi.fn() }));
 vi.mock("@redshirt-sports/db/queries", () => ({}));
 vi.mock("@/lib/bowl-data", async (importOriginal) => ({
@@ -71,14 +78,25 @@ describe("bowl pages", () => {
 
   it("renders a season page and its metadata", async () => {
     const params = Promise.resolve({ sport: "football", year: "2026" });
+    // The newest season duplicates the landing page, so names it canonical.
     await expect(seasonMetadata({ params })).resolves.toMatchObject({
-      slug: "/college/football/bowls/2026",
+      slug: "/college/football/bowls",
     });
     render(await resolveSuspense(SeasonPage({ params })));
     expect(screen.getByTestId("view")).toHaveTextContent("projection-14");
     expect(data.loadBowlSeasonPage).toHaveBeenCalledWith({
       sport: "football",
       year: "2026",
+    });
+  });
+
+  it("keeps an older season's page as its own canonical", async () => {
+    data.loadBowlSeasonPage.mockResolvedValue(
+      bowlModel({ edition: bowlEdition({ year: 2025 }) }),
+    );
+    const params = Promise.resolve({ sport: "football", year: "2025" });
+    await expect(seasonMetadata({ params })).resolves.toMatchObject({
+      slug: "/college/football/bowls/2025",
     });
   });
 

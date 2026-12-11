@@ -2,7 +2,7 @@ import type { DynamicFetchOptions } from "@redshirt-sports/sanity/live";
 
 import { LiveAdSlot } from "@/components/live-ad-slot";
 import { RankingsWidgetSlot } from "@/components/rankings-widget-slot";
-import { validateSport } from "@/lib/vote-ballot";
+import { SPORT_SLUG_MAP } from "@/lib/vote-ballot";
 
 export function NewsArchiveSidebar({
   sportSlug,
@@ -13,8 +13,9 @@ export function NewsArchiveSidebar({
 }) {
   return (
     <aside className="grid content-start gap-6" aria-label="Sidebar">
+      {/* An unknown sport 404s in the page; don't throw a 500 beside it. */}
       <RankingsWidgetSlot
-        sport={sportSlug ? validateSport(sportSlug) : undefined}
+        sport={sportSlug ? SPORT_SLUG_MAP[sportSlug] : undefined}
       />
       <LiveAdSlot
         placement="news-sidebar"

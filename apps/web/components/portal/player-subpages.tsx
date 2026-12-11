@@ -4,10 +4,12 @@ import { cn } from "@redshirt-sports/ui/lib/utils";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 
+import { JsonLdScript } from "@/components/json-ld";
 import { SchoolMark } from "@/components/portal/marks";
 import {
   headerFacts,
   type PlayerSport,
+  playerBreadcrumbs,
   playerFullName,
   playerSubpagePath,
   playerVisits,
@@ -23,6 +25,7 @@ import {
   SectionHead,
   schoolsSummary,
 } from "@/components/portal/player-profile";
+import { buildIndexedPageJsonLd } from "@/lib/page-json-ld";
 
 export type PlayerSubpage = "schools" | "visits";
 
@@ -90,8 +93,21 @@ function Shell({
 }) {
   // The route 404s a player with no sport (`subpageHasRows`), so there is one.
   const sport = sportsByActivity(data.doc)[0]!;
+  const path = playerSubpagePath(data.doc, page);
+  const name = `${playerFullName(data.doc)}: ${TITLES[page]}`;
   return (
     <div className="pb-12">
+      <JsonLdScript
+        id={`player-${data.doc.id}-${page}`}
+        data={buildIndexedPageJsonLd({
+          name,
+          path,
+          breadcrumbs: [
+            ...playerBreadcrumbs(data.doc),
+            { name: TITLES[page], path },
+          ],
+        })}
+      />
       <SubpageHeader data={data} sport={sport} page={page} />
       {/* Each page lays out its own columns, like the profile: content, then a 320px side. */}
       <div className="max-w-site mx-auto px-4 lg:px-6">

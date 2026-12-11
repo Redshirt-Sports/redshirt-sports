@@ -36,6 +36,7 @@ import {
   type MoveCard,
   moveCard,
   type PlayerSport,
+  playerBreadcrumbs,
   playerFullName,
   playerHometown,
   playerJsonLd,
@@ -55,8 +56,6 @@ import {
 import { RankingsShareButton } from "@/components/rankings/rankings-share-button";
 import CustomImage from "@/components/sanity-image";
 import { postArchiveKicker } from "@/lib/news-archive";
-import { portalWirePath } from "@/lib/portal-data";
-import { sportHubPath, sportNavLabel } from "@/lib/sport-nav";
 
 /**
  * The header's player block. Phones: headshot and name side by side, the
@@ -1056,31 +1055,7 @@ export function PlayerProfile({
   const latest = primary?.recruitments[0];
   const name = playerFullName(doc);
   const path = playerPath(doc);
-  // A recruit's trail is the recruiting tracker; a transfer's runs through
-  // the sport to its portal tracker.
-  const breadcrumbs = [
-    { name: "Home", path: "/" },
-    ...(!primary
-      ? []
-      : isHighSchool(latest)
-        ? [
-            {
-              name: "Recruiting",
-              path: portalWirePath(primary.sportSlug, undefined, "high_school"),
-            },
-          ]
-        : [
-            {
-              name: sportNavLabel(primary.sportSlug, primary.sportSlug),
-              path: sportHubPath(primary.sportSlug),
-            },
-            {
-              name: "Transfer Portal",
-              path: portalWirePath(primary.sportSlug),
-            },
-          ]),
-    { name, path },
-  ];
+  const breadcrumbs = playerBreadcrumbs(doc);
   const lists =
     sidebar && primary && latest
       ? sideLists(sidebar.wires, doc, primary, latest, sidebar.currentCycle)

@@ -7,6 +7,7 @@ import {
 } from "@redshirt-sports/ui/components/avatar";
 import Link from "next/link";
 
+import { AddToFavoritesLink } from "@/components/article/add-to-favorites";
 import FormatDate from "@/components/format-date";
 import { ArticleShareToolbar } from "@/components/posts/article-share";
 import { RelativeTime } from "@/components/relative-time";
@@ -30,6 +31,7 @@ export function ArticleByline({
   readingTimeMinutes,
   slug,
   title,
+  favoritesIconUrl,
 }: {
   authors: PostAuthor[];
   publishedAt?: string | null;
@@ -37,6 +39,8 @@ export function ArticleByline({
   readingTimeMinutes: number;
   slug: string;
   title: string;
+  /** The Google logo for the "Add to favorites" button, from settings. */
+  favoritesIconUrl?: string | null;
 }) {
   const primary = authors[0];
   const showUpdated =
@@ -93,7 +97,12 @@ export function ArticleByline({
           ) : null}
         </div>
       </div>
-      <div className="ml-auto flex gap-1">
+      {/* Its own full-width row on phones; beside the byline from sm up. */}
+      <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+        <AddToFavoritesLink
+          iconUrl={favoritesIconUrl}
+          className="flex-1 sm:flex-none"
+        />
         <ArticleShareToolbar slug={slug} title={title} />
       </div>
     </div>

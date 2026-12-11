@@ -78,6 +78,14 @@ export const settings = defineType({
       },
     }),
     defineField({
+      name: "googleFavoritesIcon",
+      type: "image",
+      title: "Google favorites icon",
+      description:
+        'The Google logo on the "Add to favorites" button on articles. Use the logo from Google\'s official button assets (SVG). Shown at 16×16; the button shows a star when this is empty.',
+      options: { accept: "image/svg+xml" },
+    }),
+    defineField({
       name: "contactEmail",
       type: "string",
       title: "Contact Email",

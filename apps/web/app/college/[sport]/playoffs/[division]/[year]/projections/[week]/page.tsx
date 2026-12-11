@@ -7,7 +7,9 @@ import {
   bracketTitle,
 } from "@/components/bracket/bracket-page-view";
 import { BracketSkeleton } from "@/components/bracket/bracket-skeleton";
+import { JsonLdScript } from "@/components/json-ld";
 import { loadBracketPage } from "@/lib/bracket-data";
+import { bracketPageJsonLd } from "@/lib/bracket-json-ld";
 import {
   fetchGlobalSeoSettings,
   getPageMetadata,
@@ -42,7 +44,18 @@ async function ProjectionBracket({ params }: { params: Params }) {
     loadBracketPage({ sport, division, year, week }),
     fetchGlobalSeoSettings(),
   ]);
-  return <BracketPageView model={model} logo={settings?.footerLogo} />;
+  return (
+    <>
+      <JsonLdScript
+        id={`bracket-${sport}-${division}-${year}-${week}`}
+        data={bracketPageJsonLd(
+          model.edition,
+          `/college/${sport}/playoffs/${division}/${year}/projections/${week}`,
+        )}
+      />
+      <BracketPageView model={model} logo={settings?.footerLogo} />
+    </>
+  );
 }
 
 export default function ProjectionBracketPage({ params }: { params: Params }) {

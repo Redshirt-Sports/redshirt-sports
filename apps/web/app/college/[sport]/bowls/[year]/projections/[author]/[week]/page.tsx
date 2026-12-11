@@ -3,11 +3,13 @@ import { Suspense } from "react";
 
 import { BowlPageView } from "@/components/bowls/bowl-page-view";
 import { BowlSkeleton } from "@/components/bowls/bowl-skeleton";
+import { JsonLdScript } from "@/components/json-ld";
 import {
   bowlDescription,
   bowlTitle,
   loadBowlProjectionPage,
 } from "@/lib/bowl-data";
+import { bowlPageJsonLd } from "@/lib/bowl-json-ld";
 import {
   fetchGlobalSeoSettings,
   getPageMetadata,
@@ -41,7 +43,18 @@ async function ProjectionBowls({ params }: { params: Params }) {
     loadBowlProjectionPage(input),
     fetchGlobalSeoSettings(),
   ]);
-  return <BowlPageView model={model} logo={settings?.footerLogo} />;
+  return (
+    <>
+      <JsonLdScript
+        id={`bowls-${input.sport}-${input.year}-${input.author}-${input.week}`}
+        data={bowlPageJsonLd(
+          model.edition,
+          `/college/${input.sport}/bowls/${input.year}/projections/${input.author}/${input.week}`,
+        )}
+      />
+      <BowlPageView model={model} logo={settings?.footerLogo} />
+    </>
+  );
 }
 
 export default function ProjectionBowlsPage({ params }: { params: Params }) {

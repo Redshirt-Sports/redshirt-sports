@@ -67,6 +67,23 @@ export function bracketPaths(sport: string, division: string) {
   };
 }
 
+/**
+ * The canonical address of a season page: the newest season shows exactly
+ * what the division's landing page shows, so it is the landing page; older
+ * seasons are their own.
+ */
+export function bracketSeasonPath(
+  model: Pick<BracketPageModel, "edition" | "seasons">,
+) {
+  const paths = bracketPaths(
+    model.edition.sportSlug,
+    model.edition.divisionSlug ?? "",
+  );
+  return model.edition.year === model.seasons[0]
+    ? paths.landing
+    : paths.season(model.edition.year);
+}
+
 export function bracketEditionLabel(edition: BracketEditionSummary) {
   return edition.kind === "official"
     ? "Official bracket"

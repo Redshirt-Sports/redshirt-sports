@@ -7,7 +7,9 @@ import {
   bracketTitle,
 } from "@/components/bracket/bracket-page-view";
 import { BracketSkeleton } from "@/components/bracket/bracket-skeleton";
+import { JsonLdScript } from "@/components/json-ld";
 import { bracketPaths, loadLatestBracketPage } from "@/lib/bracket-data";
+import { bracketPageJsonLd } from "@/lib/bracket-json-ld";
 import {
   fetchGlobalSeoSettings,
   getPageMetadata,
@@ -41,7 +43,18 @@ async function LatestBracket({ params }: { params: Params }) {
     loadLatestBracketPage({ sport, division }),
     fetchGlobalSeoSettings(),
   ]);
-  return <BracketPageView model={model} logo={settings?.footerLogo} />;
+  return (
+    <>
+      <JsonLdScript
+        id={`bracket-${sport}-${division}`}
+        data={bracketPageJsonLd(
+          model.edition,
+          bracketPaths(sport, division).landing,
+        )}
+      />
+      <BracketPageView model={model} logo={settings?.footerLogo} />
+    </>
+  );
 }
 
 export default function LatestBracketPage({ params }: { params: Params }) {

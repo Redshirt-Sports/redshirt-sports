@@ -145,6 +145,7 @@ async function renderPostPage(
         post={{ ...data, ...lists }}
         slug={slug}
         readingTimeMinutes={readingTimeMinutes}
+        favoritesIconUrl={settings?.googleFavoritesIcon}
         adSlot={
           <LiveAdSlot
             placement="article-sidebar"

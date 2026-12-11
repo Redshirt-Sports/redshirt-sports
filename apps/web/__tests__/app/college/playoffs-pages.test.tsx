@@ -14,6 +14,13 @@ const data = vi.hoisted(() => ({
 }));
 const mockGetPageMetadata = vi.hoisted(() => vi.fn((input: unknown) => input));
 
+vi.mock("@/components/json-ld", () => ({
+  JsonLdScript: ({ data, id }: { data: unknown; id: string }) => (
+    <script type="application/ld+json" id={id} data-testid="json-ld">
+      {JSON.stringify(data)}
+    </script>
+  ),
+}));
 vi.mock("@/lib/bracket-data", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/bracket-data")>()),
   ...data,
@@ -94,6 +101,19 @@ describe("playoff bracket pages", () => {
       title: "2026 FCS Playoff Bracket Projection After Week 7",
       description:
         "If the playoffs started after Week 7: our projected 2026 FCS Playoff Bracket, with every seed, first-round matchup and host.",
+      // The newest season duplicates the landing page, so names it canonical.
+      slug: "/college/football/playoffs/fcs",
+    });
+  });
+
+  it("keeps an older season's page as its own canonical", async () => {
+    data.loadBracketPage.mockResolvedValue({ ...model, seasons: [2027, 2026] });
+    const params = Promise.resolve({
+      sport: "football",
+      division: "fcs",
+      year: "2026",
+    });
+    await expect(seasonMetadata({ params })).resolves.toMatchObject({
       slug: "/college/football/playoffs/fcs/2026",
     });
   });

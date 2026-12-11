@@ -22,6 +22,7 @@ type TestOpenGraph = {
   description?: string;
   publishedTime?: string;
   modifiedTime?: string;
+  tags?: string[];
 };
 
 function getOpenGraph(metadata: Metadata): TestOpenGraph {
@@ -40,7 +41,9 @@ vi.mock("@/lib/get-base-url", () => ({
 vi.mock("@redshirt-sports/sanity/client", () => ({
   urlFor: () => ({
     size: () => ({
-      url: () => "https://cdn.sanity.io/test-image.jpg",
+      format: (format: string) => ({
+        url: () => `https://cdn.sanity.io/test-image.jpg?fm=${format}`,
+      }),
     }),
   }),
 }));
@@ -216,7 +219,6 @@ describe("getSEOMetadata", () => {
     });
 
     expect(metadata.other).toEqual({
-      "og:article:author": "Jane Doe",
       "twitter:label1": "Written by",
       "twitter:data1": "Jane Doe",
       "twitter:label2": "Est. reading time",
@@ -224,16 +226,14 @@ describe("getSEOMetadata", () => {
     });
   });
 
-  it("includes all article authors in og:article:author", () => {
+  it("lists every article author in Open Graph", () => {
     const metadata = getSEOMetadata({
       ogType: "article",
       authors: [{ name: "Jane Doe" }, { name: "John Smith" }],
     });
 
-    expect(metadata.other?.["og:article:author"]).toEqual([
-      "Jane Doe",
-      "John Smith",
-    ]);
+    expect(getOpenGraph(metadata).authors).toEqual(["Jane Doe", "John Smith"]);
+    expect(metadata.other?.["og:article:author"]).toBeUndefined();
   });
 
   it("does not include article twitter labels for non-article pages", () => {
@@ -261,25 +261,17 @@ describe("getSEOMetadata", () => {
     expect(openGraph.authors).toEqual(["Jane Doe"]);
     expect(openGraph.publishedTime).toBe("2024-01-01T00:00:00.000Z");
     expect(openGraph.modifiedTime).toBe("2024-01-02T00:00:00.000Z");
-    expect(metadata.other?.["og:article:section"]).toBe("College Football");
-    expect(metadata.other?.["og:article:tag"]).toEqual(["Recruiting", "SEC"]);
+    expect(openGraph.tags).toEqual(["Recruiting", "SEC"]);
+    expect(metadata.other?.["og:article:section"]).toBeUndefined();
   });
 
-  it("sets a single article tag as a string", () => {
-    const metadata = getSEOMetadata({
-      ogType: "article",
-      articleTags: ["Recruiting"],
-    });
-
-    expect(metadata.other?.["og:article:tag"]).toBe("Recruiting");
-  });
-
-  it("skips empty first article tags in other metadata", () => {
+  it("leaves empty article tags out of Open Graph", () => {
     const metadata = getSEOMetadata({
       ogType: "article",
       articleTags: [""],
     });
 
+    expect(getOpenGraph(metadata).tags).toBeUndefined();
     expect(metadata.other).toBeUndefined();
   });
 
@@ -301,7 +293,6 @@ describe("getSEOMetadata", () => {
     });
 
     expect(metadata.other).toEqual({
-      "og:article:author": "Jane Doe",
       "twitter:label1": "Written by",
       "twitter:data1": "Jane Doe",
     });
@@ -326,7 +317,7 @@ describe("getSEOMetadata", () => {
     });
 
     expect(getFirstOgImage(metadata)?.url).toBe(
-      "https://cdn.sanity.io/test-image.jpg",
+      "https://cdn.sanity.io/test-image.jpg?fm=jpg",
     );
     expect(getFirstOgImage(metadata)?.alt).toBe("SEO image");
   });
@@ -358,7 +349,7 @@ describe("getSEOMetadata", () => {
     });
 
     expect(getFirstOgImage(metadata)?.url).toBe(
-      "https://cdn.sanity.io/test-image.jpg",
+      "https://cdn.sanity.io/test-image.jpg?fm=jpg",
     );
     expect(getFirstOgImage(metadata)?.alt).toBe("Main");
   });

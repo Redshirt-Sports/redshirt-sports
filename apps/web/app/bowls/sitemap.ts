@@ -43,11 +43,23 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const authors = await getBowlAuthors(
     projections.map((row) => row.authorSanityId),
   );
+  // The newest season's page names the landing page as canonical; list only
+  // the landing page for it.
+  const newestSeason = new Map<string, number>();
+  for (const row of projections) {
+    newestSeason.set(
+      row.sportSlug,
+      Math.max(newestSeason.get(row.sportSlug) ?? 0, row.year),
+    );
+  }
+
   for (const row of projections) {
     const paths = bowlPaths(row.sportSlug, row.year);
     const date = row.updatedAt ?? row.publishedAt ?? undefined;
     add(paths.landing, date, 0.8);
-    add(paths.season, date, 0.7);
+    if (row.year !== newestSeason.get(row.sportSlug)) {
+      add(paths.season, date, 0.7);
+    }
     if (row.kind === "projection") {
       const author = row.authorSanityId
         ? (authors.get(row.authorSanityId) ?? null)
