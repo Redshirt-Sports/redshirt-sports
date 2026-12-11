@@ -88,7 +88,9 @@ function resolveImageUrl(
   image: PageMetadataInput["image"],
 ): string | undefined {
   if (image?.asset) {
-    return urlFor(image).size(1200, 630).url();
+    // JPEG, not the asset's own format: og:image:type says image/jpeg, and
+    // some link-preview scrapers still skip WebP.
+    return urlFor(image).size(1200, 630).format("jpg").url();
   }
 
   return undefined;
@@ -246,22 +248,23 @@ export function getSEOMetadata(data: PageMetadataInput = {}): Metadata {
             .filter(Boolean) as string[],
         }),
       ...(articleSection && { section: articleSection }),
+      ...(resolvedOgType === "article" &&
+        articleTags?.some(Boolean) && {
+          tags: articleTags.filter(Boolean),
+        }),
     },
     ...(resolvedOgType === "article" &&
       (() => {
-        const articleOtherMeta: Record<string, string | string[]> = {};
+        const articleOtherMeta: Record<string, string> = {};
         const articleAuthorNames =
           authors
             ?.map((author) => author.name)
             .filter((name): name is string => Boolean(name)) ?? [];
 
+        // Open Graph's own article:author, article:section and article:tag
+        // come from openGraph above; these are the Slack/X reading labels.
         const firstAuthorName = articleAuthorNames[0];
         if (firstAuthorName) {
-          articleOtherMeta["og:article:author"] =
-            articleAuthorNames.length === 1
-              ? firstAuthorName
-              : articleAuthorNames;
-
           articleOtherMeta["twitter:label1"] = "Written by";
           articleOtherMeta["twitter:data1"] = firstAuthorName;
         }
@@ -269,18 +272,6 @@ export function getSEOMetadata(data: PageMetadataInput = {}): Metadata {
         if (readingTime !== undefined && readingTime !== null) {
           articleOtherMeta["twitter:label2"] = "Est. reading time";
           articleOtherMeta["twitter:data2"] = `${readingTime} minutes`;
-        }
-
-        if (articleSection) {
-          articleOtherMeta["og:article:section"] = articleSection;
-        }
-
-        if (articleTags && articleTags.length > 0) {
-          const firstArticleTag = articleTags[0];
-          if (firstArticleTag) {
-            articleOtherMeta["og:article:tag"] =
-              articleTags.length === 1 ? firstArticleTag : articleTags;
-          }
         }
 
         return Object.keys(articleOtherMeta).length > 0

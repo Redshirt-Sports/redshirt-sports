@@ -74,6 +74,13 @@ vi.mock("@/components/ratings/team-sheet", () => ({
 vi.mock("next/server", () => ({
   connection: vi.fn().mockResolvedValue(undefined),
 }));
+vi.mock("@/components/json-ld", () => ({
+  JsonLdScript: ({ data, id }: { data: unknown; id: string }) => (
+    <script type="application/ld+json" id={id}>
+      {JSON.stringify(data)}
+    </script>
+  ),
+}));
 vi.mock("@/components/ratings/ratings-methodology", () => ({
   RatingsMethodology: ({ pools }: { pools: Array<{ label: string }> }) => (
     <div data-testid="method">{pools.map((pool) => pool.label).join(",")}</div>
@@ -210,8 +217,14 @@ describe("ratings pages", () => {
     await expect(methodologyMeta()).resolves.toMatchObject({
       slug: "/ratings/methodology",
     });
-    render(await resolveSuspense(MethodologyPage()));
+    const { container } = render(await resolveSuspense(MethodologyPage()));
     expect(screen.getByTestId("method")).toHaveTextContent("FCS football");
+    const jsonLd = JSON.parse(
+      container.querySelector("#ratings-methodology-json-ld")?.textContent ??
+        "{}",
+    );
+    expect(jsonLd["@type"]).toBe("WebPage");
+    expect(jsonLd.breadcrumb.itemListElement).toHaveLength(2);
   });
 
   it("methodology 404s until a pool is public", async () => {
