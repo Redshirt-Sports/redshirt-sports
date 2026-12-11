@@ -24,6 +24,7 @@
     "@redshirt-sports/auth": "workspace:*",
     "@redshirt-sports/clients": "workspace:*",
     "@redshirt-sports/db": "workspace:*",
+    "@redshirt-sports/fantasy": "workspace:*",
     "@redshirt-sports/next-config": "workspace:*",
     "@redshirt-sports/observability": "workspace:*",
     "@redshirt-sports/sanity": "workspace:*",

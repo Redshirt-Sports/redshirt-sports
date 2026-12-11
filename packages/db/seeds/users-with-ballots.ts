@@ -13,6 +13,7 @@ import {
   seasonsTable,
   seasonTypesTable,
   usersTable,
+  votersTable,
   weeksTable,
 } from "../src/schema";
 
@@ -66,10 +67,15 @@ async function seed() {
         id: user.id,
         firstName: user.firstName,
         lastName: user.lastName,
+      })
+      .onConflictDoNothing();
+    await db
+      .insert(votersTable)
+      .values({
+        userId: user.id,
         organization: user.organization,
         organizationRole: user.organizationRole,
-        isVoter: true,
-        isAdmin: false,
+        active: true,
       })
       .onConflictDoNothing();
   }
@@ -96,9 +102,9 @@ async function seed() {
   for (const user of SEED_USERS) {
     // Ensure user is a voter (in case re-running after credential removal)
     await db
-      .update(usersTable)
-      .set({ isVoter: true })
-      .where(eq(usersTable.id, user.id));
+      .update(votersTable)
+      .set({ active: true })
+      .where(eq(votersTable.userId, user.id));
 
     const existing = await db.query.pollVotersTable.findFirst({
       where: (model, { eq, and }) =>

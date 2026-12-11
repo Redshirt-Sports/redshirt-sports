@@ -11,6 +11,7 @@ import {
   seasonTypesTable,
   sportsTable,
   usersTable,
+  votersTable,
   weeksTable,
 } from "../schema";
 import { hasRankingsFor } from "./has-rankings";
@@ -497,10 +498,11 @@ async function getVotesForPollWeekByVoter({
       id: usersTable.id,
       firstName: usersTable.firstName,
       lastName: usersTable.lastName,
-      organization: usersTable.organization,
-      organizationRole: usersTable.organizationRole,
+      organization: votersTable.organization,
+      organizationRole: votersTable.organizationRole,
     })
     .from(usersTable)
+    .leftJoin(votersTable, eq(votersTable.userId, usersTable.id))
     .where(inArray(usersTable.id, [...new Set(votes.map((v) => v.userId))]));
   const userById = new Map(users.map((user) => [user.id, user]));
 
