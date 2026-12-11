@@ -32,7 +32,10 @@ export function AddToFavoritesLink({
       href={googleFavoritesUrl()}
       target="_blank"
       rel="noopener"
-      className={cn(buttonVariants({ variant: "outline" }), className)}
+      className={cn(
+        buttonVariants({ variant: "outline", size: "sm" }),
+        className,
+      )}
     >
       {iconUrl ? (
         // Sized in the markup so the button never changes width as it loads.

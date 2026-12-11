@@ -97,8 +97,12 @@ export function ArticleByline({
           ) : null}
         </div>
       </div>
-      <div className="ml-auto flex gap-1">
-        <AddToFavoritesLink iconUrl={favoritesIconUrl} />
+      {/* Its own full-width row on phones; beside the byline from sm up. */}
+      <div className="flex w-full gap-2 sm:ml-auto sm:w-auto">
+        <AddToFavoritesLink
+          iconUrl={favoritesIconUrl}
+          className="flex-1 sm:flex-none"
+        />
         <ArticleShareToolbar slug={slug} title={title} />
       </div>
     </div>
