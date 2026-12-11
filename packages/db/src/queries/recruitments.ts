@@ -679,11 +679,6 @@ export interface RecordEventInput extends EventSource {
 }
 
 /**
- * Record the next thing that happened in a recruitment. The whole history is
- * re-reduced with the new event; an impossible sequence writes nothing.
- */
-/** Record one event on a recruitment whose player is already locked in `tx`. */
-/**
  * The time stored on an `enrolled` move. Enrolling has no reported day: it's
  * confirmed later, off the roster. Storing it at the entry's last live move
  * keeps it right after that move in every list (the wire doesn't jump to
@@ -697,6 +692,7 @@ export function enrolledAt(
   return new Date(Math.max(...live.map((event) => event.occurredAt.getTime())));
 }
 
+/** Record one event on a recruitment whose player is already locked in `tx`. */
 async function insertEventLocked(
   tx: DbTransaction,
   playerId: number,
@@ -787,6 +783,10 @@ async function insertEventLocked(
   return { recruitment, event, state };
 }
 
+/**
+ * Record the next thing that happened in a recruitment. The whole history is
+ * re-reduced with the new event; an impossible sequence writes nothing.
+ */
 export async function recordRecruitmentEvent(input: RecordEventInput) {
   const playerId = await findPlayerIdForRecruitment(input.recruitmentId);
   if (playerId === null) {
