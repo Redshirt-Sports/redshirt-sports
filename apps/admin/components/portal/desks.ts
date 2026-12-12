@@ -24,5 +24,3 @@ export const DESKS = {
     empty: "No recruits yet.",
   },
 } as const satisfies Record<EntryKind, unknown>;
-
-export type Desk = (typeof DESKS)[EntryKind];

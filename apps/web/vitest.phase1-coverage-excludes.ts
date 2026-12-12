@@ -97,7 +97,6 @@ export const PHASE1_COVERAGE_EXCLUDES = [
   "app/college/[sport]/ratings/[pool]/layout.tsx",
   "app/college/[sport]/transfer-portal/layout.tsx",
   "components/icons.tsx",
-  "components/loading-article.tsx",
   "components/navbar-skeleton.tsx",
   "components/providers.tsx",
   "components/bracket/bracket-skeleton.tsx",

@@ -30,7 +30,6 @@ export {
 export {
   EMPTY_SCHOOL,
   HighSchoolPicker,
-  type HighSchoolValue,
   SchoolPicker,
   type SchoolValue,
 } from "@/components/portal/school-pickers";
