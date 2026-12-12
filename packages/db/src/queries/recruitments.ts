@@ -8,7 +8,6 @@ import {
   isVisitEventType,
   type PlayerClassCode,
   type RecruitmentEventType,
-  type RecruitmentKind,
   type VisitType,
 } from "../portal/constants";
 import {
