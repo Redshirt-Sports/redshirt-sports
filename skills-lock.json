@@ -1,110 +1,110 @@
 {
-  "version": 2,
   "skills": {
     "clerk-nextjs-patterns": {
-      "source": "clerk/skills",
-      "sourceType": "github",
+      "commit": "f25dff657c833aba94556b4b117272c1975e04f5",
+      "computedHash": "838c8b8f8b127bfe967d2429381f7d4bf77f37506e17b9bd2499bce4805a4a63",
       "skillPath": "skills/clerk-nextjs-patterns/SKILL.md",
-      "computedHash": "5775102acceae0b132c1818a51147623da645880aa27ee2d9e3aa2a6358af357",
-      "commit": "e9a94f271affdfe9325da63d3267ff29d543fd7f"
+      "source": "clerk/skills",
+      "sourceType": "github"
     },
     "content-modeling-best-practices": {
-      "source": "sanity-io/agent-toolkit",
-      "sourceType": "github",
+      "commit": "ca04c57519a06ea82bb14050010e55bc9eb624c4",
+      "computedHash": "5cacac21174e773cae8e74ecdc2ad41f6d9fcd4ce467f80773d234f439778f56",
       "skillPath": "skills/content-modeling-best-practices/SKILL.md",
-      "computedHash": "327f5f5e44e831a74b9541ed2dccb4df3d687f54c99de752c74e5cee9c406e7b",
-      "commit": "2cf463430d81b1a282d886dc188690c82b48c3be"
+      "source": "sanity-io/agent-toolkit",
+      "sourceType": "github"
     },
     "grill-me": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
-      "skillPath": "skills/productivity/grill-me/SKILL.md",
+      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823",
       "computedHash": "ab1acb9fbd9eaee03da254abb8a8de228d1e7a07475fe959da4a5eefa34ea4b9",
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823"
+      "skillPath": "skills/productivity/grill-me/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "improve-codebase-architecture": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "commit": "8497ce434abe59d36dc159ef47d46b4f84912c4f",
+      "computedHash": "5d69191136d3a0d622ff3a4a07dfa96ec286326380946b8a5e335d5cb6f6b8bc",
       "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
-      "computedHash": "f0820b18426a7d9a6c823a890988ba0ac70bf0fd596d30d7ef07c88558728c23",
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823"
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "portable-text-serialization": {
-      "source": "sanity-io/agent-toolkit",
-      "sourceType": "github",
-      "skillPath": "skills/portable-text-serialization/SKILL.md",
+      "commit": "2cf463430d81b1a282d886dc188690c82b48c3be",
       "computedHash": "53d298581e63c4cf36ef7ac3b51e15fdaa065b17ea38ed5f65147fba24b85bde",
-      "commit": "2cf463430d81b1a282d886dc188690c82b48c3be"
+      "skillPath": "skills/portable-text-serialization/SKILL.md",
+      "source": "sanity-io/agent-toolkit",
+      "sourceType": "github"
     },
     "sanity-best-practices": {
-      "source": "sanity-io/agent-toolkit",
-      "sourceType": "github",
+      "commit": "ca04c57519a06ea82bb14050010e55bc9eb624c4",
+      "computedHash": "ee254b63613debc3fadfaa5d6b4ea4a4ea6b36c01c43a7cac1e348514bba863f",
       "skillPath": "skills/sanity-best-practices/SKILL.md",
-      "computedHash": "b338dd56d63c28294ea14166da126ed690c0d8d4e78aa064b1e9346b70f0a3f7",
-      "commit": "652409036ae37d4503a637a4acbec90838dab7f6"
+      "source": "sanity-io/agent-toolkit",
+      "sourceType": "github"
     },
     "sanity-live-cache-components": {
-      "source": "sanity-io/next-sanity",
-      "sourceType": "github",
-      "skillPath": "skills/sanity-live-cache-components/SKILL.md",
+      "commit": "5c3cd9e00ec3268856d9b3d966898a8d50c138d7",
       "computedHash": "1965e1f58c9646bfff3a694795ca971da823dfac4b0ea5ceba801532dee21ac6",
-      "commit": "5c3cd9e00ec3268856d9b3d966898a8d50c138d7"
+      "skillPath": "skills/sanity-live-cache-components/SKILL.md",
+      "source": "sanity-io/next-sanity",
+      "sourceType": "github"
     },
     "seo-aeo-best-practices": {
-      "source": "sanity-io/agent-toolkit",
-      "sourceType": "github",
-      "skillPath": "skills/seo-aeo-best-practices/SKILL.md",
+      "commit": "2cf463430d81b1a282d886dc188690c82b48c3be",
       "computedHash": "3dd0a23b819eb148b81ebc609dfe0827491018591afc0c35dc0401013300b5a1",
-      "commit": "2cf463430d81b1a282d886dc188690c82b48c3be"
+      "skillPath": "skills/seo-aeo-best-practices/SKILL.md",
+      "source": "sanity-io/agent-toolkit",
+      "sourceType": "github"
     },
     "shadcn": {
-      "source": "shadcn/ui",
-      "sourceType": "github",
+      "commit": "c666d3cf934de461faf5ebfb24717cf06ab3bbd5",
+      "computedHash": "837ecde5b9364a0fd9b8c422c00476e7b3e962d94d6380d6a203d5b6913463ed",
       "skillPath": "skills/shadcn/SKILL.md",
-      "computedHash": "388962d16c7a4f13aaeee0d8f128e50a87df8553d42ef7988c39c0e1c74a40e8",
-      "commit": "055aa6b7837b1808456a24beb4c97a677864aa82"
+      "source": "shadcn/ui",
+      "sourceType": "github"
     },
     "supabase": {
-      "source": "supabase/agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/supabase/SKILL.md",
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
       "computedHash": "2fbff32fd63b7d31585cacf0ed43e5bf8d05dd20d6c0c751d256cb967a00eec1",
-      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7"
+      "skillPath": "skills/supabase/SKILL.md",
+      "source": "supabase/agent-skills",
+      "sourceType": "github"
     },
     "supabase-postgres-best-practices": {
-      "source": "supabase/agent-skills",
-      "sourceType": "github",
-      "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
       "computedHash": "3eb972c2d7c818e544e35cc33ea8d7147d4d78ae08142ef40037b0fbac7a2505",
-      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7"
+      "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
+      "source": "supabase/agent-skills",
+      "sourceType": "github"
     },
     "tdd": {
-      "source": "mattpocock/skills",
-      "sourceType": "github",
+      "commit": "8497ce434abe59d36dc159ef47d46b4f84912c4f",
+      "computedHash": "bffd3030bb0bf970d839dbff3e643492a45932d2a33e61edc8f193f4f69159a1",
       "skillPath": "skills/engineering/tdd/SKILL.md",
-      "computedHash": "e3e0f78ff1c2d52ffefa0378baa1e80e129d359288cf9a56f4e59afcd2aac86c",
-      "commit": "abeeaf95660ba9e8b7c753eb38f441ca707a8823"
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "turborepo": {
-      "source": "vercel/turborepo",
-      "sourceType": "github",
-      "skillPath": "skills/turborepo/SKILL.md",
+      "commit": "51d6ddfcbb35d7cc264ee9b6e0ef8f4f82fc23d1",
       "computedHash": "49bb6427015253ce5d93f15dfa6c9ade3f8528f0fbe54769b6da1e1458f058d4",
-      "commit": "51d6ddfcbb35d7cc264ee9b6e0ef8f4f82fc23d1"
+      "skillPath": "skills/turborepo/SKILL.md",
+      "source": "vercel/turborepo",
+      "sourceType": "github"
     },
     "vercel-composition-patterns": {
-      "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "b65525acaa709f7565aefd21d5def822cb4169cb1e78cd0e4fef630f084ff088",
       "skillPath": "skills/composition-patterns/SKILL.md",
-      "computedHash": "f711ed8b16162eaa712abbcdbbae6c926f86c57e60127735fecc3ad0dd85b3fa",
-      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb"
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
     },
     "vercel-react-best-practices": {
-      "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5b2570ca07db182833ba721f0f2c4482370a91a2d4b494050c3388fb8efe6a05",
       "skillPath": "skills/react-best-practices/SKILL.md",
-      "computedHash": "7991ed4fbecdac23f47c1a40c243e00a212a9e7f3604db93959b3ae11dffe299",
-      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb"
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
