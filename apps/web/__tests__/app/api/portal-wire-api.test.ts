@@ -67,8 +67,16 @@ describe("GET /api/v1/college/[sport]/transfer-portal/[year]", () => {
     expect(mockGetWire).toHaveBeenCalledWith("football", 2026, "transfer", {
       ...EMPTY_FILTERS,
       status: "committed",
-      position: "QB",
+      position: ["QB"],
       page: 3,
+    });
+  });
+
+  it("asks for every position in the query string", async () => {
+    await call("football", "2026", "?pos=WR&pos=DE");
+    expect(mockGetWire).toHaveBeenCalledWith("football", 2026, "transfer", {
+      ...EMPTY_FILTERS,
+      position: ["DE", "WR"],
     });
   });
 

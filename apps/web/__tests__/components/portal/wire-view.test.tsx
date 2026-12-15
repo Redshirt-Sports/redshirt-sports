@@ -73,6 +73,24 @@ const rows = () =>
     .queryAllByRole("listitem")
     .filter((item) => item.querySelector("img[src$='player-avatar.svg']"));
 
+/** The desktop sidebar's filters. The phone drawer's are only there while it's open. */
+const sidebar = () =>
+  within(screen.getByRole("complementary", { name: "Filters" }));
+
+/** Picks positions by name in the sidebar's combobox, then closes it. */
+async function togglePositions(
+  user: ReturnType<typeof userEvent.setup>,
+  ...names: string[]
+) {
+  await user.click(screen.getByRole("button", { name: "Positions" }));
+  for (const name of names) {
+    await user.click(
+      await screen.findByRole("option", { name: new RegExp(name) }),
+    );
+  }
+  await user.keyboard("{Escape}");
+}
+
 async function pick(
   user: ReturnType<typeof userEvent.setup>,
   label: string,
@@ -193,7 +211,7 @@ describe("WireView", () => {
     const fetchMock = renderWire(full);
     expect(screen.getByText("Showing 50 of 51")).toBeInTheDocument();
 
-    await pick(user, "Positions", "WR");
+    await togglePositions(user, "Wide Receiver");
     await waitFor(() =>
       expect(screen.getByText("Showing 1 of 1")).toBeInTheDocument(),
     );
@@ -211,12 +229,11 @@ describe("WireView", () => {
         .querySelector("dd"),
     ).toHaveTextContent("1");
 
-    // Status is a dropdown with counts.
-    await user.click(screen.getByRole("combobox", { name: "Statuses" }));
+    // Status is chips with counts.
     expect(
-      screen.getByRole("option", { name: "Committed · 1" }),
+      sidebar().getByRole("button", { name: "Committed 1" }),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("option", { name: "Entered · 0" }));
+    await user.click(sidebar().getByRole("button", { name: "Entered 0" }));
     expect(
       screen.getByText("No players match these filters."),
     ).toBeInTheDocument();
@@ -308,8 +325,10 @@ describe("WireView", () => {
     );
     expect(window.location.search).toBe("");
 
-    await pick(user, "Classes", "SO");
-    await user.click(screen.getAllByLabelText("Grad transfers")[0]!);
+    await user.click(sidebar().getByRole("button", { name: "SO" }));
+    await user.click(
+      sidebar().getByRole("checkbox", { name: "Grad transfers only" }),
+    );
     expect(rows()).toHaveLength(1);
     expect(window.location.search).toBe("?class=SO&grad=1");
     await user.click(screen.getByRole("button", { name: "Remove filter: SO" }));
@@ -442,24 +461,196 @@ describe("WireView", () => {
     ).toHaveTextContent("FBS");
   });
 
-  it("puts every filter in a sheet on phones", async () => {
-    const data = wireData([wireRow()]);
+  it("puts every filter in a drawer on phones, long lists in its place", async () => {
+    const data = wireData([
+      wireRow({ eventId: 2, recruitmentId: 2, position: "WR" }),
+      wireRow({
+        eventId: 1,
+        recruitmentId: 1,
+        lastName: "Hill",
+        position: "QB",
+        origin: { schoolName: "Carroll College", divisionId: "naia" },
+      }),
+    ]);
     const user = userEvent.setup();
     renderWire(data);
     await user.click(screen.getByRole("button", { name: "Filters" }));
-    const sheet = await screen.findByRole("dialog");
-    expect(within(sheet).getByText("1 player match")).toBeInTheDocument();
+    const sheet = within(await screen.findByRole("dialog"));
+    expect(sheet.getByText("2 players match")).toBeInTheDocument();
+    // Nothing to clear yet.
+    expect(sheet.queryByRole("button", { name: "Clear filters" })).toBeNull();
+
+    // Positions are a compact grid of codes; several toggle on at once.
+    await user.click(sheet.getByRole("button", { name: /^Position/ }));
     expect(
-      within(sheet).getByRole("combobox", { name: "Divisions" }),
+      sheet.getByRole("heading", { name: "Position" }),
     ).toBeInTheDocument();
+    expect(
+      sheet.getByRole("button", { name: "Back to filters" }),
+    ).toHaveFocus();
+    expect(sheet.queryByRole("searchbox")).toBeNull();
+    await user.click(sheet.getByRole("button", { name: "Wide Receiver" }));
+    await user.click(sheet.getByRole("button", { name: "Quarterback" }));
+    expect(window.location.search).toBe("?pos=QB&pos=WR");
+    await waitFor(() =>
+      expect(sheet.getByText("2 players match")).toBeInTheDocument(),
+    );
+    await user.click(sheet.getByRole("button", { name: "Quarterback" }));
+    expect(
+      sheet.getByRole("button", { name: "Wide Receiver" }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await user.click(sheet.getByRole("button", { name: "Clear position" }));
+    expect(window.location.search).toBe("");
+    expect(sheet.queryByRole("button", { name: "Clear position" })).toBeNull();
+    await user.click(sheet.getByRole("button", { name: "Wide Receiver" }));
+    await waitFor(() =>
+      expect(sheet.getByText("1 player match")).toBeInTheDocument(),
+    );
+    await user.click(sheet.getByRole("button", { name: "Done" }));
+    expect(
+      sheet.getByRole("button", { name: "Position WR" }),
+    ).toBeInTheDocument();
+
+    // Back without picking returns focus to the row it came from.
+    await user.click(sheet.getByRole("button", { name: /^Division/ }));
+    expect(sheet.queryByRole("searchbox")).toBeNull();
+    await user.click(sheet.getByRole("button", { name: "Back to filters" }));
+    expect(sheet.getByRole("button", { name: /^Division/ })).toHaveFocus();
+
+    // The short filters stay chips; tapping a pick again clears it.
+    await user.click(sheet.getByRole("button", { name: "Entered 1" }));
+    expect(window.location.search).toBe("?status=entered&pos=WR");
+    await user.click(sheet.getByRole("button", { name: "Entered 1" }));
     await user.click(
-      within(sheet).getByRole("checkbox", { name: "Grad transfers" }),
+      sheet.getByRole("checkbox", { name: "Grad transfers only" }),
     );
     expect(
-      // The open sheet hides the page from the accessibility tree.
-      screen.getByRole("button", { name: "Filters · 1", hidden: true }),
+      // The open drawer hides the page from the accessibility tree.
+      screen.getByRole("button", { name: "Filters · 2", hidden: true }),
     ).toBeInTheDocument();
-    expect(within(sheet).getByText("0 players match")).toBeInTheDocument();
+
+    await user.click(sheet.getByRole("button", { name: "Clear filters" }));
+    expect(window.location.search).toBe("");
+    await user.click(sheet.getByRole("button", { name: "Show 2 players" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    // Opening again starts on the filters, even after closing inside a list.
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    await user.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: /^Division/,
+      }),
+    );
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    const again = within(await screen.findByRole("dialog"));
+    expect(again.getByRole("heading", { name: "Filters" })).toBeInTheDocument();
+
+    // Picking a division clears a school picked under another.
+    await user.click(again.getByRole("button", { name: /^Division/ }));
+    await user.click(again.getByRole("button", { name: "NAIA" }));
+    expect(window.location.search).toBe("?division=naia");
+    expect(
+      again.getByRole("button", { name: "Division NAIA" }),
+    ).toBeInTheDocument();
+    await user.click(again.getByRole("button", { name: /^Division/ }));
+    await user.click(again.getByRole("button", { name: "All divisions" }));
+    expect(window.location.search).toBe("");
+  }, 15_000);
+
+  it("lists a small sport's positions in the drawer without headings", async () => {
+    const user = userEvent.setup();
+    renderWire(wireData([wireRow({ position: "PG" })]), {
+      sport: "mens-basketball",
+    });
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    await user.click(sheet.getByRole("button", { name: /^Position/ }));
+    expect(
+      sheet.getByRole("button", { name: "Point Guard" }),
+    ).toBeInTheDocument();
+    // Only the drawer's title: no group headings.
+    expect(sheet.getAllByRole("heading")).toHaveLength(1);
+  });
+
+  it("loads the drawer's school list, and offers to try again", async () => {
+    // Enough schools for a search box.
+    const data = wireData(
+      Array.from({ length: 11 }, (_, index) =>
+        wireRow({
+          eventId: index + 1,
+          recruitmentId: index + 1,
+          origin: { schoolName: index ? `School ${index}` : "Carroll College" },
+        }),
+      ),
+    );
+    const fake = fakeTrackerFetch(data.rows);
+    let release: () => void = () => {};
+    let calls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (!url.endsWith("/schools")) return fake(url);
+        calls += 1;
+        if (calls === 1)
+          return { ok: false, status: 500, json: async () => ({}) };
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return fake(url);
+      }),
+    );
+    const user = userEvent.setup();
+    renderWire(data);
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    await user.click(sheet.getByRole("button", { name: /^School/ }));
+    expect(await sheet.findByRole("alert")).toHaveTextContent(
+      "Couldn't load this list.",
+    );
+    await user.click(sheet.getByRole("button", { name: "Try again" }));
+    expect(sheet.getByRole("status")).toHaveTextContent("Loading…");
+    release();
+    await sheet.findByRole("button", { name: /Carroll College/ });
+    await user.type(sheet.getByRole("searchbox"), "zz");
+    expect(sheet.getByText("No school found.")).toBeInTheDocument();
+    await user.clear(sheet.getByRole("searchbox"));
+    await user.type(sheet.getByRole("searchbox"), "carr");
+    await user.click(sheet.getByRole("button", { name: /Carroll College/ }));
+    expect(window.location.search).toBe("?school=name%3ACarroll+College");
+    expect(
+      sheet.getByRole("button", { name: "School Carroll College" }),
+    ).toBeInTheDocument();
+  });
+
+  it("names a shared link's picks in the drawer before their lists load", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.endsWith("/schools")) return new Promise(() => {});
+        return {
+          ok: true,
+          status: 200,
+          json: async () => fakeWirePage(wireData([wireRow()]).rows),
+        };
+      }),
+    );
+    window.history.replaceState(null, "", "/x?division=nope&school=nowhere");
+    const user = userEvent.setup();
+    renderWire(wireData([wireRow()]));
+    await waitFor(() =>
+      expect(window.location.search).toBe("?division=nope&school=nowhere"),
+    );
+    await user.click(screen.getByRole("button", { name: /^Filters/ }));
+    const sheet = within(await screen.findByRole("dialog"));
+    expect(
+      sheet.getByRole("button", { name: "Division nope" }),
+    ).toBeInTheDocument();
+    expect(
+      sheet.getByRole("button", { name: "School Selected school" }),
+    ).toBeInTheDocument();
+    window.history.replaceState(null, "", "/x");
   });
 
   it("reads when a player's facts or school are missing", () => {
@@ -533,17 +724,62 @@ describe("WireView", () => {
     ).toBeInTheDocument();
   });
 
-  it("goes back to everything when All is picked", async () => {
+  it("toggles several positions in the sidebar", async () => {
     const data = wireData([
       wireRow({ eventId: 2, recruitmentId: 2, position: "WR" }),
       wireRow({ eventId: 1, recruitmentId: 1, position: "QB" }),
     ]);
     const user = userEvent.setup();
     renderWire(data);
-    await pick(user, "Positions", "WR");
-    expect(rows()).toHaveLength(1);
-    await pick(user, "Positions", "All positions");
-    expect(rows()).toHaveLength(2);
+    const trigger = screen.getByRole("button", { name: "Positions" });
+    expect(trigger).toHaveTextContent("All positions");
+
+    // Grouped by side of the ball, searched by name as well as code, and the
+    // search is ready to type in.
+    await user.click(trigger);
+    expect(
+      await screen.findByRole("group", { name: "Defense" }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.getByRole("combobox", { name: "Find a position" }),
+      ).toHaveFocus(),
+    );
+    await user.keyboard("corner");
+    expect(screen.getAllByRole("option")).toHaveLength(1);
+    await user.keyboard("{Enter}");
+    // Backspace in the empty search keeps the pick: no chip shows it there.
+    await user.keyboard("{Backspace}");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(window.location.search).toBe("?pos=CB"));
+    await waitFor(() => expect(rows()).toHaveLength(0));
+
+    // The trigger names picks in the list's order, then counts the rest.
+    await togglePositions(user, "Wide Receiver", "Quarterback", "Tight End");
+    await waitFor(() =>
+      expect(window.location.search).toBe("?pos=CB&pos=QB&pos=TE&pos=WR"),
+    );
+    await waitFor(() => expect(rows()).toHaveLength(2));
+    expect(trigger).toHaveTextContent("QB, WR, TE +1");
+
+    // Each pick is a chip above the list; Clear in the popup drops them all.
+    await user.click(screen.getByRole("button", { name: "Remove filter: CB" }));
+    await waitFor(() =>
+      expect(window.location.search).toBe("?pos=QB&pos=TE&pos=WR"),
+    );
+    expect(trigger).toHaveTextContent("QB, WR, TE");
+    await user.click(trigger);
+    expect(await screen.findByText("3 selected")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear positions" }));
+    await waitFor(() => expect(window.location.search).toBe(""));
+    expect(screen.queryByText("3 selected")).toBeNull();
+    await user.keyboard("{Escape}");
+
+    // Division stays one pick; All clears it.
+    await pick(user, "Divisions", "NAIA");
+    expect(window.location.search).toBe("?division=naia");
+    await pick(user, "Divisions", "All divisions");
+    expect(window.location.search).toBe("");
     expect(window.location.search).toBe("");
   });
 
@@ -709,7 +945,7 @@ describe("WireView", () => {
       expect(board).toHaveTextContent("Uncommitted");
       expect(board).not.toHaveTextContent("Still in portal");
       expect(screen.queryByText("Grad transfers")).toBeNull();
-      expect(screen.queryByRole("combobox", { name: "Classes" })).toBeNull();
+      expect(sidebar().queryByRole("group", { name: "Class" })).toBeNull();
       expect(screen.queryByText(/Grad transfer/)).toBeNull();
       expect(screen.getByText("Committed to")).toBeInTheDocument();
       expect(

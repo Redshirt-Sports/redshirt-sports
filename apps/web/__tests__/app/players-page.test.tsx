@@ -259,7 +259,7 @@ describe("player profile page", () => {
       "football",
       2026,
       "transfer",
-      { position: "QB" },
+      { position: ["QB"] },
       12,
     );
   });
@@ -1164,7 +1164,7 @@ describe("player profile page", () => {
         "football",
         2027,
         "high_school",
-        { position: "QB" },
+        { position: ["QB"] },
         12,
       );
       expect(mockCycles).toHaveBeenCalledWith("football", "high_school");

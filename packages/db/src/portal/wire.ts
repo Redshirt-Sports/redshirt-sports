@@ -92,7 +92,8 @@ export interface WireQuery {
   /** Player or school name; every word must match. */
   q: string;
   status: WireStatusTab;
-  position: string;
+  /** Position codes; a player at any of them matches. */
+  position: string[];
   /** A division or subdivision slug: the player's last or new team is at it. */
   level: string;
   /** A school key (`wireSchoolKey`): the player's last or new team. */
@@ -106,7 +107,7 @@ export interface WireQuery {
 export const EMPTY_WIRE_QUERY: WireQuery = {
   q: "",
   status: "",
-  position: "",
+  position: [],
   level: "",
   school: "",
   playerClass: "",

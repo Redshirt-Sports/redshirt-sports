@@ -114,7 +114,7 @@ describe("portal data", () => {
 
     // Recruiting is its own tracker, with its own tag.
     await getPortalWirePage("football", 2027, "high_school", {
-      position: "QB",
+      position: ["QB"],
       page: 2,
     });
     expect(mockCacheTag).toHaveBeenCalledWith("recruiting:football:2027");
@@ -122,7 +122,7 @@ describe("portal data", () => {
       "football",
       2027,
       "high_school",
-      { ...EMPTY_FILTERS, position: "QB", page: 2 },
+      { ...EMPTY_FILTERS, position: ["QB"], page: 2 },
       50,
     );
   });

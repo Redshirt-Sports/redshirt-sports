@@ -13,6 +13,7 @@ import {
   levelOptions,
   playerName,
   playerOrigin,
+  positionGroups,
   schoolOptionsAt,
   schoolView,
   share,
@@ -161,12 +162,34 @@ describe("levels and schools", () => {
   });
 });
 
+describe("position groups", () => {
+  it("splits football by side, and keeps a new position", () => {
+    const groups = positionGroups("football", [
+      { code: "QB", label: "Quarterback" },
+      { code: "CB", label: "Cornerback" },
+      { code: "XX", label: "Something New" },
+    ]);
+    expect(groups).toEqual([
+      { label: "Offense", positions: [{ code: "QB", label: "Quarterback" }] },
+      { label: "Defense", positions: [{ code: "CB", label: "Cornerback" }] },
+      { label: null, positions: [{ code: "XX", label: "Something New" }] },
+    ]);
+  });
+
+  it("leaves a small sport's positions in one list", () => {
+    const positions = [{ code: "PG", label: "Point Guard" }];
+    expect(positionGroups("basketball", positions)).toEqual([
+      { label: null, positions },
+    ]);
+  });
+});
+
 describe("filters in the URL", () => {
   it("round-trips, ignores junk, and caps length", () => {
     const filters = {
       q: "brooks",
       status: "committed" as const,
-      position: "QB",
+      position: ["QB", "WR"],
       level: "fcs",
       school: "montana",
       playerClass: "SO",
@@ -176,7 +199,7 @@ describe("filters in the URL", () => {
     };
     const search = filtersToSearch(filters);
     expect(search).toBe(
-      "?status=committed&q=brooks&division=fcs&school=montana&pos=QB&class=SO&grad=1&sort=name&page=3",
+      "?status=committed&q=brooks&division=fcs&school=montana&class=SO&pos=QB&pos=WR&grad=1&sort=name&page=3",
     );
     expect(filtersFromSearch(search)).toEqual(filters);
     expect(filtersToSearch(EMPTY_FILTERS)).toBe("");
@@ -193,9 +216,19 @@ describe("filters in the URL", () => {
       status: "announced",
       page: 2000,
     });
-    expect(filtersFromSearch(new URLSearchParams("pos=QB")).position).toBe(
-      "QB",
-    );
+    // Picks come back sorted and once each, so one set is one cached view.
+    expect(
+      filtersFromSearch(new URLSearchParams("pos=WR&pos=QB&pos=WR&pos="))
+        .position,
+    ).toEqual(["QB", "WR"]);
+    expect(
+      filtersFromSearch(
+        `?${"ABCDEFGHIJ"
+          .split("")
+          .map((code) => `pos=${code}`)
+          .join("&")}`,
+      ).position,
+    ).toHaveLength(8);
   });
 
   it("counts what narrows the list", () => {
@@ -203,6 +236,9 @@ describe("filters in the URL", () => {
     expect(
       activeFilterCount({ ...EMPTY_FILTERS, q: "a", gradTransfer: true }),
     ).toBe(2);
+    expect(
+      activeFilterCount({ ...EMPTY_FILTERS, position: ["QB", "WR"] }),
+    ).toBe(1);
     expect(
       activeFilterCount({ ...EMPTY_FILTERS, sort: "oldest", page: 2 }),
     ).toBe(0);

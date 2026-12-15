@@ -229,7 +229,9 @@ function wireConditions(
     eq(players.kind, kind),
     eq(players.cycleYear, cycleYear),
   ];
-  if (query.position) conditions.push(eq(players.position, query.position));
+  if (query.position.length) {
+    conditions.push(inArray(players.position, query.position));
+  }
   if (query.playerClass) {
     conditions.push(eq(players.classAtEntry, query.playerClass));
   }

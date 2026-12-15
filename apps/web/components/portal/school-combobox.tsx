@@ -36,6 +36,9 @@ export function SchoolCombobox({
 }) {
   const [button, setButton] = useState<HTMLButtonElement | null>(null);
   const [query, setQuery] = useState("");
+  // On a tablet, focusing the search would raise the keyboard over the list as
+  // it opens, so it waits for a tap. Read on open: the server can't know.
+  const [touch, setTouch] = useState(false);
   const selected = options.find((option) => option.key === value);
 
   return (
@@ -47,11 +50,11 @@ export function SchoolCombobox({
       onOpenChange={(open) => {
         if (!open) return;
         setQuery("");
+        setTouch(window.matchMedia("(pointer: coarse)").matches);
         onOpen?.();
       }}
       onOpenChangeComplete={(open) => !open && button?.focus()}
       autoHighlight="selected"
-      presentation="auto"
     >
       <ComboboxTrigger
         ref={setButton}
@@ -65,7 +68,7 @@ export function SchoolCombobox({
       </ComboboxTrigger>
       <ComboboxContent anchor={button} className="w-64">
         <ComboboxSearch
-          autoFocus
+          autoFocus={!touch}
           aria-label="Find a school"
           placeholder="Find a school"
         />
