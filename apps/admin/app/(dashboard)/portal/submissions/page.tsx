@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { getSubmissionInbox } from "@/actions/portal";
 import { SubmissionInboxList } from "@/components/portal/submission-inbox";
 
-type SearchParams = Promise<{ status?: string; before?: string }>;
+type SearchParams = Promise<{ status?: string; page?: string }>;
 
 function InboxFallback() {
   return (
@@ -16,8 +16,8 @@ function InboxFallback() {
 }
 
 async function InboxContent({ searchParams }: { searchParams: SearchParams }) {
-  const { status, before } = await searchParams;
-  const inbox = await getSubmissionInbox({ status, beforeId: before });
+  const { status, page } = await searchParams;
+  const inbox = await getSubmissionInbox({ status, page });
   return (
     <div className="flex flex-col gap-6 p-6">
       <div className="flex flex-col gap-1">

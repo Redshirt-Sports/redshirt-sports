@@ -19,6 +19,7 @@ import {
   parseFilmUrl,
   parsePlayerExternalId,
   RECRUITMENT_EVENT_TYPES,
+  RECRUITMENT_STATUSES,
   rankDuplicates,
   VISIT_TYPES,
 } from "@redshirt-sports/db/portal";
@@ -27,6 +28,8 @@ import {
   addPastEnrollment,
   addPlayerExternalId,
   addPlayerFilm,
+  countPlayerSubmissionsByStatus,
+  countPortalPlayers,
   createHighSchool,
   createPortalPlayer,
   dismissDuplicate,
@@ -345,23 +348,71 @@ function refresh(id?: number) {
 
 // ---------- Reads ----------
 
-export async function getPortalDesk(input: {
-  pendingOnly?: boolean;
-  beforeId?: number;
-  kind?: "transfer" | "high_school";
-}) {
-  if (input.kind) await requireArea(deskArea(input.kind));
+const PORTAL_DESK_PAGE_SIZE = 50;
+
+// URL values: anything unreadable means "no filter", never an error.
+const deskFiltersSchema = z.object({
+  q: z.string().trim().max(100).optional().catch(undefined),
+  pending: z
+    .literal("1")
+    .transform(() => true)
+    .optional()
+    .catch(undefined),
+  sport: z.string().trim().min(1).max(64).optional().catch(undefined),
+  status: z.enum(RECRUITMENT_STATUSES).optional().catch(undefined),
+  cycle: z.coerce
+    .number()
+    .int()
+    .min(2000)
+    .max(2100)
+    .optional()
+    .catch(undefined),
+  show: z.enum(["visible", "hidden"]).optional().catch(undefined),
+  page: z.coerce.number().int().min(1).max(10_000).catch(1),
+});
+
+/** The desk's URL search params, as read by the list. */
+export type PortalDeskFilters = z.infer<typeof deskFiltersSchema>;
+
+/**
+ * A desk's player list: one page, with the total for page numbers. `input` is
+ * the page's search params (`q`, `pending`, `sport`, `status`, `cycle`,
+ * `show`, `page`).
+ */
+export async function getPortalDesk(
+  input: Record<string, unknown> & { kind?: "transfer" | "high_school" },
+) {
+  const { kind } = input;
+  if (kind) await requireArea(deskArea(kind));
   else await requireArea("portal", "recruiting");
-  const [sports, pending, players] = await Promise.all([
+  const filters = deskFiltersSchema.parse(input);
+  const query = {
+    kind,
+    search: filters.q || undefined,
+    pendingOnly: filters.pending,
+    sportId: filters.sport,
+    status: filters.status,
+    cycleYear: filters.cycle,
+    visibility: filters.show,
+  };
+  const [sports, pending, players, total] = await Promise.all([
     listPortalSports(),
     getPortalPendingSummary(),
     listPortalPlayers({
-      pendingOnly: input.pendingOnly,
-      beforeId: input.beforeId,
-      kind: input.kind,
+      ...query,
+      limit: PORTAL_DESK_PAGE_SIZE,
+      offset: (filters.page - 1) * PORTAL_DESK_PAGE_SIZE,
     }),
+    countPortalPlayers(query),
   ]);
-  return { sports, pending, players };
+  return {
+    sports,
+    pending,
+    players,
+    total,
+    filters,
+    pageSize: PORTAL_DESK_PAGE_SIZE,
+  };
 }
 
 export type PortalDesk = Awaited<ReturnType<typeof getPortalDesk>>;
@@ -1418,18 +1469,28 @@ export async function mergePortalPlayers(input: {
 
 // ---------- Public submissions ----------
 
-/** The submissions inbox: one status at a time, newest first. */
+/** The submissions inbox: one status at a time, newest first, by page. */
 export async function getSubmissionInbox(input: {
   status?: unknown;
-  beforeId?: unknown;
+  page?: unknown;
 }) {
   await requireArea("portal");
   const status = z
     .enum(PLAYER_SUBMISSION_STATUSES)
     .catch("new")
     .parse(input.status);
-  const beforeId = positiveId.optional().catch(undefined).parse(input.beforeId);
-  return { status, ...(await listPlayerSubmissions({ status, beforeId })) };
+  const page = z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(10_000)
+    .catch(1)
+    .parse(input.page ?? 1);
+  const [list, counts] = await Promise.all([
+    listPlayerSubmissions({ status, page }),
+    countPlayerSubmissionsByStatus(),
+  ]);
+  return { status, counts, ...list };
 }
 
 export type SubmissionInbox = Awaited<ReturnType<typeof getSubmissionInbox>>;

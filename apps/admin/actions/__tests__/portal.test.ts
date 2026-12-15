@@ -26,6 +26,8 @@ const db = vi.hoisted(() => {
     findSimilarPlayers: vi.fn(),
     getPlayerSubmission: vi.fn(),
     acceptFilmSubmission: vi.fn(),
+    countPlayerSubmissionsByStatus: vi.fn(),
+    countPortalPlayers: vi.fn(),
     listPlayerSubmissions: vi.fn(),
     reviewPlayerSubmission: vi.fn(),
     getPortalPendingSummary: vi.fn(),
@@ -163,15 +165,56 @@ describe("portal admin actions", () => {
       db.listPortalSports.mockResolvedValue([{ id: "s" }]);
       db.getPortalPendingSummary.mockResolvedValue({ players: 1 });
       db.listPortalPlayers.mockResolvedValue([]);
-      expect(await getPortalDesk({ pendingOnly: true, beforeId: 9 })).toEqual({
+      db.countPortalPlayers.mockResolvedValue(120);
+      expect(
+        await getPortalDesk({
+          kind: "transfer",
+          q: " brooks ",
+          pending: "1",
+          status: "committed",
+          page: "3",
+        }),
+      ).toMatchObject({
         sports: [{ id: "s" }],
         pending: { players: 1 },
         players: [],
+        total: 120,
+        pageSize: 50,
+        filters: { q: "brooks", pending: true, status: "committed", page: 3 },
       });
-      expect(db.listPortalPlayers).toHaveBeenCalledWith({
+      const query = {
+        kind: "transfer",
+        search: "brooks",
         pendingOnly: true,
-        beforeId: 9,
+        sportId: undefined,
+        status: "committed",
+        cycleYear: undefined,
+        visibility: undefined,
+      };
+      expect(db.listPortalPlayers).toHaveBeenCalledWith({
+        ...query,
+        limit: 50,
+        offset: 100,
       });
+      expect(db.countPortalPlayers).toHaveBeenCalledWith(query);
+    });
+
+    it("ignores junk desk filters instead of failing", async () => {
+      db.listPortalSports.mockResolvedValue([]);
+      db.getPortalPendingSummary.mockResolvedValue({});
+      db.listPortalPlayers.mockResolvedValue([]);
+      db.countPortalPlayers.mockResolvedValue(0);
+      const desk = await getPortalDesk({
+        status: "nope",
+        pending: "yes",
+        cycle: "abc",
+        show: "all",
+        page: "-2",
+      });
+      expect(desk.filters).toEqual({ page: 1 });
+      expect(db.listPortalPlayers).toHaveBeenCalledWith(
+        expect.objectContaining({ offset: 0, status: undefined }),
+      );
     });
 
     it("returns null for an unknown player", async () => {
@@ -1340,27 +1383,33 @@ describe("portal admin actions", () => {
     it("lists one status at a time, defaulting to new", async () => {
       db.listPlayerSubmissions.mockResolvedValue({
         submissions: [],
-        hasMore: false,
+        total: 0,
+        page: 1,
+        pageSize: 25,
       });
+      db.countPlayerSubmissionsByStatus.mockResolvedValue({ new: 3 });
       expect(await getSubmissionInbox({})).toEqual({
         status: "new",
+        counts: { new: 3 },
         submissions: [],
-        hasMore: false,
+        total: 0,
+        page: 1,
+        pageSize: 25,
       });
       expect(db.listPlayerSubmissions).toHaveBeenLastCalledWith({
         status: "new",
-        beforeId: undefined,
+        page: 1,
       });
-      await getSubmissionInbox({ status: "spam", beforeId: "40" });
+      await getSubmissionInbox({ status: "spam", page: "4" });
       expect(db.listPlayerSubmissions).toHaveBeenLastCalledWith({
         status: "spam",
-        beforeId: 40,
+        page: 4,
       });
       // Junk in the URL falls back, not errors.
-      await getSubmissionInbox({ status: "nope", beforeId: "x" });
+      await getSubmissionInbox({ status: "nope", page: "x" });
       expect(db.listPlayerSubmissions).toHaveBeenLastCalledWith({
         status: "new",
-        beforeId: undefined,
+        page: 1,
       });
     });
 
