@@ -15,6 +15,8 @@ vi.mock("@/actions/portal", () => ({
 }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
+  usePathname: () => "/portal/submissions",
+  useSearchParams: () => new URLSearchParams("status=accepted"),
 }));
 vi.mock("@redshirt-sports/ui/components/toast", () => ({
   toast: { success: mocks.success, error: mocks.error },
@@ -62,8 +64,11 @@ const inbox = (
   extra: Partial<SubmissionInbox> = {},
 ): SubmissionInbox => ({
   status: "new",
+  counts: {},
   submissions,
-  hasMore: false,
+  total: submissions.length,
+  page: 1,
+  pageSize: 25,
   ...extra,
 });
 
@@ -122,7 +127,7 @@ describe("submission inbox", () => {
     expect(
       within(card).getByRole("link", { name: "Add as a new player" }),
     ).toHaveAttribute("href", "/portal/new?submission=7");
-    expect(screen.getByRole("link", { name: "New" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /^New\b/ })).toHaveAttribute(
       "aria-current",
       "page",
     );
@@ -167,7 +172,7 @@ describe("submission inbox", () => {
             }),
             submission({ id: 8, status: "spam", payload: null }),
           ],
-          { status: "accepted", hasMore: true },
+          { status: "accepted", total: 60, counts: { accepted: 60 } },
         )}
       />,
     );
@@ -181,9 +186,14 @@ describe("submission inbox", () => {
     ).toBeInTheDocument();
     // Reviewed ones have no buttons.
     expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.getByText("1–25 of 60 submissions")).toBeInTheDocument();
     expect(
-      screen.getByRole("link", { name: "Older submissions" }),
-    ).toHaveAttribute("href", "/portal/submissions?status=accepted&before=8");
+      screen.getByRole("link", { name: "Go to next page" }),
+    ).toHaveAttribute("href", "/portal/submissions?status=accepted&page=2");
+    expect(screen.getByRole("link", { name: /Accepted\s+60/ })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
   });
 
   it("says when nothing is waiting", () => {

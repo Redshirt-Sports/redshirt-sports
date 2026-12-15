@@ -22,6 +22,7 @@ import {
   reviewSubmission,
   type SubmissionInbox,
 } from "@/actions/portal";
+import { ListPagination } from "@/components/portal/list-pagination";
 
 type Submission = SubmissionInbox["submissions"][number];
 
@@ -311,10 +312,9 @@ function SubmissionCard({ submission }: { submission: Submission }) {
 
 /** Moves and film the public sent. Nothing here is on the site until an editor adds it. */
 export function SubmissionInboxList({ inbox }: { inbox: SubmissionInbox }) {
-  const last = inbox.submissions.at(-1);
   return (
     <div className="flex flex-col gap-4">
-      <nav className="flex gap-3 text-sm" aria-label="Status">
+      <nav className="flex flex-wrap gap-3 text-sm" aria-label="Status">
         {PLAYER_SUBMISSION_STATUSES.map((status) => (
           <Link
             key={status}
@@ -330,7 +330,10 @@ export function SubmissionInboxList({ inbox }: { inbox: SubmissionInbox }) {
                 : "text-muted-foreground hover:underline"
             }
           >
-            {SUBMISSION_STATUS_LABELS[status]}
+            {SUBMISSION_STATUS_LABELS[status]}{" "}
+            <span className="text-muted-foreground tabular-nums">
+              {(inbox.counts[status] ?? 0).toLocaleString()}
+            </span>
           </Link>
         ))}
       </nav>
@@ -347,14 +350,12 @@ export function SubmissionInboxList({ inbox }: { inbox: SubmissionInbox }) {
           ))}
         </ul>
       )}
-      {inbox.hasMore && last ? (
-        <Link
-          href={`/portal/submissions?status=${inbox.status}&before=${last.id}`}
-          className="text-sm font-medium hover:underline"
-        >
-          Older submissions
-        </Link>
-      ) : null}
+      <ListPagination
+        total={inbox.total}
+        pageSize={inbox.pageSize}
+        page={inbox.page}
+        noun={["submission", "submissions"]}
+      />
     </div>
   );
 }

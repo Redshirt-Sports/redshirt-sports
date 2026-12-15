@@ -1,24 +1,89 @@
+import { RECRUITMENT_STATUSES } from "@redshirt-sports/db/portal";
 import { Badge } from "@redshirt-sports/ui/components/badge";
 import { Button } from "@redshirt-sports/ui/components/button";
 import Link from "next/link";
 import { Suspense } from "react";
 
 import { getPortalDesk } from "@/actions/portal";
+import {
+  type DeskFilterSelect,
+  DeskFilters,
+} from "@/components/portal/desk-filters";
 import { DESKS } from "@/components/portal/desks";
 import type { EntryKind } from "@/components/portal/entry-fields";
 import { STATUS_LABELS } from "@/components/portal/labels";
+import { ListPagination } from "@/components/portal/list-pagination";
 import { PortalPushBar } from "@/components/portal/push-bar";
 
-export type DeskSearchParams = Promise<{ pending?: string; before?: string }>;
+export type DeskSearchParams = Promise<
+  Record<string, string | string[] | undefined>
+>;
 
 function DeskFallback() {
   return (
     <div className="flex flex-col gap-6 p-6">
       <div className="bg-muted h-9 w-64 max-w-full animate-pulse rounded" />
       <div className="bg-muted h-14 w-full animate-pulse rounded-lg" />
+      <div className="bg-muted h-9 w-full animate-pulse rounded-md" />
       <div className="bg-muted h-80 w-full animate-pulse rounded-xl" />
     </div>
   );
+}
+
+/** The filter selects for a desk; sports come from the database. */
+function deskSelects(
+  kind: EntryKind,
+  sports: ReadonlyArray<{ id: string; name: string }>,
+): DeskFilterSelect[] {
+  const thisYear = new Date().getFullYear();
+  return [
+    {
+      param: "sport",
+      label: "Sport",
+      anyLabel: "All sports",
+      options: sports.map((sport) => ({ value: sport.id, label: sport.name })),
+      className: "w-48",
+    },
+    {
+      param: "status",
+      label: "Status",
+      anyLabel: "Any status",
+      options: RECRUITMENT_STATUSES.filter(
+        // Staging is a transfer portal step.
+        (status) => kind === "transfer" || status !== "announced",
+      ).map((status) => ({
+        value: status,
+        label: STATUS_LABELS[status] ?? status,
+      })),
+    },
+    {
+      param: "cycle",
+      label: kind === "transfer" ? "Cycle" : "Class",
+      anyLabel: kind === "transfer" ? "Any cycle" : "Any class",
+      options: Array.from({ length: 8 }, (_, index) => {
+        const year = String(thisYear + 2 - index);
+        return { value: year, label: year };
+      }),
+      className: "w-32",
+    },
+    {
+      param: "pending",
+      label: "Push state",
+      anyLabel: "Any push state",
+      options: [{ value: "1", label: "Not pushed" }],
+      className: "w-44",
+    },
+    {
+      param: "show",
+      label: "Visibility",
+      anyLabel: "Any visibility",
+      options: [
+        { value: "visible", label: "Shown on site" },
+        { value: "hidden", label: "Hidden" },
+      ],
+      className: "w-44",
+    },
+  ];
 }
 
 async function DeskContent({
@@ -30,17 +95,14 @@ async function DeskContent({
 }) {
   const desk = DESKS[kind];
   const params = await searchParams;
-  const pendingOnly = params.pending === "1";
-  const before = Number(params.before);
-  const beforeId =
-    Number.isSafeInteger(before) && before > 0 ? before : undefined;
-  const { pending, players } = await getPortalDesk({
-    pendingOnly,
-    beforeId,
-    kind,
-  });
-  const filter = pendingOnly ? "&pending=1" : "";
-  const last = players.at(-1);
+  const { pending, players, sports, total, filters, pageSize } =
+    await getPortalDesk({ ...params, kind });
+  const filtered =
+    Boolean(filters.q) ||
+    Boolean(filters.pending) ||
+    [filters.sport, filters.status, filters.cycle, filters.show].some(
+      (value) => value !== undefined,
+    );
 
   return (
     <div className="flex flex-col gap-6 p-6">
@@ -56,7 +118,7 @@ async function DeskContent({
             {desk.blurb}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {/* Submissions and merging live on the portal desk. */}
           {kind === "transfer" ? (
             <>
@@ -94,33 +156,14 @@ async function DeskContent({
 
       <PortalPushBar pending={pending} />
 
-      <div className="flex gap-2 text-sm">
-        <Link
-          href={desk.base}
-          className={
-            pendingOnly
-              ? "text-muted-foreground hover:underline"
-              : "font-medium"
-          }
-        >
-          All
-        </Link>
-        <span className="text-muted-foreground">·</span>
-        <Link
-          href={`${desk.base}?pending=1`}
-          className={
-            pendingOnly
-              ? "font-medium"
-              : "text-muted-foreground hover:underline"
-          }
-        >
-          Not pushed
-        </Link>
-      </div>
+      <DeskFilters
+        searchPlaceholder="Search by name or #id"
+        selects={deskSelects(kind, sports)}
+      />
 
       {players.length === 0 ? (
-        <p className="text-muted-foreground text-sm">
-          {pendingOnly ? "Nothing waiting to push." : desk.empty}
+        <p className="text-muted-foreground rounded-lg border p-8 text-center text-sm">
+          {filtered ? "Nobody matches these filters." : desk.empty}
         </p>
       ) : (
         <ul className="divide-y rounded-lg border">
@@ -156,24 +199,14 @@ async function DeskContent({
         </ul>
       )}
 
-      <div className="flex gap-3 text-sm">
-        {beforeId ? (
-          <Link
-            href={`${desk.base}?${filter.slice(1)}`}
-            className="hover:underline"
-          >
-            Newest
-          </Link>
-        ) : null}
-        {last && players.length === 50 ? (
-          <Link
-            href={`${desk.base}?before=${last.id}${filter}`}
-            className="hover:underline"
-          >
-            Older
-          </Link>
-        ) : null}
-      </div>
+      <ListPagination
+        total={total}
+        pageSize={pageSize}
+        page={filters.page}
+        noun={
+          kind === "transfer" ? ["player", "players"] : ["recruit", "recruits"]
+        }
+      />
     </div>
   );
 }

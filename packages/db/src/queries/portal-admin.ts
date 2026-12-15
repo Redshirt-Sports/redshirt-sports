@@ -7,12 +7,17 @@ import {
   isNotNull,
   isNull,
   lt,
+  or,
   sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { primaryDb as db } from "../client";
-import { type PlayerClassCode, PORTAL_SPORT_SLUGS } from "../portal/constants";
+import {
+  type PlayerClassCode,
+  PORTAL_SPORT_SLUGS,
+  type RecruitmentStatus,
+} from "../portal/constants";
 import { normalizePlayerName, playerSlug } from "../portal/player-url";
 import {
   playerEnrollmentsTable,
@@ -149,9 +154,92 @@ export interface PortalPlayerListItem {
   latest: Array<PortalRecruitmentSummary & { sportSlug: string }>;
 }
 
+/** What the desk list can be narrowed to. Every filter is optional. */
+export interface PortalPlayerFilters {
+  /** A name (any part, accents and punctuation ignored) or a player id. */
+  search?: string;
+  pendingOnly?: boolean;
+  /** Plays this sport (with status or cycle: has that recruitment in it). */
+  sportId?: string;
+  /** Has a recruitment (of the desk's kind) with this status. */
+  status?: RecruitmentStatus;
+  /** Has a recruitment (of the desk's kind) in this cycle. */
+  cycleYear?: number;
+  /** "hidden" lists only hidden players; "visible" leaves them out. */
+  visibility?: "visible" | "hidden";
+  kind?: "transfer" | "high_school";
+}
+
+/** The `where` shared by the desk list and its count. */
+function portalPlayersWhere({
+  search,
+  pendingOnly = false,
+  sportId,
+  status,
+  cycleYear,
+  visibility,
+  kind,
+}: PortalPlayerFilters) {
+  const needle = search ? normalizePlayerName(search) : "";
+  // "412" or "#412" also finds player 412.
+  const id = /^#?(\d{1,15})$/.exec(search?.trim() ?? "")?.[1];
+  const narrowsRecruitment = status !== undefined || cycleYear !== undefined;
+  return and(
+    sql`${playersTable.mergedIntoId} is null`,
+    pendingOnly ? isNotNull(playersTable.pendingSince) : undefined,
+    visibility === "hidden"
+      ? isNotNull(playersTable.hiddenAt)
+      : visibility === "visible"
+        ? isNull(playersTable.hiddenAt)
+        : undefined,
+    needle
+      ? or(
+          // `name_search` holds only [a-z0-9 ], so the needle has no LIKE
+          // wildcards to escape; the trigram index serves the match.
+          sql`${playersTable.nameSearch} ilike ${`%${needle}%`}`,
+          id ? eq(playersTable.id, Number(id)) : undefined,
+        )
+      : undefined,
+    // Status and cycle live on a recruitment; sport alone matches a player
+    // who plays it but has no recruitment yet (new on the transfer desk).
+    narrowsRecruitment
+      ? sql`exists (
+          select 1 from ${recruitmentsTable}
+          join ${playerSportsTable} on ${playerSportsTable.id} = ${recruitmentsTable.playerSportId}
+          where ${playerSportsTable.playerId} = ${playersTable.id}
+          ${kind ? sql`and ${recruitmentsTable.kind} = ${kind}` : sql``}
+          ${sportId === undefined ? sql`` : sql`and ${playerSportsTable.sportId} = ${sportId}`}
+          ${status === undefined ? sql`` : sql`and ${recruitmentsTable.status} = ${status}`}
+          ${cycleYear === undefined ? sql`` : sql`and ${recruitmentsTable.cycleYear} = ${cycleYear}`}
+        )`
+      : sportId === undefined
+        ? undefined
+        : sql`exists (
+            select 1 from ${playerSportsTable}
+            where ${playerSportsTable.playerId} = ${playersTable.id}
+            and ${playerSportsTable.sportId} = ${sportId}
+          )`,
+    kind === "high_school"
+      ? hasRecruitment("high_school")
+      : kind === "transfer"
+        ? sql`(${hasRecruitment("transfer")} or not ${hasRecruitment()})`
+        : undefined,
+  );
+}
+
+/** How many players the desk list holds with these filters, for page numbers. */
+export async function countPortalPlayers(filters: PortalPlayerFilters = {}) {
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(playersTable)
+    .where(portalPlayersWhere(filters));
+  return Number(row?.count ?? 0);
+}
+
 /**
- * Players newest first, 50 at a time. Keyset on id: pass the last id shown as
- * `beforeId` for the next page. `ids` fetches those players instead.
+ * Players newest first, 50 at a time. Page with `offset` (the desk shows page
+ * numbers; the list is a few thousand rows at most) or keyset with `beforeId`.
+ * `ids` fetches those players instead.
  *
  * `kind` splits the two desks: "high_school" is players with a high school
  * recruitment; "transfer" is players with a portal entry, plus players with no
@@ -159,16 +247,15 @@ export interface PortalPlayerListItem {
  */
 export async function listPortalPlayers({
   beforeId,
-  pendingOnly = false,
+  offset = 0,
   limit = 50,
   ids,
-  kind,
-}: {
+  ...filters
+}: PortalPlayerFilters & {
   beforeId?: number;
-  pendingOnly?: boolean;
+  offset?: number;
   limit?: number;
   ids?: number[];
-  kind?: "transfer" | "high_school";
 } = {}): Promise<PortalPlayerListItem[]> {
   if (ids && ids.length === 0) return [];
   const players = await db
@@ -188,19 +275,14 @@ export async function listPortalPlayers({
     .from(playersTable)
     .where(
       and(
-        sql`${playersTable.mergedIntoId} is null`,
+        portalPlayersWhere(filters),
         ids ? inArray(playersTable.id, ids) : undefined,
         beforeId === undefined ? undefined : lt(playersTable.id, beforeId),
-        pendingOnly ? isNotNull(playersTable.pendingSince) : undefined,
-        kind === "high_school"
-          ? hasRecruitment("high_school")
-          : kind === "transfer"
-            ? sql`(${hasRecruitment("transfer")} or not ${hasRecruitment()})`
-            : undefined,
       ),
     )
     .orderBy(desc(playersTable.id))
-    .limit(limit);
+    .limit(limit)
+    .offset(offset);
   if (players.length === 0) return [];
 
   const sports = await db
