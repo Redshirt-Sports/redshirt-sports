@@ -358,14 +358,13 @@ export type WireFilters = WireQuery;
 
 export const EMPTY_FILTERS: WireFilters = EMPTY_WIRE_QUERY;
 
-type TextFilter = "q" | "position" | "level" | "school" | "playerClass";
+type TextFilter = "q" | "level" | "school" | "playerClass";
 
 /** URL query keys, so a filtered view can be shared. The JSON reads the same. */
 const QUERY_KEYS: Record<TextFilter, string> = {
   q: "q",
   level: "division",
   school: "school",
-  position: "pos",
   playerClass: "class",
 };
 
@@ -373,6 +372,8 @@ const STATUS_VALUES = new Set<string>(WIRE_STATUS_TAB_VALUES);
 const SORT_VALUES = new Set<string>(WIRE_SORT_VALUES);
 /** A page past this is a crawler counting, not a reader. */
 const MAX_PAGE = 2000;
+/** More positions than this in a link is a script, not a fan. */
+const MAX_POSITIONS = 8;
 
 export function filtersFromSearch(
   search: string | URLSearchParams,
@@ -382,6 +383,13 @@ export function filtersFromSearch(
   for (const [key, query] of Object.entries(QUERY_KEYS)) {
     filters[key as TextFilter] = params.get(query)?.slice(0, 120) ?? "";
   }
+  // `pos=QB&pos=WR`, sorted, so one set of picks is one cached view.
+  filters.position = [
+    ...new Set(params.getAll("pos").map((code) => code.slice(0, 8))),
+  ]
+    .filter(Boolean)
+    .sort()
+    .slice(0, MAX_POSITIONS);
   const status = params.get("status") ?? "";
   if (STATUS_VALUES.has(status)) filters.status = status as WireStatusTab;
   const sort = params.get("sort") ?? "";
@@ -401,6 +409,7 @@ export function filtersToSearch(filters: WireFilters) {
     const value = filters[key as TextFilter];
     if (value) params.set(query, value);
   }
+  for (const code of filters.position) params.append("pos", code);
   if (filters.gradTransfer) params.set("grad", "1");
   if (filters.sort !== "newest") params.set("sort", filters.sort);
   if (filters.page > 1) params.set("page", String(filters.page));
@@ -413,7 +422,7 @@ export function activeFilterCount(filters: WireFilters) {
   return [
     filters.q,
     filters.status,
-    filters.position,
+    filters.position.length,
     filters.level,
     filters.school,
     filters.playerClass,
@@ -449,4 +458,58 @@ export function appendWirePage(
     levels: { ...current.levels, ...next.levels },
     conferences: { ...current.conferences, ...next.conferences },
   };
+}
+
+/** Football's positions by side of the ball, in the filter's order. */
+const FOOTBALL_SIDES: ReadonlyArray<[string, readonly string[]]> = [
+  ["Offense", ["QB", "RB", "FB", "WR", "TE", "OL", "OT", "G", "C", "IOL"]],
+  [
+    "Defense",
+    [
+      "DL",
+      "DE",
+      "DT",
+      "NT",
+      "EDGE",
+      "LB",
+      "OLB",
+      "ILB",
+      "MLB",
+      "DB",
+      "CB",
+      "S",
+    ],
+  ],
+  ["Special teams & athletes", ["K", "P", "LS", "ATH"]],
+];
+
+export interface PositionGroup {
+  /** Null for a sport too small to split. */
+  label: string | null;
+  positions: Array<{ code: string; label: string }>;
+}
+
+/**
+ * A sport's positions for the filter, grouped where that helps. A football
+ * position missing from the sides above lands in a last, unnamed group, so a
+ * new one still shows.
+ */
+export function positionGroups(
+  sport: string,
+  positions: ReadonlyArray<{ code: string; label: string }>,
+): PositionGroup[] {
+  if (sport !== "football") return [{ label: null, positions: [...positions] }];
+  const byCode = new Map(
+    positions.map((position) => [position.code, position]),
+  );
+  const groups: PositionGroup[] = FOOTBALL_SIDES.map(([label, codes]) => ({
+    label,
+    positions: codes.flatMap((code) => byCode.get(code) ?? []),
+  }));
+  const placed = new Set(FOOTBALL_SIDES.flatMap(([, codes]) => codes));
+  groups.push({
+    label: null,
+    positions: positions.filter((position) => !placed.has(position.code)),
+  });
+  return groups.filter((group) => group.positions.length > 0);
 }

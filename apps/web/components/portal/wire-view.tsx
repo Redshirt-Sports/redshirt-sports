@@ -10,14 +10,6 @@ import {
 } from "@redshirt-sports/db/portal";
 import { Button } from "@redshirt-sports/ui/components/button";
 import { Checkbox } from "@redshirt-sports/ui/components/checkbox";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerTrigger,
-} from "@redshirt-sports/ui/components/drawer";
 import { Input } from "@redshirt-sports/ui/components/input";
 import {
   Select,
@@ -27,7 +19,7 @@ import {
   SelectValue,
 } from "@redshirt-sports/ui/components/select";
 import { cn, whenSelected } from "@redshirt-sports/ui/lib/utils";
-import { GraduationCap, Info, ListFilter, Search, X } from "lucide-react";
+import { GraduationCap, Info, Search, X } from "lucide-react";
 import Link from "next/link";
 import {
   Fragment,
@@ -41,11 +33,17 @@ import {
 } from "react";
 
 import {
+  FilterChips,
+  FilterDrawer,
+  type ListFilterField,
+} from "@/components/portal/filter-panel";
+import {
   ClassChip,
   GradCap,
   PathArrow,
   SchoolTile,
 } from "@/components/portal/marks";
+import { PositionCombobox } from "@/components/portal/position-combobox";
 import { SchoolCombobox } from "@/components/portal/school-combobox";
 import {
   activeFilterCount,
@@ -61,6 +59,7 @@ import {
   levelOptions,
   playerName,
   playerOrigin,
+  positionGroups,
   schoolOptionsAt,
   schoolView,
   share,
@@ -76,6 +75,7 @@ import {
   type WireSchoolView,
 } from "@/components/portal/wire-format";
 import type { WireScopeProps } from "@/components/portal/wire-scope";
+import { TeamMark } from "@/components/rankings/team-mark";
 
 const ANY = "__any";
 
@@ -279,6 +279,48 @@ function PlayerRow({
 
 // ---------- Filters ----------
 
+/** A sidebar picker under its name. The picker names itself to screen readers. */
+function SidebarField({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="min-w-0">
+      <div className="mb-2 text-sm font-medium" aria-hidden>
+        {label}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** In both the sidebar and the drawer, so each copy makes its own id. */
+function GradToggle({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <label
+      htmlFor={id}
+      className="inline-flex min-h-9 cursor-pointer items-center gap-2 text-sm"
+    >
+      <Checkbox
+        id={id}
+        checked={checked}
+        onCheckedChange={(next) => onChange(next === true)}
+      />
+      Grad transfers only
+    </label>
+  );
+}
+
 function FilterSelect({
   label,
   value,
@@ -422,7 +464,7 @@ function pickedSchoolName(data: PortalWireData, key: string) {
 }
 
 /**
- * The tracker: a filter card, the cycle's numbers, and a list of players.
+ * The tracker: the cycle's numbers, the filters, and a list of players.
  * The server renders the default view's first page; any other view (a
  * filter, a sort, another page) is one page of JSON, filtered and counted in
  * Postgres. Filters live in the URL so a view can be shared, but the server
@@ -443,7 +485,6 @@ export function WireView({
   scope: WireScopeProps;
 }) {
   const copy = TRACKER_COPY[scope.kind];
-  const gradId = useId();
   const [filters, setFilters] = useState<WireFilters>(EMPTY_FILTERS);
   const [data, setData] = useState<PortalWirePage>(initial);
   const [loadState, setLoadState] = useState<"idle" | "loading" | "error">(
@@ -454,11 +495,13 @@ export function WireView({
   );
   const moreRequest = useRef<AbortController | null>(null);
   const [schoolList, setSchoolList] = useState<WireSchoolOption[] | null>(null);
+  const [schoolsFailed, setSchoolsFailed] = useState(false);
   const schoolsAsked = useRef(false);
 
   const loadSchools = useCallback(() => {
     if (schoolsAsked.current) return;
     schoolsAsked.current = true;
+    setSchoolsFailed(false);
     fetch(schoolsUrl)
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -468,6 +511,7 @@ export function WireView({
       // Asked again the next time the picker opens.
       .catch(() => {
         schoolsAsked.current = false;
+        setSchoolsFailed(true);
       });
   }, [schoolsUrl]);
 
@@ -572,75 +616,105 @@ export function WireView({
   const set = (patch: Partial<WireFilters>) =>
     setFilters((current) => ({ ...current, ...patch }));
 
-  const positions = (POSITIONS_BY_SPORT[scope.sport] ?? []).map((position) => ({
-    value: position.code,
-    label: position.code,
-  }));
-  const classes = PLAYER_CLASSES.map((item) => ({
-    value: item.code,
-    label: item.code,
-  }));
+  const clearFilters = () => set({ ...EMPTY_FILTERS, sort: filters.sort });
+  // A school picked under another division may not be in this one.
+  const setLevel = (level: string) => set({ level, school: "" });
+
+  const positions = POSITIONS_BY_SPORT[scope.sport] ?? [];
   const tabs = statusTabs(scope.kind);
-  const statusOptions = tabs
-    .filter((tab) => tab.value)
-    .map((tab) => ({
-      value: tab.value,
-      label: `${tab.label} · ${counts[tab.value as keyof WireCounts].toLocaleString("en-US")}`,
-    }));
   const divisionOptions = levels.map((level) => ({
     value: level.slug,
     label: level.name,
     nested: level.nested,
   }));
 
-  /** Every filter control, laid out by the caller: a row on desktop, a sheet on phones. */
-  const controls = (className?: string): ReactNode[] => [
-    <FilterSelect
-      key="status"
-      label="Statuses"
-      value={filters.status}
-      onChange={(status) => set({ status: status as WireFilters["status"] })}
-      options={statusOptions}
-      className={className}
-    />,
-    <FilterSelect
-      key="division"
-      label="Divisions"
-      value={filters.level}
-      // A school picked under another division may not be in this one.
-      onChange={(level) => set({ level, school: "" })}
-      options={divisionOptions}
-      className={className}
-    />,
-    <SchoolCombobox
-      key="school"
-      className={cn(trigger(Boolean(filters.school)), "max-w-56", className)}
-      options={schools}
-      value={filters.school}
-      onChange={(school) => set({ school })}
-      onOpen={loadSchools}
-    />,
-    <FilterSelect
-      key="position"
-      label="Positions"
-      value={filters.position}
-      onChange={(position) => set({ position })}
-      options={positions}
-      className={className}
-    />,
-    // College classes are a transfer's; a recruit's class is the page itself.
-    ...(copy.transferFilters
-      ? [
-          <FilterSelect
-            key="class"
-            label="Classes"
+  /** The short filters, with every choice showing: in the sidebar and the drawer. */
+  const shortFilters = (
+    <>
+      <FilterChips
+        label="Status"
+        value={filters.status}
+        onChange={(status) => set({ status: status as WireFilters["status"] })}
+        choices={tabs
+          .filter((tab) => tab.value)
+          .map((tab) => ({
+            value: tab.value,
+            label: tab.label,
+            hint: counts[tab.value as keyof WireCounts].toLocaleString("en-US"),
+          }))}
+      />
+      {/* College classes and grad transfers are a transfer's; a recruit's
+          class is the page itself. */}
+      {copy.transferFilters ? (
+        <>
+          <FilterChips
+            label="Class"
             value={filters.playerClass}
             onChange={(playerClass) => set({ playerClass })}
-            options={classes}
-            className={className}
-          />,
-        ]
-      : []),
+            choices={PLAYER_CLASSES.map((item) => ({
+              value: item.code,
+              label: item.code,
+            }))}
+          />
+          <GradToggle
+            checked={filters.gradTransfer}
+            onChange={(gradTransfer) => set({ gradTransfer })}
+          />
+        </>
+      ) : null}
+    </>
+  );
+
+  /** The long filters, as the drawer's rows. The sidebar has a picker for each. */
+  const longFilters: ListFilterField[] = [
+    {
+      key: "school",
+      label: "School",
+      allLabel: "All schools",
+      value: filters.school ? [filters.school] : [],
+      valueLabel: schoolName ?? "Selected school",
+      choices: schools.map((option) => ({
+        value: option.key,
+        label: option.name,
+        icon: (
+          <TeamMark
+            image={option.school?.image ?? null}
+            shortName={option.school?.shortName ?? option.name}
+            abbreviation={option.school?.abbreviation}
+            name={option.school?.name ?? option.name}
+            size="xs"
+          />
+        ),
+      })),
+      onChange: ([school = ""]) => set({ school }),
+      state: schoolList ? undefined : schoolsFailed ? "error" : "loading",
+      onOpen: loadSchools,
+    },
+    {
+      key: "division",
+      label: "Division",
+      allLabel: "All divisions",
+      value: filters.level ? [filters.level] : [],
+      valueLabel: levelName,
+      choices: divisionOptions,
+      onChange: ([level = ""]) => setLevel(level),
+    },
+    {
+      key: "position",
+      label: "Position",
+      allLabel: "All positions",
+      value: filters.position,
+      multiple: true,
+      choices: positionGroups(scope.sport, positions).flatMap((group) =>
+        group.positions.map((position) => ({
+          value: position.code,
+          label: position.code,
+          hint: position.label,
+          group: group.label,
+        })),
+      ),
+      onChange: (position) => set({ position: [...position].sort() }),
+    },
   ];
 
   type Chip = { key: string; label: string; clear: Partial<WireFilters> };
@@ -670,11 +744,11 @@ export function WireView({
       clear: { school: "" },
     });
   }
-  if (filters.position) {
+  for (const code of filters.position) {
     chips.push({
-      key: "position",
-      label: filters.position,
-      clear: { position: "" },
+      key: `position-${code}`,
+      label: code,
+      clear: { position: filters.position.filter((item) => item !== code) },
     });
   }
   if (filters.playerClass) {
@@ -692,47 +766,6 @@ export function WireView({
     });
   }
 
-  const sortSelect = (className?: string) => (
-    <Select
-      value={filters.sort}
-      onValueChange={(sort) => set({ sort: sort as WireFilters["sort"] })}
-    >
-      <SelectTrigger
-        aria-label="Sort"
-        className={cn("h-9 shadow-xs", className)}
-      >
-        <SelectValue>
-          {WIRE_SORTS.find((item) => item.value === filters.sort)?.label}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        {WIRE_SORTS.map((item) => (
-          <SelectItem key={item.value} value={item.value}>
-            {item.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-
-  /** Rendered twice (desktop row, phone sheet), so each copy gets its own id. */
-  const gradToggle = (where: string) => (
-    <label
-      htmlFor={`${gradId}-${where}`}
-      className={cn(
-        trigger(filters.gradTransfer),
-        "inline-flex cursor-pointer items-center gap-2 rounded-md border px-3 text-sm",
-      )}
-    >
-      <Checkbox
-        id={`${gradId}-${where}`}
-        checked={filters.gradTransfer}
-        onCheckedChange={(checked) => set({ gradTransfer: checked === true })}
-      />
-      Grad transfers
-    </label>
-  );
-
   return (
     <div className="grid min-w-0 grid-cols-1 content-start gap-4">
       <Scoreboard
@@ -740,162 +773,194 @@ export function WireView({
         scopeLabel={`${levelName ?? sportLabel} ${scope.year}`}
         kind={scope.kind}
       />
-      <div className="bg-card mt-2 grid grid-cols-[minmax(0,1fr)] gap-3 rounded-xl border p-3 shadow-xs">
-        {/* One row of filters from tablets up: a modest search, every
-            filter, then sort at the end. Phones get search, then a Filters
-            sheet beside sort. */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-full md:w-56 lg:w-60">
-            <Search
-              className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
-              aria-hidden
-            />
-            <Input
-              type="search"
-              aria-label="Search player or school"
-              placeholder="Search player or school"
-              className="h-9 pl-8"
-              value={filters.q}
-              onChange={(event) => set({ q: event.target.value })}
-            />
-          </div>
-          <div className="hidden md:contents">
-            {controls()}
-            {copy.transferFilters ? gradToggle("row") : null}
-            <span className="ml-auto flex items-center gap-2 text-xs">
-              <span className="text-muted-foreground">Sort</span>
-              {sortSelect()}
-            </span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2 md:hidden">
-          <Drawer>
-            <DrawerTrigger
-              render={<Button variant="outline" className="h-9 w-full" />}
-            >
-              <ListFilter className="size-4" aria-hidden />
-              Filters{narrowing ? ` · ${narrowing}` : ""}
-            </DrawerTrigger>
-            <DrawerContent
-              showCloseButton
-              className="max-h-[85dvh] overflow-y-auto"
-            >
-              <DrawerHeader>
-                <DrawerTitle>Filters</DrawerTitle>
-                <DrawerDescription>
-                  {total.toLocaleString("en-US")}{" "}
-                  {total === 1 ? "player" : "players"} match
-                </DrawerDescription>
-              </DrawerHeader>
-              <div className="grid gap-2 px-4 pb-6">
-                {controls("w-full max-w-none")}
-                {copy.transferFilters ? gradToggle("sheet") : null}
-              </div>
-            </DrawerContent>
-          </Drawer>
-          {sortSelect("w-full min-w-0")}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-muted-foreground" aria-live="polite">
-            {loadState === "loading"
-              ? "Loading players…"
-              : loadState === "error"
-                ? "Couldn't load these players. Try again."
-                : total === 0
-                  ? "No players"
-                  : `Showing ${visible.length.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`}
-          </span>
-          {chips.map((chip) => (
-            <button
-              key={chip.key}
-              type="button"
-              aria-label={`Remove filter: ${chip.label}`}
-              onClick={() => set(chip.clear)}
-              className="bg-secondary text-secondary-foreground inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium"
-            >
-              {chip.label}
-              <X className="size-3" aria-hidden />
-            </button>
-          ))}
-          {narrowing ? (
-            <button
-              type="button"
-              className="text-primary font-medium hover:underline"
-              onClick={() => set({ ...EMPTY_FILTERS, sort: filters.sort })}
-            >
-              Clear
-            </button>
-          ) : null}
-        </div>
-      </div>
-
-      <Legend kind={scope.kind} />
-
-      <div className="@container/portal grid gap-2">
-        <div
-          className={cn(
-            PORTAL_GRID,
-            "bg-muted/60 hidden rounded-lg border border-transparent px-4 py-2 @min-[40rem]/portal:grid",
-          )}
-          aria-hidden
+      {/* Filters beside the list on wide screens, in a drawer below that. */}
+      <div className="mt-2 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <aside
+          aria-label="Filters"
+          className="bg-card hidden gap-5 rounded-xl border p-4 shadow-xs lg:sticky lg:top-20 lg:grid"
         >
-          <div className={cn(headLabel, "[grid-area:player]")}>Player</div>
-          <div className={cn(headLabel, "[grid-area:pos]")}>Pos</div>
-          <div className={cn(headLabel, "[grid-area:status]")}>Status</div>
-          <div className={cn(headLabel, "[grid-area:chain]")}>
-            {copy.chainHead}
+          <SidebarField label="School">
+            <SchoolCombobox
+              className={cn(trigger(Boolean(filters.school)), "w-full")}
+              options={schools}
+              value={filters.school}
+              onChange={(school) => set({ school })}
+              onOpen={loadSchools}
+            />
+          </SidebarField>
+          <SidebarField label="Division">
+            <FilterSelect
+              label="Divisions"
+              value={filters.level}
+              onChange={setLevel}
+              options={divisionOptions}
+              className="w-full"
+            />
+          </SidebarField>
+          <SidebarField label="Position">
+            <PositionCombobox
+              className={cn(trigger(filters.position.length > 0), "w-full")}
+              groups={positionGroups(scope.sport, positions)}
+              value={filters.position}
+              onChange={(position) => set({ position: [...position].sort() })}
+            />
+          </SidebarField>
+          {shortFilters}
+        </aside>
+        <div className="grid min-w-0 grid-cols-1 content-start gap-4">
+          <div className="grid gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-auto sm:flex-1">
+                <Search
+                  className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+                  aria-hidden
+                />
+                <Input
+                  type="search"
+                  aria-label="Search player or school"
+                  placeholder="Search player or school"
+                  className="h-9 pl-8"
+                  value={filters.q}
+                  onChange={(event) => set({ q: event.target.value })}
+                />
+              </div>
+              <FilterDrawer
+                active={narrowing}
+                total={total}
+                fields={longFilters}
+                onClear={clearFilters}
+                className="flex-1 sm:flex-none lg:hidden"
+              >
+                {shortFilters}
+              </FilterDrawer>
+              <Select
+                value={filters.sort}
+                onValueChange={(sort) =>
+                  set({ sort: sort as WireFilters["sort"] })
+                }
+              >
+                <SelectTrigger
+                  aria-label="Sort"
+                  className="h-9 min-w-0 flex-1 shadow-xs sm:w-40 sm:flex-none"
+                >
+                  <SelectValue>
+                    {
+                      WIRE_SORTS.find((item) => item.value === filters.sort)
+                        ?.label
+                    }
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {WIRE_SORTS.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-muted-foreground" aria-live="polite">
+                {loadState === "loading"
+                  ? "Loading players…"
+                  : loadState === "error"
+                    ? "Couldn't load these players. Try again."
+                    : total === 0
+                      ? "No players"
+                      : `Showing ${visible.length.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`}
+              </span>
+              {chips.map((chip) => (
+                <button
+                  key={chip.key}
+                  type="button"
+                  aria-label={`Remove filter: ${chip.label}`}
+                  onClick={() => set(chip.clear)}
+                  className="bg-secondary text-secondary-foreground inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium"
+                >
+                  {chip.label}
+                  <X className="size-3" aria-hidden />
+                </button>
+              ))}
+              {narrowing ? (
+                <button
+                  type="button"
+                  className="text-primary font-medium hover:underline"
+                  onClick={clearFilters}
+                >
+                  Clear
+                </button>
+              ) : null}
+            </div>
           </div>
-        </div>
 
-        {visible.length === 0 ? (
-          <p className="text-muted-foreground rounded-xl border border-dashed py-12 text-center text-sm">
-            {initial.counts.all === 0
-              ? copy.empty
-              : "No players match these filters."}
-          </p>
-        ) : (
-          <ol
-            className={cn(
-              "grid gap-2 transition-opacity",
-              loadState === "loading" && "opacity-60",
+          <Legend kind={scope.kind} />
+
+          <div className="@container/portal grid gap-2">
+            <div
+              className={cn(
+                PORTAL_GRID,
+                "bg-muted/60 hidden rounded-lg border border-transparent px-4 py-2 @min-[40rem]/portal:grid",
+              )}
+              aria-hidden
+            >
+              <div className={cn(headLabel, "[grid-area:player]")}>Player</div>
+              <div className={cn(headLabel, "[grid-area:pos]")}>Pos</div>
+              <div className={cn(headLabel, "[grid-area:status]")}>Status</div>
+              <div className={cn(headLabel, "[grid-area:chain]")}>
+                {copy.chainHead}
+              </div>
+            </div>
+
+            {visible.length === 0 ? (
+              <p className="text-muted-foreground rounded-xl border border-dashed py-12 text-center text-sm">
+                {initial.counts.all === 0
+                  ? copy.empty
+                  : "No players match these filters."}
+              </p>
+            ) : (
+              <ol
+                className={cn(
+                  "grid gap-2 transition-opacity",
+                  loadState === "loading" && "opacity-60",
+                )}
+                aria-busy={loadState === "loading"}
+              >
+                {visible.map((player) => (
+                  <PlayerRow
+                    key={player.recruitmentId}
+                    data={data}
+                    player={player}
+                    kind={scope.kind}
+                  />
+                ))}
+              </ol>
             )}
-            aria-busy={loadState === "loading"}
-          >
-            {visible.map((player) => (
-              <PlayerRow
-                key={player.recruitmentId}
-                data={data}
-                player={player}
-                kind={scope.kind}
-              />
-            ))}
-          </ol>
-        )}
-      </div>
+          </div>
 
-      <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
-        <Info className="size-3.5 shrink-0" aria-hidden />
-        {copy.footnote}
-      </p>
+          <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+            <Info className="size-3.5 shrink-0" aria-hidden />
+            {copy.footnote}
+          </p>
 
-      {hasMore && loadState !== "loading" ? (
-        <div className="grid justify-items-center gap-2">
-          <Button
-            variant="outline"
-            disabled={moreState === "loading"}
-            onClick={loadMore}
-          >
-            {moreState === "loading" ? "Loading…" : "Load more"}
-          </Button>
-          {moreState === "error" ? (
-            <p className="text-muted-foreground text-xs" role="status">
-              Couldn't load more players. Try again.
-            </p>
+          {hasMore && loadState !== "loading" ? (
+            <div className="grid justify-items-center gap-2">
+              <Button
+                variant="outline"
+                disabled={moreState === "loading"}
+                onClick={loadMore}
+              >
+                {moreState === "loading" ? "Loading…" : "Load more"}
+              </Button>
+              {moreState === "error" ? (
+                <p className="text-muted-foreground text-xs" role="status">
+                  Couldn't load more players. Try again.
+                </p>
+              ) : null}
+            </div>
           ) : null}
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }

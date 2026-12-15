@@ -902,7 +902,7 @@ export function sideLists(
             empty: `No other ${group} in the class of ${recruitment.cycleYear} yet.`,
             link: {
               label: "Full recruiting tracker",
-              href: link({ position: sport.position }),
+              href: link({ position: [sport.position] }),
             },
           }
         : {
@@ -912,7 +912,7 @@ export function sideLists(
             empty: `No other ${group} in the ${recruitment.cycleYear} portal yet.`,
             link: {
               label: "Full portal tracker",
-              href: link({ position: sport.position }),
+              href: link({ position: [sport.position] }),
             },
           },
     );

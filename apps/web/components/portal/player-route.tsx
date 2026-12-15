@@ -58,7 +58,13 @@ async function sideWires(
       ? getPortalWirePage(sport, cycleYear, kind, { school }, SIDE_LIST_FETCH)
       : null,
     position
-      ? getPortalWirePage(sport, cycleYear, kind, { position }, SIDE_LIST_FETCH)
+      ? getPortalWirePage(
+          sport,
+          cycleYear,
+          kind,
+          { position: [position] },
+          SIDE_LIST_FETCH,
+        )
       : null,
   ]);
   return { school: bySchool, position: byPosition };

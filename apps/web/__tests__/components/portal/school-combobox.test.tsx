@@ -50,4 +50,33 @@ describe("SchoolCombobox", () => {
       "Selected school",
     );
   });
+
+  it.each([
+    { device: "phone", coarse: true },
+    { device: "desktop", coarse: false },
+  ])(
+    "opens as a popover on a $device, focusing the search only without touch",
+    async ({ coarse }) => {
+      vi.spyOn(window, "matchMedia").mockImplementation(
+        (query) =>
+          ({
+            matches: coarse,
+            media: query,
+            addEventListener: () => {},
+            removeEventListener: () => {},
+          }) as unknown as MediaQueryList,
+      );
+      const user = userEvent.setup();
+      render(<SchoolCombobox options={options} value="" onChange={() => {}} />);
+      await user.click(screen.getByRole("button", { name: "School" }));
+
+      const search = screen.getByRole("combobox", { name: "Find a school" });
+      expect(search.closest("[data-presentation]")).toHaveAttribute(
+        "data-presentation",
+        "popover",
+      );
+      expect(document.activeElement === search).toBe(!coarse);
+      vi.restoreAllMocks();
+    },
+  );
 });

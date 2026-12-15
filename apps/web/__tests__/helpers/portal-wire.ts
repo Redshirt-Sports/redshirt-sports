@@ -111,7 +111,10 @@ export function fakeWirePage(
     .filter(Boolean);
 
   let players = [...latest.values()].filter((row) => {
-    if (params.get("pos") && row.position !== params.get("pos")) return false;
+    const positions = params.getAll("pos");
+    if (positions.length && !positions.includes(row.position ?? "")) {
+      return false;
+    }
     if (params.get("class") && row.classAtEntry !== params.get("class")) {
       return false;
     }
