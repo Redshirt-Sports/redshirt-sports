@@ -24,6 +24,7 @@ import {
   playerName,
   portalSportLabel,
   schoolView,
+  yearsLeft,
 } from "@/components/portal/wire-format";
 import { RelativeTime } from "@/components/relative-time";
 import CustomImage from "@/components/sanity-image";
@@ -209,6 +210,11 @@ function WireItem({ move }: { move: HubMove }) {
             ) : null}
             {size ? <span className="tabular">{size}</span> : null}
             {playerClass ? <ClassChip code={playerClass} /> : null}
+            {row.eligibilityYears === undefined ? null : (
+              <span className="text-muted-foreground">
+                {yearsLeft(row.eligibilityYears)}
+              </span>
+            )}
           </div>
           <span className="sr-only">{moveSummary(move)}</span>
         </div>

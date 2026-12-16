@@ -7,7 +7,6 @@ import {
   type PortalWirePage,
   type PublishedWireRow,
   playerPath,
-  WIRE_ELIGIBILITY_YEARS,
 } from "@redshirt-sports/db/portal";
 import { Button } from "@redshirt-sports/ui/components/button";
 import { Checkbox } from "@redshirt-sports/ui/components/checkbox";
@@ -56,8 +55,7 @@ import {
   chainCaption,
   ELIGIBILITY_NOTE,
   EMPTY_FILTERS,
-  eligibilityChip,
-  eligibilityLabel,
+  eligibilityChoices,
   eligibilitySummary,
   filtersFromSearch,
   filtersToSearch,
@@ -82,6 +80,7 @@ import {
   type WirePlayer,
   type WireSchoolOption,
   type WireSchoolView,
+  yearsLeft,
 } from "@/components/portal/wire-format";
 import type { WireScopeProps } from "@/components/portal/wire-scope";
 import { TeamMark } from "@/components/rankings/team-mark";
@@ -215,7 +214,10 @@ function PlayerRow({
               {origin}
             </div>
           ) : null}
-          {row.position || size || playerClass ? (
+          {row.position ||
+          size ||
+          playerClass ||
+          row.eligibilityYears !== undefined ? (
             <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm">
               {row.position ? (
                 <b className="font-semibold @min-[40rem]/portal:hidden">
@@ -224,6 +226,11 @@ function PlayerRow({
               ) : null}
               {size ? <span className="tabular">{size}</span> : null}
               {playerClass ? <ClassChip code={playerClass} /> : null}
+              {row.eligibilityYears === undefined ? null : (
+                <span className="text-muted-foreground">
+                  {yearsLeft(row.eligibilityYears)}
+                </span>
+              )}
             </div>
           ) : null}
         </div>
@@ -741,15 +748,14 @@ export function WireView({
       value: filters.eligibility.map(String),
       valueLabel: eligibilitySummary(filters.eligibility),
       multiple: true,
-      choices: WIRE_ELIGIBILITY_YEARS.map((years, index) => {
-        const players = eligibility.years[index]!;
-        return {
+      choices: eligibilityChoices(eligibility, filters.eligibility).map(
+        ({ years, players }) => ({
           value: String(years),
-          label: eligibilityChip(years),
+          label: String(years),
           count: players.toLocaleString("en-US"),
-          hint: `${eligibilityLabel(years)}: ${players.toLocaleString("en-US")} ${players === 1 ? "player" : "players"}`,
-        };
-      }),
+          hint: `${yearsLeft(years)}: ${players.toLocaleString("en-US")} ${players === 1 ? "player" : "players"}`,
+        }),
+      ),
       note: (
         <>
           {eligibility.unknown ? (
@@ -812,7 +818,7 @@ export function WireView({
   for (const years of filters.eligibility) {
     chips.push({
       key: `eligibility-${years}`,
-      label: eligibilityLabel(years),
+      label: yearsLeft(years),
       clear: {
         eligibility: filters.eligibility.filter((item) => item !== years),
       },

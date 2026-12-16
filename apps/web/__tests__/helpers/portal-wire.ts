@@ -158,21 +158,32 @@ export function fakeWirePage(
     );
   }
   // The eligibility counts: every filter but eligibility, status included.
-  // 1 takes a year or less, 4 four or more.
-  const chip = (years: number) => Math.min(Math.max(years, 1), 4);
+  // Only years someone reported, fewest first.
   const status = params.get("status");
-  const eligibility = { years: [0, 0, 0, 0], unknown: 0 };
+  const perYear = new Map<number, number>();
+  let unknown = 0;
   for (const row of players) {
     if (status && tab(row.status) !== status) continue;
-    if (row.eligibilityYears === undefined) eligibility.unknown += 1;
-    else eligibility.years[chip(row.eligibilityYears) - 1]! += 1;
+    if (row.eligibilityYears === undefined) unknown += 1;
+    else {
+      perYear.set(
+        row.eligibilityYears,
+        (perYear.get(row.eligibilityYears) ?? 0) + 1,
+      );
+    }
   }
+  const eligibility = {
+    years: [...perYear]
+      .sort(([a], [b]) => a - b)
+      .map(([years, count]) => ({ years, players: count })),
+    unknown,
+  };
   const picked = params.getAll("elig").map(Number);
   if (picked.length) {
     players = players.filter(
       (row) =>
         row.eligibilityYears !== undefined &&
-        picked.includes(chip(row.eligibilityYears)),
+        picked.includes(row.eligibilityYears),
     );
   }
   const counts = {

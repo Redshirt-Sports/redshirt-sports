@@ -330,6 +330,13 @@
       "when": 1797390620677,
       "tag": "0046_published_eligibility_years",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797447824423,
+      "tag": "0047_republish_eligibility_years",
+      "breakpoints": true
     }
   ]
 }

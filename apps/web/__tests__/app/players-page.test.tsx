@@ -217,6 +217,10 @@ describe("player profile page", () => {
       "R-Jr",
     );
     expect(within(facts).getByText(`6'3" / 215`)).toBeInTheDocument();
+    // Years left, as reported: the hover says no one checked it.
+    expect(
+      within(facts).getByTitle(/^2 yrs left\. .*Not verified with the NCAA/),
+    ).toHaveTextContent("2 yrs");
     // No number on file: the cell is left out, not shown as a dash.
     expect(within(facts).queryByText("Number")).toBeNull();
     expect(facts).not.toHaveTextContent("—");
@@ -267,7 +271,8 @@ describe("player profile page", () => {
   it("shows journey, offers, and the sidebar, without repeating the move card", async () => {
     const { container } = render(await content("jalen-brooks-100000"));
     expect(screen.queryByRole("heading", { name: "Portal status" })).toBeNull();
-    expect(screen.queryByText("Eligibility")).toBeNull();
+    // Eligibility is a header fact, not a status card of its own.
+    expect(screen.getAllByText("Eligibility")).toHaveLength(1);
     expect(screen.queryByText("Days in portal")).toBeNull();
     // No level or conference anywhere.
     expect(screen.queryByText("FCS")).toBeNull();

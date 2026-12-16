@@ -3,8 +3,7 @@ import {
   appendWirePage,
   chainCaption,
   EMPTY_FILTERS,
-  eligibilityChip,
-  eligibilityLabel,
+  eligibilityChoices,
   eligibilitySummary,
   filtersFromSearch,
   filtersToSearch,
@@ -22,6 +21,8 @@ import {
   share,
   statusTab,
   statusTabs,
+  yearCount,
+  yearsLeft,
 } from "@/components/portal/wire-format";
 import { fakeWirePage, wireData, wireRow } from "../../helpers/portal-wire";
 
@@ -216,9 +217,10 @@ describe("filters in the URL", () => {
 
   it("reads eligibility years sorted, once each, and only real ones", () => {
     expect(
-      filtersFromSearch("?elig=3&elig=1&elig=3&elig=5&elig=0&elig=two&elig=")
-        .eligibility,
-    ).toEqual([1, 3]);
+      filtersFromSearch(
+        "?elig=3&elig=1&elig=3&elig=0&elig=7&elig=-1&elig=2.5&elig=two&elig=",
+      ).eligibility,
+    ).toEqual([0, 1, 3]);
   });
 
   it("reads the announced tab and caps the page", () => {
@@ -345,18 +347,32 @@ describe("numbers and pages", () => {
 });
 
 describe("eligibility", () => {
-  it("names each year, the top one open-ended", () => {
-    expect(eligibilityChip(2)).toBe("2");
-    expect(eligibilityChip(4)).toBe("4+");
-    expect(eligibilityLabel(1)).toBe("1 yr left");
-    expect(eligibilityLabel(3)).toBe("3 yrs left");
-    expect(eligibilityLabel(4)).toBe("4+ yrs left");
+  it("offers the years reported, and keeps a pick no one has now", () => {
+    const counts = {
+      years: [
+        { years: 1, players: 4 },
+        { years: 3, players: 2 },
+      ],
+      unknown: 9,
+    };
+    expect(eligibilityChoices(counts, [])).toEqual(counts.years);
+    expect(eligibilityChoices(counts, [2, 3])).toEqual([
+      { years: 1, players: 4 },
+      { years: 2, players: 0 },
+      { years: 3, players: 2 },
+    ]);
+  });
+
+  it("gives one player's own count, past four too", () => {
+    expect(yearCount(1)).toBe("1 yr");
+    expect(yearsLeft(1)).toBe("1 yr left");
+    expect(yearsLeft(5)).toBe("5 yrs left");
   });
 
   it("sums up the picks in one line", () => {
     expect(eligibilitySummary([])).toBe("All years");
     expect(eligibilitySummary([1])).toBe("1 yr");
     expect(eligibilitySummary([2])).toBe("2 yrs");
-    expect(eligibilitySummary([1, 4])).toBe("1, 4+ yrs");
+    expect(eligibilitySummary([1, 5])).toBe("1, 5 yrs");
   });
 });

@@ -16,6 +16,7 @@ import {
 import type { Person, ProfilePage, WithContext } from "schema-dts";
 
 import {
+  ELIGIBILITY_NOTE,
   EMPTY_FILTERS,
   filtersToSearch,
   formatClass,
@@ -29,6 +30,8 @@ import {
   schoolView,
   type WireFilters,
   type WireSchoolView,
+  yearCount,
+  yearsLeft,
 } from "@/components/portal/wire-format";
 import { absoluteUrl } from "@/lib/page-json-ld";
 import { portalWirePath } from "@/lib/portal-data";
@@ -935,7 +938,7 @@ export interface HeaderFact {
 }
 
 /**
- * The facts row under the player's name: number, position, size, class. A fact
+ * The facts row under the player's name: number, position, size, class, eligibility left. A fact
  * we don't have is left out, never shown as a dash.
  */
 export function headerFacts(
@@ -971,6 +974,14 @@ export function headerFacts(
       label: "Class",
       value: formatClass(classCode)!,
       full: playerClassLabel(classCode)!,
+    });
+  }
+  const years = latest?.eligibilityYears;
+  if (years !== undefined) {
+    facts.push({
+      label: "Eligibility",
+      value: yearCount(years),
+      full: `${yearsLeft(years)}. ${ELIGIBILITY_NOTE}`,
     });
   }
   return facts;
