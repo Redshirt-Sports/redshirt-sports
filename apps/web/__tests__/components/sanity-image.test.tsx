@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import SanityImage, {
   DARK_LOGO_EDGE,
   renderSize,
+  svgRasterUrl,
 } from "@/components/sanity-image";
 
 const { mockProcessImageData } = vi.hoisted(() => ({
@@ -304,5 +305,55 @@ describe("SanityImage school logos", () => {
 
     expect(screen.getByTestId("sanity-image")).toHaveClass("w-full");
     expect(screen.getByTestId("sanity-image")).not.toHaveClass(DARK_LOGO_EDGE);
+  });
+});
+
+describe("svgRasterUrl", () => {
+  it("serves an SVG asset as WebP at the width asked for", () => {
+    expect(svgRasterUrl("image-abc123-200x200-svg", 384)).toMatch(
+      /\/abc123-200x200\.svg\?fm=webp&w=384$/,
+    );
+  });
+
+  it("returns null for other assets", () => {
+    expect(svgRasterUrl("image-abc123-200x200-png", 384)).toBeNull();
+  });
+});
+
+describe("SanityImage raster", () => {
+  afterEach(() => {
+    mockProcessImageData.mockReset();
+  });
+
+  it("draws an SVG as a WebP srcset", () => {
+    mockProcessImageData.mockReturnValue({
+      id: "image-abc123-200x200-svg",
+      alt: "Logo",
+    });
+    render(
+      <SanityImage
+        image={{ id: "logo" } as never}
+        raster={[192, 768]}
+        sizes="336px"
+      />,
+    );
+
+    const img = screen.getByAltText("Logo");
+    expect(img).not.toHaveAttribute("data-testid", "sanity-image");
+    expect(img.getAttribute("src")).toMatch(/fm=webp&w=768$/);
+    expect(img.getAttribute("srcset")).toMatch(
+      /fm=webp&w=192 192w, .*fm=webp&w=768 768w$/,
+    );
+    expect(img).toHaveAttribute("sizes", "336px");
+  });
+
+  it("leaves a raster asset to sanity-image", () => {
+    mockProcessImageData.mockReturnValue({
+      id: "image-abc123-200x200-png",
+      alt: "Logo",
+    });
+    render(<SanityImage image={{ id: "logo" } as never} raster={[768]} />);
+
+    expect(screen.getByTestId("sanity-image")).toBeInTheDocument();
   });
 });

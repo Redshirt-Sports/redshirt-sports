@@ -20,7 +20,22 @@ type CustomSanityImageProps = SanityImageProps & {
    * there, so a black or navy mark doesn't vanish into the background.
    */
   logo?: boolean;
+  /**
+   * For an SVG drawn large: serve it as WebP from Sanity, in a srcset of
+   * these widths. Browsers can scale an SVG up blurry when it sits under a
+   * CSS filter, and sanity-image always serves SVGs as they are.
+   */
+  raster?: readonly number[];
 };
+
+/**
+ * A Sanity SVG asset's URL as WebP at `width`, or null for any other asset.
+ * Ids look like `image-<hash>-200x200-svg`.
+ */
+export function svgRasterUrl(id: string, width: number): string | null {
+  const match = /^image-([a-f0-9]+-\d+x\d+)-svg$/.exec(id);
+  return match ? `${SANITY_BASE_URL}${match[1]}.svg?fm=webp&w=${width}` : null;
+}
 
 /** The light edge a school logo without a dark-mode version gets. */
 export const DARK_LOGO_EDGE = "dark:drop-shadow-[0_0_1px_rgb(255_255_255/0.9)]";
@@ -175,6 +190,7 @@ function SingleSanityImage({
   className,
   loading,
   sizes,
+  raster,
   ...props
 }: CustomSanityImageProps) {
   if (typeof image === "string") {
@@ -210,6 +226,25 @@ function SingleSanityImage({
     height: assetHeight,
     ...imageData
   } = processedImageData;
+
+  const widest = raster?.at(-1);
+  const rasterSrc = widest ? svgRasterUrl(imageData.id, widest) : null;
+  if (raster && rasterSrc) {
+    return (
+      <img
+        src={rasterSrc}
+        srcSet={raster
+          .map((w) => `${svgRasterUrl(imageData.id, w)} ${w}w`)
+          .join(", ")}
+        sizes={sizes}
+        alt={resolvedAlt}
+        {...renderSize(width, height, assetWidth, assetHeight)}
+        className={className}
+        loading={priority ? "eager" : (loading ?? "lazy")}
+        fetchPriority={priority ? "high" : undefined}
+      />
+    );
+  }
 
   return (
     <ImageWrapper

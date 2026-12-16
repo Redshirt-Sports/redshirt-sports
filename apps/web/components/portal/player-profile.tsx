@@ -58,6 +58,73 @@ import { RankingsShareButton } from "@/components/rankings/rankings-share-button
 import CustomImage from "@/components/sanity-image";
 import { postArchiveKicker } from "@/lib/news-archive";
 
+/** No headshots yet: a silhouette in theme colors, so it reads as a photo slot in light and dark. */
+function Silhouette() {
+  return (
+    <svg
+      viewBox="0 0 120 120"
+      className="absolute inset-0 size-full"
+      aria-hidden
+    >
+      {/* Portrait proportions: the head about half the shoulders' width, the shoulders a low curve. */}
+      <circle cx="60" cy="50" r="21" fill="currentColor" />
+      <path d="M20 120C20 96 38 80 60 80s40 16 40 40z" fill="currentColor" />
+    </svg>
+  );
+}
+
+/**
+ * The school's logo in the photo slot. Tablet up it's oversized and runs off
+ * the bottom right, cropped by the frame; on a phone's 100px square a crop is
+ * unreadable, so the whole logo shows. Two faint diagonal bands sit behind
+ * it, in neutral colors so no school's logo clashes with them. The frame's size is fixed, so the logo loading moves nothing.
+ */
+function SchoolBackdrop({
+  image,
+  name,
+  faded,
+}: {
+  image: unknown;
+  name: string;
+  faded: boolean;
+}) {
+  return (
+    <>
+      <span
+        className="bg-foreground/[0.05] absolute -inset-y-1/4 left-[30%] w-[26%] rotate-[24deg]"
+        aria-hidden
+      />
+      <span
+        className="bg-foreground/[0.04] absolute -inset-y-1/4 left-[62%] w-[10%] rotate-[24deg]"
+        aria-hidden
+      />
+      <span
+        className={cn(
+          "absolute top-1/2 left-1/2 size-[72%] -translate-x-1/2 -translate-y-1/2 md:top-[8%] md:left-[4%] md:size-[112%] md:translate-x-0 md:translate-y-0",
+          faded && "opacity-40 grayscale",
+        )}
+      >
+        <CustomImage
+          image={image as Parameters<typeof CustomImage>[0]["image"]}
+          width={400}
+          height={400}
+          mode="contain"
+          logo
+          // Above the fold on every profile, and a lazy logo under a
+          // grayscale filter can go unpainted in Safari.
+          loading="eager"
+          // Logos are SVGs, which browsers scale up blurry under the
+          // dark-mode edge and the faded grayscale. 768 covers 336px at 2x.
+          raster={[192, 384, 768]}
+          sizes="(min-width: 1024px) 336px, (min-width: 768px) 180px, 72px"
+          className="size-full object-contain"
+          alt={`${name} logo`}
+        />
+      </span>
+    </>
+  );
+}
+
 /**
  * The header's player block. Phones: headshot and name side by side, the
  * facts full width under both. Tablet up: the facts under the name, beside
@@ -314,6 +381,12 @@ function Band({
         ? undefined
         : latest?.origin;
   const headedView = schoolView(data, headed);
+  // The school's logo fills the photo slot. Until a portal player commits it's
+  // the school he's leaving, faded so it doesn't read as where he plays.
+  const backdropImage = headedView?.school?.image ?? null;
+  const leaving =
+    headed === latest?.origin &&
+    (latest?.status === "announced" || latest?.status === "entered");
   const hometown = playerHometown(doc);
   const facts = headerFacts(sport, latest);
 
@@ -355,21 +428,17 @@ function Band({
                     HEADSHOT_SIZE,
                   )}
                 >
-                  {/* No headshots yet: a silhouette in theme colors, so it reads as a photo slot in light and dark. */}
-                  <svg
-                    viewBox="0 0 120 120"
-                    className="absolute inset-0 size-full"
-                    aria-hidden
-                  >
-                    {/* Portrait proportions: the head about half the shoulders' width, the shoulders a low curve. */}
-                    <circle cx="60" cy="50" r="21" fill="currentColor" />
-                    <path
-                      d="M20 120C20 96 38 80 60 80s40 16 40 40z"
-                      fill="currentColor"
+                  {backdropImage && headedView ? (
+                    <SchoolBackdrop
+                      image={backdropImage}
+                      name={headedView.name}
+                      faded={leaving}
                     />
-                  </svg>
+                  ) : (
+                    <Silhouette />
+                  )}
                 </div>
-                {headedView ? (
+                {headedView && !backdropImage ? (
                   <SchoolMark
                     view={headedView}
                     className="ring-background absolute -right-2.5 -bottom-2.5 size-10 ring-4 lg:-right-3 lg:-bottom-3 lg:size-16"
