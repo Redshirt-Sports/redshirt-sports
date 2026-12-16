@@ -506,6 +506,12 @@ function importer(options: PortalImportOptions) {
         done("skipped", "dates must run entered, committed, signed");
         continue;
       }
+      // Just the school: a transfer needs the day they entered.
+      const schoolOnly = !past.enteredAt;
+      if (schoolOnly && dates.length > 0) {
+        done("skipped", "committed and signed dates need past_entered_at");
+        continue;
+      }
       if (!player.playerId || !player.sportId || !player.origin) {
         // A preview of a new player: nothing to look up yet.
         done(
@@ -521,7 +527,7 @@ function importer(options: PortalImportOptions) {
           done("skipped", typeof from === "string" ? from : (to as string));
           continue;
         }
-        let career = await careerOf(player.playerId, player.sportId);
+        const career = await careerOf(player.playerId, player.sportId);
         const toStint = career.find((stint) => sameSchool(stint, to));
         if (!toStint) {
           done("skipped", "no stint at the school they moved to");
@@ -531,11 +537,11 @@ function importer(options: PortalImportOptions) {
           done("unchanged", "already recorded");
           continue;
         }
-        let fromStint = career.find(
+        const inCareer = career.some(
           (stint) =>
             sameSchool(stint, from) && stint.startYear < toStint.startYear,
         );
-        if (!fromStint) {
+        if (!inCareer) {
           if (!past.fromStartYear) {
             done(
               "skipped",
@@ -546,7 +552,9 @@ function importer(options: PortalImportOptions) {
           if (!apply) {
             done(
               "recorded",
-              `adds the school, then the ${toStint.startYear} transfer`,
+              schoolOnly
+                ? "adds the school; no transfer without past_entered_at"
+                : `adds the school, then the ${toStint.startYear} transfer`,
             );
             continue;
           }
@@ -559,8 +567,15 @@ function importer(options: PortalImportOptions) {
             endYear: past.fromEndYear ?? toStint.startYear - 1,
             actorUserId,
           });
-          career = await careerOf(player.playerId, player.sportId);
-          fromStint = career.find((stint) => sameSchool(stint, from));
+        }
+        if (!past.enteredAt) {
+          done(
+            inCareer ? "unchanged" : "recorded",
+            inCareer
+              ? "already in their career"
+              : "added the school; no transfer without past_entered_at",
+          );
+          continue;
         }
         if (!apply) {
           done("recorded", `the ${toStint.startYear} transfer`);

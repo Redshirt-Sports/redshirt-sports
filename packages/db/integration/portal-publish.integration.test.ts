@@ -1121,4 +1121,86 @@ describe("importPortalRows", () => {
     ]);
     expect(career[1]!.viaRecruitmentId).not.toBeNull();
   });
+
+  it("adds an earlier school without its entry date, and no transfer", async () => {
+    const past = { from: "Idaho", fromStartYear: 2023 };
+    const [preview] = await importPortalRows([row({ pastTransfers: [past] })], {
+      apply: false,
+    });
+    expect(preview!.past).toEqual([
+      { outcome: "recorded", note: "Idaho → origin: with the new player" },
+    ]);
+    const [result] = await importPortalRows([row({ pastTransfers: [past] })], {
+      apply: true,
+    });
+    expect(result!.past).toEqual([
+      {
+        outcome: "recorded",
+        note: "Idaho → origin: added the school; no transfer without past_entered_at",
+      },
+    ]);
+    const career = await db
+      .select({
+        schoolId: playerEnrollmentsTable.schoolId,
+        viaRecruitmentId: playerEnrollmentsTable.viaRecruitmentId,
+      })
+      .from(playerEnrollmentsTable)
+      .orderBy(asc(playerEnrollmentsTable.startYear));
+    expect(career.map((stint) => stint.schoolId)).toEqual([
+      school.idaho,
+      school.montana,
+    ]);
+    // No made-up portal entry: the move to Montana stays unrecorded.
+    expect(career[1]!.viaRecruitmentId).toBeNull();
+
+    // Again: previewed and applied, the school is already there.
+    for (const apply of [false, true]) {
+      const [again] = await importPortalRows([row({ pastTransfers: [past] })], {
+        apply,
+      });
+      expect(again!.past).toEqual([
+        {
+          outcome: "unchanged",
+          note: "Idaho → origin: already in their career",
+        },
+      ]);
+    }
+  });
+
+  it("previews a school-only earlier move on a known player", async () => {
+    await importPortalRows([row()], { apply: true });
+    const [preview] = await importPortalRows(
+      [row({ pastTransfers: [{ from: "Idaho", fromStartYear: 2023 }] })],
+      { apply: false },
+    );
+    expect(preview!.past).toEqual([
+      {
+        outcome: "recorded",
+        note: "Idaho → origin: adds the school; no transfer without past_entered_at",
+      },
+    ]);
+  });
+
+  it("won't take committed or signed dates without the entry date", async () => {
+    const [result] = await importPortalRows(
+      [
+        row({
+          pastTransfers: [
+            {
+              from: "Idaho",
+              fromStartYear: 2023,
+              signedAt: "2025-12-20T15:00:00.000Z",
+            },
+          ],
+        }),
+      ],
+      { apply: true },
+    );
+    expect(result!.past).toEqual([
+      {
+        outcome: "skipped",
+        note: "Idaho → origin: committed and signed dates need past_entered_at",
+      },
+    ]);
+  });
 });

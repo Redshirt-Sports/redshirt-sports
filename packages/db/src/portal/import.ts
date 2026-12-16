@@ -108,7 +108,10 @@ export const PORTAL_IMPORT_COLUMNS = [
     "Last season there; defaults to the year before they moved",
   ],
   ["past_to_school", "Where they moved to; defaults to origin_school"],
-  ["past_entered_at", "Required for an earlier transfer"],
+  [
+    "past_entered_at",
+    "When they entered then; blank adds the school to their career, no transfer",
+  ],
   ["past_committed_at", ""],
   ["past_signed_at", ""],
   ["past_class", "Their class when they made that move"],
@@ -358,7 +361,11 @@ const pastTransferSchema = z.object({
   fromEndYear: year.nullish(),
   /** Where they moved; defaults to the row's origin, the school they're at now. */
   to: portalImportSchoolSchema.nullish(),
-  enteredAt: instant,
+  /**
+   * Rarely known for an old move. Without it the school still joins their
+   * career, but no transfer is recorded: we never publish a made-up date.
+   */
+  enteredAt: instant.nullish(),
   committedAt: instant.nullish(),
   signedAt: instant.nullish(),
   classAtEntry: z.enum(PLAYER_CLASS_CODES).nullish(),

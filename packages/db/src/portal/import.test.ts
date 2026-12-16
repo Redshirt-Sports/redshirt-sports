@@ -198,6 +198,14 @@ describe("portalImportRowSchema", () => {
     expect(result.error?.issues[0]?.path).toEqual(["enteredAt"]);
   });
 
+  it("takes an earlier school without the day they entered the portal", () => {
+    const row = portalImportRowSchema.parse({
+      ...base,
+      pastTransfers: [{ from: "Idaho State", fromStartYear: 2023 }],
+    });
+    expect(row.pastTransfers[0]?.enteredAt).toBeUndefined();
+  });
+
   it("refuses player_id with new_player", () => {
     expect(
       portalImportRowSchema.safeParse({ ...base, playerId: 4, newPlayer: true })
