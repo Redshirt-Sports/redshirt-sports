@@ -3,9 +3,11 @@ import {
   type PortalWireData,
   type PortalWirePage,
   type PublishedWireRow,
+  WIRE_ELIGIBILITY_YEARS,
   WIRE_SORT_VALUES,
   WIRE_STATUS_TAB_VALUES,
   type WireCounts,
+  type WireEligibilityCounts,
   type WireQuery,
   type WireSchool,
   type WireSchoolOption,
@@ -14,7 +16,12 @@ import {
   wireSchoolKey,
 } from "@redshirt-sports/db/portal";
 
-export type { WireCounts, WireSchoolOption, WireStatusTab };
+export type {
+  WireCounts,
+  WireEligibilityCounts,
+  WireSchoolOption,
+  WireStatusTab,
+};
 
 // ---------- Status ----------
 
@@ -375,6 +382,30 @@ const MAX_PAGE = 2000;
 /** More positions than this in a link is a script, not a fan. */
 const MAX_POSITIONS = 8;
 
+const ELIGIBILITY_VALUES = new Set<number>(WIRE_ELIGIBILITY_YEARS);
+const MOST_YEARS = WIRE_ELIGIBILITY_YEARS.at(-1)!;
+
+/** A choice's name: "1", "2", "3", "4+" (four or more). */
+export function eligibilityChip(years: number) {
+  return years === MOST_YEARS ? `${years}+` : String(years);
+}
+
+/** Under the eligibility filter: where the numbers come from. */
+export const ELIGIBILITY_NOTE =
+  "As reported by players or in public reports. Not verified with the NCAA.";
+
+/** The picker's one line: "All years", "2 yrs", "2, 3 yrs", "1, 4+ yrs". */
+export function eligibilitySummary(years: number[]) {
+  if (!years.length) return "All years";
+  const names = years.map(eligibilityChip).join(", ");
+  return `${names} ${years.length === 1 && years[0] === 1 ? "yr" : "yrs"}`;
+}
+
+/** "1 yr left", "4+ yrs left": a removable chip's name. */
+export function eligibilityLabel(years: number) {
+  return `${eligibilityChip(years)} ${years === 1 ? "yr" : "yrs"} left`;
+}
+
 export function filtersFromSearch(
   search: string | URLSearchParams,
 ): WireFilters {
@@ -399,6 +430,10 @@ export function filtersFromSearch(
     filters.page = Math.min(page, MAX_PAGE);
   }
   filters.gradTransfer = params.get("grad") === "1";
+  // `elig=2&elig=3`, sorted and once each, like positions.
+  filters.eligibility = [...new Set(params.getAll("elig").map(Number))]
+    .filter((years) => ELIGIBILITY_VALUES.has(years))
+    .sort((a, b) => a - b);
   return filters;
 }
 
@@ -411,6 +446,9 @@ export function filtersToSearch(filters: WireFilters) {
   }
   for (const code of filters.position) params.append("pos", code);
   if (filters.gradTransfer) params.set("grad", "1");
+  for (const years of filters.eligibility) {
+    params.append("elig", String(years));
+  }
   if (filters.sort !== "newest") params.set("sort", filters.sort);
   if (filters.page > 1) params.set("page", String(filters.page));
   const search = params.toString();
@@ -427,6 +465,7 @@ export function activeFilterCount(filters: WireFilters) {
     filters.school,
     filters.playerClass,
     filters.gradTransfer,
+    filters.eligibility.length,
   ].filter(Boolean).length;
 }
 

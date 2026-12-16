@@ -87,6 +87,13 @@ export const WIRE_STATUS_TAB_VALUES = [
 ] as const;
 export type WireStatusTab = "" | (typeof WIRE_STATUS_TAB_VALUES)[number];
 
+/**
+ * The eligibility filter's choices, in years left. The ends are open: 1 takes
+ * in anyone with a year or less, 4 anyone with four or more (a medical or
+ * COVID year can make five).
+ */
+export const WIRE_ELIGIBILITY_YEARS = [1, 2, 3, 4] as const;
+
 /** What a tracker view asks for: its filters, sort, and page. */
 export interface WireQuery {
   /** Player or school name; every word must match. */
@@ -100,6 +107,11 @@ export interface WireQuery {
   school: string;
   playerClass: string;
   gradTransfer: boolean;
+  /**
+   * Reported years left (`WIRE_ELIGIBILITY_YEARS`); a player at any matches.
+   * A player who hasn't said matches none.
+   */
+  eligibility: number[];
   sort: WireSort;
   page: number;
 }
@@ -112,6 +124,7 @@ export const EMPTY_WIRE_QUERY: WireQuery = {
   school: "",
   playerClass: "",
   gradTransfer: false,
+  eligibility: [],
   sort: "newest",
   page: 1,
 };
@@ -126,6 +139,17 @@ export interface WireCounts {
 }
 
 /**
+ * How many players report each year of eligibility left, under every filter
+ * but eligibility (status included), for the filter's chips.
+ */
+export interface WireEligibilityCounts {
+  /** One per `WIRE_ELIGIBILITY_YEARS`: a year or less, 2, 3, four or more. */
+  years: number[];
+  /** Players who haven't reported it. */
+  unknown: number;
+}
+
+/**
  * One page of a tracker: its players' rows (every move of each, newest
  * first) with the schools, levels, and conferences they name, and the counts
  * for the whole filtered list. `levels` is the sport's whole tree, for the
@@ -133,6 +157,8 @@ export interface WireCounts {
  */
 export interface PortalWirePage extends PortalWireData {
   counts: WireCounts;
+  /** The transfer portal's only; null on recruiting. */
+  eligibility: WireEligibilityCounts | null;
   /** Players matching the filters and the status tab. */
   total: number;
   /** The page served: the one asked for, or the last there is. */

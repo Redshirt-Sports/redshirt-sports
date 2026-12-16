@@ -30,6 +30,8 @@ export interface FilterChoice {
   icon?: ReactNode;
   /** In a grid, the heading it sits under: "Offense". */
   group?: string | null;
+  /** In a grid, a number under the label: how many players. */
+  count?: string;
 }
 
 /** A filter with too many choices for chips: a row that opens its own list. */
@@ -40,12 +42,14 @@ export interface ListFilterField {
   allLabel: string;
   /** The picks: at most one unless `multiple`. */
   value: string[];
-  /** A single pick's name, when its choice may not have loaded yet. */
+  /** The picks' name in the drawer's row: a single pick's, when its choice may not have loaded yet, or a summary of several. */
   valueLabel?: string;
   choices: FilterChoice[];
   onChange: (value: string[]) => void;
   /** Several picks, toggled in a compact grid that stays open. */
   multiple?: boolean;
+  /** Under the grid: where its numbers come from. */
+  note?: ReactNode;
   state?: "loading" | "error";
   /** Called when the list opens, and to try again after an error. */
   onOpen?: () => void;
@@ -138,7 +142,12 @@ function ChoiceGrid({
                 {group}
               </h3>
             ) : null}
-            <div className="grid grid-cols-5 gap-1.5">
+            <div
+              className={cn(
+                "grid gap-1.5",
+                choices.length === 4 ? "grid-cols-4" : "grid-cols-5",
+              )}
+            >
               {choices.map((choice) => {
                 const picked = field.value.includes(choice.value);
                 return (
@@ -150,19 +159,30 @@ function ChoiceGrid({
                     title={choice.hint}
                     onClick={() => toggle(choice.value)}
                     className={cn(
-                      "focus-visible:ring-ring/50 h-10 rounded-md border text-sm outline-none focus-visible:ring-[3px]",
+                      "focus-visible:ring-ring/50 flex min-w-0 flex-col items-center justify-center rounded-md border text-sm outline-none focus-visible:ring-[3px]",
+                      choice.count ? "h-12" : "h-10",
                       picked
                         ? "border-primary/50 bg-accent text-accent-foreground font-semibold"
                         : "hover:bg-accent/50",
                     )}
                   >
                     {choice.label}
+                    {choice.count ? (
+                      <span className="text-muted-foreground tabular max-w-full truncate px-1 text-[11px] leading-tight font-normal">
+                        {choice.count}
+                      </span>
+                    ) : null}
                   </button>
                 );
               })}
             </div>
           </section>
         ))}
+        {field.note ? (
+          <div className="text-muted-foreground grid gap-1 text-xs">
+            {field.note}
+          </div>
+        ) : null}
       </div>
       <div className="flex shrink-0 gap-2 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
         {field.value.length ? (
@@ -379,7 +399,7 @@ export function FilterDrawer({
                       {!item.value.length
                         ? item.allLabel
                         : item.multiple
-                          ? item.value.join(", ")
+                          ? (item.valueLabel ?? item.value.join(", "))
                           : (item.valueLabel ?? item.value[0])}
                     </span>
                     <ChevronRight

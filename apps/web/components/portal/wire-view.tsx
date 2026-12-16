@@ -7,6 +7,7 @@ import {
   type PortalWirePage,
   type PublishedWireRow,
   playerPath,
+  WIRE_ELIGIBILITY_YEARS,
 } from "@redshirt-sports/db/portal";
 import { Button } from "@redshirt-sports/ui/components/button";
 import { Checkbox } from "@redshirt-sports/ui/components/checkbox";
@@ -33,6 +34,10 @@ import {
 } from "react";
 
 import {
+  EligibilityInfo,
+  EligibilitySelect,
+} from "@/components/portal/eligibility-select";
+import {
   FilterChips,
   FilterDrawer,
   type ListFilterField,
@@ -49,7 +54,11 @@ import {
   activeFilterCount,
   appendWirePage,
   chainCaption,
+  ELIGIBILITY_NOTE,
   EMPTY_FILTERS,
+  eligibilityChip,
+  eligibilityLabel,
+  eligibilitySummary,
   filtersFromSearch,
   filtersToSearch,
   formatClass,
@@ -282,15 +291,21 @@ function PlayerRow({
 /** A sidebar picker under its name. The picker names itself to screen readers. */
 function SidebarField({
   label,
+  info,
   children,
 }: {
   label: string;
+  /** Beside the name: a tip of its own, which screen readers do reach. */
+  info?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="min-w-0">
-      <div className="mb-2 text-sm font-medium" aria-hidden>
-        {label}
+      <div className="mb-2 flex items-center gap-1">
+        <span className="text-sm font-medium" aria-hidden>
+          {label}
+        </span>
+        {info}
       </div>
       {children}
     </div>
@@ -716,6 +731,42 @@ export function WireView({
       onChange: (position) => set({ position: [...position].sort() }),
     },
   ];
+  // A transfer's, like class: every recruit has all of theirs.
+  const eligibility = copy.transferFilters ? data.eligibility : null;
+  if (eligibility) {
+    longFilters.push({
+      key: "eligibility",
+      label: "Eligibility left",
+      allLabel: eligibilitySummary([]),
+      value: filters.eligibility.map(String),
+      valueLabel: eligibilitySummary(filters.eligibility),
+      multiple: true,
+      choices: WIRE_ELIGIBILITY_YEARS.map((years, index) => {
+        const players = eligibility.years[index]!;
+        return {
+          value: String(years),
+          label: eligibilityChip(years),
+          count: players.toLocaleString("en-US"),
+          hint: `${eligibilityLabel(years)}: ${players.toLocaleString("en-US")} ${players === 1 ? "player" : "players"}`,
+        };
+      }),
+      note: (
+        <>
+          {eligibility.unknown ? (
+            <p>
+              <span className="tabular">
+                {eligibility.unknown.toLocaleString("en-US")}
+              </span>{" "}
+              haven't reported
+            </p>
+          ) : null}
+          <p>{ELIGIBILITY_NOTE}</p>
+        </>
+      ),
+      onChange: (years) =>
+        set({ eligibility: years.map(Number).sort((a, b) => a - b) }),
+    });
+  }
 
   type Chip = { key: string; label: string; clear: Partial<WireFilters> };
   const chips: Chip[] = [];
@@ -756,6 +807,15 @@ export function WireView({
       key: "class",
       label: filters.playerClass,
       clear: { playerClass: "" },
+    });
+  }
+  for (const years of filters.eligibility) {
+    chips.push({
+      key: `eligibility-${years}`,
+      label: eligibilityLabel(years),
+      clear: {
+        eligibility: filters.eligibility.filter((item) => item !== years),
+      },
     });
   }
   if (filters.gradTransfer) {
@@ -805,6 +865,19 @@ export function WireView({
               onChange={(position) => set({ position: [...position].sort() })}
             />
           </SidebarField>
+          {eligibility ? (
+            <SidebarField label="Eligibility left" info={<EligibilityInfo />}>
+              <EligibilitySelect
+                className={cn(
+                  trigger(filters.eligibility.length > 0),
+                  "w-full",
+                )}
+                value={filters.eligibility}
+                counts={eligibility}
+                onChange={(years) => set({ eligibility: years })}
+              />
+            </SidebarField>
+          ) : null}
           {shortFilters}
         </aside>
         <div className="grid min-w-0 grid-cols-1 content-start gap-4">
