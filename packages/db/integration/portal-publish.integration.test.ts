@@ -1165,6 +1165,31 @@ describe("importPortalRows", () => {
         },
       ]);
     }
+
+    // The date turns up later: the transfer joins the school already there.
+    const [dated] = await importPortalRows(
+      [
+        row({
+          pastTransfers: [{ ...past, enteredAt: "2025-12-08T15:00:00.000Z" }],
+        }),
+      ],
+      { apply: true },
+    );
+    expect(dated!.past).toEqual([
+      { outcome: "recorded", note: "Idaho → origin: the 2026 transfer" },
+    ]);
+    const after = await db
+      .select({
+        schoolId: playerEnrollmentsTable.schoolId,
+        viaRecruitmentId: playerEnrollmentsTable.viaRecruitmentId,
+      })
+      .from(playerEnrollmentsTable)
+      .orderBy(asc(playerEnrollmentsTable.startYear));
+    expect(after.map((stint) => stint.schoolId)).toEqual([
+      school.idaho,
+      school.montana,
+    ]);
+    expect(after[1]!.viaRecruitmentId).not.toBeNull();
   });
 
   it("previews a school-only earlier move on a known player", async () => {

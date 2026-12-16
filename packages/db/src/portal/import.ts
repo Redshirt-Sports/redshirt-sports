@@ -230,21 +230,24 @@ export function csvRecordToRow(
   ].filter((event) => event.occurredAt !== null);
 
   const pastFrom = text("past_from_school");
-  const pastTransfers =
-    pastFrom || text("past_entered_at") || text("past_to_school")
-      ? [
-          {
-            from: pastFrom,
-            fromStartYear: int("past_from_start_year"),
-            fromEndYear: int("past_from_end_year"),
-            to: text("past_to_school"),
-            enteredAt: at("past_entered_at"),
-            committedAt: at("past_committed_at"),
-            signedAt: at("past_signed_at"),
-            classAtEntry: text("past_class")?.toUpperCase() ?? null,
-          },
-        ]
-      : [];
+  // Any past column starts an earlier move, so one without its school fails
+  // the check instead of being dropped without a word.
+  const pastTransfers = PORTAL_IMPORT_COLUMNS.some(
+    ([column]) => column.startsWith("past_") && text(column) !== null,
+  )
+    ? [
+        {
+          from: pastFrom,
+          fromStartYear: int("past_from_start_year"),
+          fromEndYear: int("past_from_end_year"),
+          to: text("past_to_school"),
+          enteredAt: at("past_entered_at"),
+          committedAt: at("past_committed_at"),
+          signedAt: at("past_signed_at"),
+          classAtEntry: text("past_class")?.toUpperCase() ?? null,
+        },
+      ]
+    : [];
 
   return {
     sport: text("sport")?.toLowerCase() ?? null,

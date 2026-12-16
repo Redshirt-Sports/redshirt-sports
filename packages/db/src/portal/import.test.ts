@@ -122,6 +122,36 @@ describe("csvRecordToRow", () => {
     });
   });
 
+  it("fails earlier-move columns without the school they left", () => {
+    // Only past_entered_at may be blank; the school never may.
+    const cases: Record<string, string>[] = [
+      { past_from_start_year: "2023" },
+      { past_class: "so" },
+      { past_entered_at: "2025-12-08" },
+    ];
+    for (const values of cases) {
+      const row = csvRecordToRow(
+        record({
+          sport: "football",
+          cycle_year: "2027",
+          first_name: "Jalen",
+          last_name: "Brooks",
+          entered_at: "2026-12-08",
+          origin_school: "Montana",
+          ...values,
+        }),
+        () => "2026-12-08T07:00:00.000Z",
+      );
+      const result = portalImportRowSchema.safeParse(row);
+      expect(result.success).toBe(false);
+      expect(result.error?.issues[0]?.path).toEqual([
+        "pastTransfers",
+        0,
+        "from",
+      ]);
+    }
+  });
+
   it("prefers a school id, and leaves bad numbers for the server", () => {
     const row = csvRecordToRow(
       record({
