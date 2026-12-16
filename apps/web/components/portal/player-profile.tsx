@@ -55,7 +55,6 @@ import {
   type WireSchoolView,
 } from "@/components/portal/wire-format";
 import { RankingsShareButton } from "@/components/rankings/rankings-share-button";
-import { lightOnly } from "@/components/rankings/team-mark";
 import CustomImage from "@/components/sanity-image";
 import { postArchiveKicker } from "@/lib/news-archive";
 
@@ -75,41 +74,28 @@ function Silhouette() {
 }
 
 /**
- * The school's logo in the photo slot, after ESPN's player header: full color
- * on a light panel with a slanted right edge. Logos are drawn for white, so
- * the panel stays light in dark mode too, as the school tiles do. Tablet up
- * the logo is oversized and cropped, a thin slanted line crosses it, and a
- * band in the panel's color fades out its right side. On a phone's 100px
- * square a crop is unreadable, so the whole logo shows. The frame's size is
- * fixed, so the logo loading moves nothing.
+ * The school's logo in the photo slot, with no panel: on tablet up it's large,
+ * runs off the right and bottom, and fades into the header there, so the
+ * crop has no hard edge in either theme. A phone's 100px square shows the
+ * whole logo. The frame's size is fixed, so the logo loading moves nothing.
  */
 function SchoolBackdrop({ image, name }: { image: unknown; name: string }) {
   return (
-    <span className="absolute inset-0 bg-neutral-100 [clip-path:polygon(0_0,100%_0,78%_100%,0_100%)] dark:bg-neutral-200">
-      <span className="absolute top-1/2 left-[42%] size-[76%] -translate-x-1/2 -translate-y-1/2 md:top-[8%] md:left-[-2%] md:size-[104%] md:translate-x-0 md:translate-y-0">
-        <CustomImage
-          image={lightOnly(image) as Parameters<typeof CustomImage>[0]["image"]}
-          width={400}
-          height={400}
-          mode="contain"
-          // Above the fold on every profile.
-          loading="eager"
-          // Logos are 200px SVGs; Sanity rasterizes them, and 768 covers the
-          // 312px logo at 2x.
-          raster={[192, 384, 768]}
-          sizes="(min-width: 1024px) 312px, (min-width: 768px) 166px, 76px"
-          className="size-full object-contain"
-          alt={`${name} logo`}
-        />
-      </span>
-      {/* The slant matches the panel's edge: 22% across over its height. */}
-      <span
-        className="absolute inset-y-0 left-[60%] hidden w-0.5 -skew-x-[12.4deg] bg-neutral-300 opacity-70 md:block dark:bg-neutral-400"
-        aria-hidden
-      />
-      <span
-        className="absolute inset-y-0 right-[-20%] left-[76%] hidden -skew-x-[12.4deg] bg-neutral-100/90 md:block dark:bg-neutral-200/90"
-        aria-hidden
+    <span className="absolute top-1/2 left-1/2 size-[84%] -translate-x-1/2 -translate-y-1/2 md:top-[4%] md:left-0 md:size-[118%] md:translate-x-0 md:translate-y-0 md:mask-r-from-45% md:mask-r-to-85% md:mask-b-from-55% md:mask-b-to-85%">
+      <CustomImage
+        image={image as Parameters<typeof CustomImage>[0]["image"]}
+        width={400}
+        height={400}
+        mode="contain"
+        logo
+        // Above the fold on every profile.
+        loading="eager"
+        // Logos are 200px SVGs; Sanity rasterizes them, and 768 covers the
+        // 354px logo at 2x.
+        raster={[192, 384, 768]}
+        sizes="(min-width: 1024px) 354px, (min-width: 768px) 189px, 84px"
+        className="size-full object-contain"
+        alt={`${name} logo`}
       />
     </span>
   );
@@ -411,7 +397,7 @@ function Band({
                 <div
                   className={cn(
                     "relative overflow-hidden rounded-xl lg:rounded-2xl",
-                    // The logo's panel draws its own slanted shape.
+                    // A logo sits on the header itself, with no panel.
                     !backdropImage &&
                       "from-muted to-muted/40 text-muted-foreground/35 bg-gradient-to-b",
                     HEADSHOT_SIZE,

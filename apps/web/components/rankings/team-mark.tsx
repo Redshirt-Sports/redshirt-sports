@@ -23,7 +23,7 @@ type TeamMarkProps = {
 };
 
 /** The image without its dark-mode version, for a white background. */
-export function lightOnly(image: unknown) {
+function lightOnly(image: unknown) {
   if (!image || typeof image !== "object" || !("dark" in image)) return image;
   const { dark: _dark, ...light } = image as { dark: unknown };
   return light;
