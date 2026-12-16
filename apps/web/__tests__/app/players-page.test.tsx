@@ -217,10 +217,16 @@ describe("player profile page", () => {
       "R-Jr",
     );
     expect(within(facts).getByText(`6'3" / 215`)).toBeInTheDocument();
-    // Years left, as reported: the hover says no one checked it.
+    // Years left, as reported: an (i) by the name says no one checked it.
+    expect(within(facts).getByTitle("2 yrs left")).toHaveTextContent("2 yrs");
+    fireEvent.click(
+      within(facts).getByRole("button", {
+        name: "Where eligibility comes from",
+      }),
+    );
     expect(
-      within(facts).getByTitle(/^2 yrs left\. .*Not verified with the NCAA/),
-    ).toHaveTextContent("2 yrs");
+      await screen.findByText(/Not verified with the NCAA/),
+    ).toBeInTheDocument();
     // No number on file: the cell is left out, not shown as a dash.
     expect(within(facts).queryByText("Number")).toBeNull();
     expect(facts).not.toHaveTextContent("—");

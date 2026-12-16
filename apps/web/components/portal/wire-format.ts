@@ -382,6 +382,9 @@ const MAX_PAGE = 2000;
 /** More positions than this in a link is a script, not a fan. */
 const MAX_POSITIONS = 8;
 
+/** The (i) beside an eligibility name, as screen readers hear it. */
+export const ELIGIBILITY_INFO_LABEL = "Where eligibility comes from";
+
 /** Under the eligibility filter: where the numbers come from. */
 export const ELIGIBILITY_NOTE =
   "As reported by players or in public reports. Not verified with the NCAA.";

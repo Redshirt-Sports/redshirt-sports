@@ -16,6 +16,7 @@ import {
 import type { Person, ProfilePage, WithContext } from "schema-dts";
 
 import {
+  ELIGIBILITY_INFO_LABEL,
   ELIGIBILITY_NOTE,
   EMPTY_FILTERS,
   filtersToSearch,
@@ -935,6 +936,8 @@ export interface HeaderFact {
   value: string;
   /** The spelled-out value, when `value` is short ("LB" → "Linebacker"). */
   full?: string;
+  /** An (i) beside the name: where a fact comes from, when that's not us. */
+  note?: { label: string; text: string };
 }
 
 /**
@@ -981,7 +984,8 @@ export function headerFacts(
     facts.push({
       label: "Eligibility",
       value: yearCount(years),
-      full: `${yearsLeft(years)}. ${ELIGIBILITY_NOTE}`,
+      full: yearsLeft(years),
+      note: { label: ELIGIBILITY_INFO_LABEL, text: ELIGIBILITY_NOTE },
     });
   }
   return facts;

@@ -16,6 +16,7 @@ import { cn } from "@redshirt-sports/ui/lib/utils";
 import { Info } from "lucide-react";
 
 import {
+  ELIGIBILITY_INFO_LABEL,
   ELIGIBILITY_NOTE,
   eligibilityChoices,
   eligibilitySummary,
@@ -26,21 +27,28 @@ import {
 const count = (value: number) => value.toLocaleString("en-US");
 
 /**
- * Where the years come from, beside the filter's name. Toggleable, so a tap
- * opens it on a touch screen too.
+ * An (i) beside a name that opens a short note. Toggleable, so a tap opens it
+ * on a touch screen too.
  */
-export function EligibilityInfo() {
+export function InfoTip({ label, note }: { label: string; note: string }) {
   return (
     <Tooltip toggleable>
       <TooltipTrigger
-        aria-label="Where eligibility comes from"
+        aria-label={label}
         className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex size-5 items-center justify-center rounded-sm outline-none focus-visible:ring-[3px]"
       >
         <Info className="size-3.5" aria-hidden />
       </TooltipTrigger>
-      <TooltipContent className="max-w-56">{ELIGIBILITY_NOTE}</TooltipContent>
+      <TooltipContent className="max-w-56 normal-case tracking-normal font-normal">
+        {note}
+      </TooltipContent>
     </Tooltip>
   );
+}
+
+/** Where the years come from, beside the filter's name. */
+export function EligibilityInfo() {
+  return <InfoTip label={ELIGIBILITY_INFO_LABEL} note={ELIGIBILITY_NOTE} />;
 }
 
 /**
