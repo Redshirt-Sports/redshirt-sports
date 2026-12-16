@@ -19,6 +19,7 @@ import type { ReactNode } from "react";
 
 import type { HomePost } from "@/components/home/home-page-content";
 import { JsonLdScript } from "@/components/json-ld";
+import { InfoTip } from "@/components/portal/eligibility-select";
 import { JourneyMore } from "@/components/portal/journey-more";
 import { GradCap, SchoolMark, StatusPill } from "@/components/portal/marks";
 import {
@@ -262,8 +263,11 @@ export function FactsRow({
             inline ? "px-4 sm:px-5" : "sm:px-5 sm:first:pl-0 sm:last:pr-0",
           )}
         >
-          <dt className="text-muted-foreground text-[11px] font-semibold tracking-wide uppercase">
+          <dt className="text-muted-foreground flex h-5 items-center gap-0.5 text-[11px] font-semibold tracking-wide uppercase">
             {fact.label}
+            {fact.note ? (
+              <InfoTip label={fact.note.label} note={fact.note.text} />
+            ) : null}
           </dt>
           <dd
             className={cn(
