@@ -186,7 +186,7 @@ const wirePlayersInsert = (scope: ReturnType<typeof sql>) => sql`
   insert into public.published_wire_players
     (recruitment_id, player_id, sport_id, kind, cycle_year, status,
      last_at, last_event_id, first_name, last_name, position,
-     class_at_entry, is_grad_transfer,
+     class_at_entry, eligibility_years, is_grad_transfer,
      origin_school_id, origin_school_name, origin_division_id, origin_subdivision_id,
      destination_school_id, destination_school_name, destination_division_id,
      destination_subdivision_id, search_text, rows, push_id)
@@ -194,6 +194,7 @@ const wirePlayersInsert = (scope: ReturnType<typeof sql>) => sql`
          l.row ->> 'status', l.occurred_at, l.event_id,
          l.row ->> 'firstName', l.row ->> 'lastName', l.row ->> 'position',
          l.row ->> 'classAtEntry',
+         (l.row ->> 'eligibilityYears')::smallint,
          coalesce((l.row ->> 'isGradTransfer')::boolean, false),
          l.row -> 'origin' ->> 'schoolId', l.row -> 'origin' ->> 'schoolName',
          l.row -> 'origin' ->> 'divisionId', l.row -> 'origin' ->> 'subdivisionId',
@@ -332,6 +333,7 @@ export async function pushPortal({
                    'position', ps.position, 'heightIn', ps.height_in,
                    'weightLb', ps.weight_lb,
                    'classAtEntry', r.class_at_entry,
+                   'eligibilityYears', r.eligibility_years,
                    'isGradTransfer', r.is_grad_transfer,
                    'recruitmentId', r.id, 'status', r.status,
                    'path', ${pathSql},

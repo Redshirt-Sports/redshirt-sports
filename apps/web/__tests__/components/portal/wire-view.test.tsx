@@ -338,6 +338,84 @@ describe("WireView", () => {
     expect(rows()).toHaveLength(2);
   });
 
+  it("filters by reported eligibility, with each year's count", async () => {
+    const data = wireData([
+      wireRow({ eventId: 1, recruitmentId: 1, eligibilityYears: 1 }),
+      wireRow({ eventId: 2, recruitmentId: 2, eligibilityYears: 2 }),
+      wireRow({ eventId: 3, recruitmentId: 3, eligibilityYears: 3 }),
+      wireRow({ eventId: 4, recruitmentId: 4, eligibilityYears: 3 }),
+      // A medical year: counted under 4+.
+      wireRow({ eventId: 6, recruitmentId: 6, eligibilityYears: 5 }),
+      wireRow({ eventId: 5, recruitmentId: 5 }),
+    ]);
+    const user = userEvent.setup();
+    renderWire(data);
+
+    const trigger = sidebar().getByRole("combobox", {
+      name: "Eligibility left",
+    });
+    expect(trigger).toHaveTextContent("All years");
+    await user.click(trigger);
+    const list = within(await screen.findByRole("listbox"));
+    expect(
+      list.getByRole("option", { name: /4\+ yrs left\s*1$/ }),
+    ).toBeVisible();
+    expect(screen.getByText(/haven't reported/)).toHaveTextContent(
+      "1 haven't reported",
+    );
+    // Several at once: the list stays open as each toggles.
+    await user.click(list.getByRole("option", { name: /^3 yrs left/ }));
+    await user.click(list.getByRole("option", { name: /^4\+ yrs left/ }));
+    expect(window.location.search).toBe("?elig=3&elig=4");
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    await user.keyboard("{Escape}");
+    expect(trigger).toHaveTextContent("3, 4+ yrs");
+
+    // Where the years come from: a tip beside the name, opened by a press so
+    // a tap shows it too.
+    await user.click(
+      sidebar().getByRole("button", { name: "Where eligibility comes from" }),
+    );
+    expect(
+      await screen.findByText(/Not verified with the NCAA/),
+    ).toBeInTheDocument();
+
+    await user.click(
+      screen.getByRole("button", { name: "Remove filter: 3 yrs left" }),
+    );
+    await waitFor(() => expect(rows()).toHaveLength(1));
+    await user.click(
+      screen.getByRole("button", { name: "Remove filter: 4+ yrs left" }),
+    );
+    await waitFor(() => expect(rows()).toHaveLength(6));
+    expect(window.location.search).toBe("");
+  });
+
+  it("puts eligibility in the drawer as a grid with each year's count", async () => {
+    const data = wireData([
+      wireRow({ eventId: 1, recruitmentId: 1, eligibilityYears: 2 }),
+      wireRow({ eventId: 2, recruitmentId: 2, eligibilityYears: 3 }),
+      wireRow({ eventId: 3, recruitmentId: 3 }),
+    ]);
+    const user = userEvent.setup();
+    renderWire(data);
+    await user.click(screen.getByRole("button", { name: "Filters" }));
+    const sheet = within(await screen.findByRole("dialog"));
+    await user.click(sheet.getByRole("button", { name: /^Eligibility left/ }));
+    expect(sheet.getByText(/Not verified with the NCAA/)).toBeInTheDocument();
+    expect(sheet.getByText(/haven't reported/)).toHaveTextContent(
+      "1 haven't reported",
+    );
+    await user.click(
+      sheet.getByRole("button", { name: "2 yrs left: 1 player" }),
+    );
+    expect(window.location.search).toBe("?elig=2");
+    await user.click(sheet.getByRole("button", { name: "Done" }));
+    expect(
+      sheet.getByRole("button", { name: /^Eligibility left/ }),
+    ).toHaveTextContent("2 yrs");
+  });
+
   it("shows an enrolled player without a day: nobody reports one", async () => {
     renderWire(
       wireData([
@@ -946,6 +1024,9 @@ describe("WireView", () => {
       expect(board).not.toHaveTextContent("Still in portal");
       expect(screen.queryByText("Grad transfers")).toBeNull();
       expect(sidebar().queryByRole("group", { name: "Class" })).toBeNull();
+      expect(
+        sidebar().queryByRole("combobox", { name: "Eligibility left" }),
+      ).toBeNull();
       expect(screen.queryByText(/Grad transfer/)).toBeNull();
       expect(screen.getByText("Committed to")).toBeInTheDocument();
       expect(

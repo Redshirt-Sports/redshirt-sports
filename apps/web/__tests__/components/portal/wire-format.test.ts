@@ -3,6 +3,8 @@ import {
   appendWirePage,
   chainCaption,
   EMPTY_FILTERS,
+  eligibilityChip,
+  eligibilityLabel,
   filtersFromSearch,
   filtersToSearch,
   formatClass,
@@ -194,12 +196,13 @@ describe("filters in the URL", () => {
       school: "montana",
       playerClass: "SO",
       gradTransfer: true,
+      eligibility: [2, 4],
       sort: "name" as const,
       page: 3,
     };
     const search = filtersToSearch(filters);
     expect(search).toBe(
-      "?status=committed&q=brooks&division=fcs&school=montana&class=SO&pos=QB&pos=WR&grad=1&sort=name&page=3",
+      "?status=committed&q=brooks&division=fcs&school=montana&class=SO&pos=QB&pos=WR&grad=1&elig=2&elig=4&sort=name&page=3",
     );
     expect(filtersFromSearch(search)).toEqual(filters);
     expect(filtersToSearch(EMPTY_FILTERS)).toBe("");
@@ -208,6 +211,13 @@ describe("filters in the URL", () => {
         `?status=nope&sort=up&page=-2&grad=yes&q=${"x".repeat(200)}`,
       ),
     ).toEqual({ ...EMPTY_FILTERS, q: "x".repeat(120) });
+  });
+
+  it("reads eligibility years sorted, once each, and only real ones", () => {
+    expect(
+      filtersFromSearch("?elig=3&elig=1&elig=3&elig=5&elig=0&elig=two&elig=")
+        .eligibility,
+    ).toEqual([1, 3]);
   });
 
   it("reads the announced tab and caps the page", () => {
@@ -330,5 +340,15 @@ describe("numbers and pages", () => {
     const merged = appendWirePage(first, fakeWirePage(all, "page=2", 2));
     expect(merged.rows.map((row) => row.recruitmentId)).toEqual([10, 9, 8]);
     expect(merged).toMatchObject({ page: 2, total: 5 });
+  });
+});
+
+describe("eligibility", () => {
+  it("names each year, the top one open-ended", () => {
+    expect(eligibilityChip(2)).toBe("2");
+    expect(eligibilityChip(4)).toBe("4+");
+    expect(eligibilityLabel(1)).toBe("1 yr left");
+    expect(eligibilityLabel(3)).toBe("3 yrs left");
+    expect(eligibilityLabel(4)).toBe("4+ yrs left");
   });
 });

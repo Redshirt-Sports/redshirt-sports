@@ -3,9 +3,11 @@ import {
   asc,
   desc,
   eq,
+  gte,
   inArray,
   isNull,
   like,
+  lte,
   or,
   type SQL,
   sql,
@@ -19,9 +21,11 @@ import {
 import {
   EMPTY_WIRE_QUERY,
   type PortalWirePage,
+  WIRE_ELIGIBILITY_YEARS,
   WIRE_PAGE_SIZE,
   type WireConference,
   type WireCounts,
+  type WireEligibilityCounts,
   type WireLevel,
   type WireQuery,
   type WireSchool,
@@ -217,6 +221,16 @@ const schoolIdsByKey = (key: string) =>
     .from(schoolsTable)
     .where(or(eq(schoolsTable.slug, key), eq(schoolsTable.id, key)));
 
+const FEWEST_YEARS = WIRE_ELIGIBILITY_YEARS[0];
+const MOST_YEARS = WIRE_ELIGIBILITY_YEARS.at(-1)!;
+
+/** Players at one of the filter's years; its ends are open. Never an unknown. */
+function eligibilityMatch(years: number) {
+  if (years <= FEWEST_YEARS) return lte(players.eligibilityYears, FEWEST_YEARS);
+  if (years >= MOST_YEARS) return gte(players.eligibilityYears, MOST_YEARS);
+  return eq(players.eligibilityYears, years);
+}
+
 /** Every filter but status, for one sport's cycle. */
 function wireConditions(
   sportId: string,
@@ -236,6 +250,11 @@ function wireConditions(
     conditions.push(eq(players.classAtEntry, query.playerClass));
   }
   if (query.gradTransfer) conditions.push(eq(players.isGradTransfer, true));
+  if (query.eligibility.length) {
+    conditions.push(
+      or(...query.eligibility.map((years) => eligibilityMatch(years)))!,
+    );
+  }
   if (query.level) {
     const ids = levelIdsBySlug(query.level);
     conditions.push(
@@ -309,6 +328,38 @@ async function wireCounts(conditions: SQL[]): Promise<WireCounts> {
 }
 
 /**
+ * The eligibility chips' counts: players per year left, the ends folded into
+ * the first and last chip, under `conditions` (every filter but
+ * eligibility). At most eight rows back.
+ */
+async function wireEligibilityCounts(
+  conditions: SQL[],
+): Promise<WireEligibilityCounts> {
+  const rows = await db
+    .select({
+      years: players.eligibilityYears,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(players)
+    .where(and(...conditions))
+    .groupBy(players.eligibilityYears);
+  const counts: WireEligibilityCounts = {
+    years: WIRE_ELIGIBILITY_YEARS.map(() => 0),
+    unknown: 0,
+  };
+  for (const { years, count } of rows) {
+    if (years === null) {
+      counts.unknown += Number(count);
+      continue;
+    }
+    const chip =
+      Math.min(Math.max(years, FEWEST_YEARS), MOST_YEARS) - FEWEST_YEARS;
+    counts.years[chip]! += Number(count);
+  }
+  return counts;
+}
+
+/**
  * Levels any player this cycle was at, so the division filter offers them
  * whatever page is showing.
  */
@@ -343,9 +394,22 @@ export async function getPublishedWirePage(
   if (!sport) return null;
 
   const conditions = wireConditions(sport.id, kind, cycleYear, query);
-  const [counts, namedLevels] = await Promise.all([
+  const statusCondition = query.status
+    ? [eq(players.statusTab, query.status)]
+    : [];
+  const [counts, namedLevels, eligibility] = await Promise.all([
     wireCounts(conditions),
     cycleLevelIds(sport.id, kind, cycleYear),
+    // Eligibility is a transfer's: every recruit has all of theirs.
+    kind === "transfer"
+      ? wireEligibilityCounts([
+          ...wireConditions(sport.id, kind, cycleYear, {
+            ...query,
+            eligibility: [],
+          }),
+          ...statusCondition,
+        ])
+      : null,
   ]);
   const total = query.status ? counts[query.status] : counts.all;
   const pages = Math.max(1, Math.ceil(total / pageSize));
@@ -357,12 +421,7 @@ export async function getPublishedWirePage(
       : await db
           .select({ rows: players.rows })
           .from(players)
-          .where(
-            and(
-              ...conditions,
-              ...(query.status ? [eq(players.statusTab, query.status)] : []),
-            ),
-          )
+          .where(and(...conditions, ...statusCondition))
           .orderBy(...SORTS[query.sort])
           .limit(pageSize)
           .offset((page - 1) * pageSize);
@@ -394,6 +453,7 @@ export async function getPublishedWirePage(
     levels: levelDictionary(levels),
     conferences,
     counts,
+    eligibility,
     total,
     page,
     pageSize,

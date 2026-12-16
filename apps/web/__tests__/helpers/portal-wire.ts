@@ -157,6 +157,24 @@ export function fakeWirePage(
         a.firstName.localeCompare(b.firstName),
     );
   }
+  // The eligibility counts: every filter but eligibility, status included.
+  // 1 takes a year or less, 4 four or more.
+  const chip = (years: number) => Math.min(Math.max(years, 1), 4);
+  const status = params.get("status");
+  const eligibility = { years: [0, 0, 0, 0], unknown: 0 };
+  for (const row of players) {
+    if (status && tab(row.status) !== status) continue;
+    if (row.eligibilityYears === undefined) eligibility.unknown += 1;
+    else eligibility.years[chip(row.eligibilityYears) - 1]! += 1;
+  }
+  const picked = params.getAll("elig").map(Number);
+  if (picked.length) {
+    players = players.filter(
+      (row) =>
+        row.eligibilityYears !== undefined &&
+        picked.includes(chip(row.eligibilityYears)),
+    );
+  }
   const counts = {
     all: players.length,
     announced: 0,
@@ -165,7 +183,6 @@ export function fakeWirePage(
     withdrawn: 0,
   };
   for (const row of players) counts[tab(row.status)] += 1;
-  const status = params.get("status");
   if (status) players = players.filter((row) => tab(row.status) === status);
   const total = players.length;
   const pages = Math.max(1, Math.ceil(total / pageSize));
@@ -181,7 +198,7 @@ export function fakeWirePage(
     .sort(
       (a, b) => order.indexOf(a.recruitmentId) - order.indexOf(b.recruitmentId),
     );
-  return { ...wireData(rows), counts, total, page, pageSize };
+  return { ...wireData(rows), counts, eligibility, total, page, pageSize };
 }
 
 /** `fetch` answering the tracker's JSON from these rows. */
