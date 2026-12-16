@@ -55,6 +55,7 @@ import {
   type WireSchoolView,
 } from "@/components/portal/wire-format";
 import { RankingsShareButton } from "@/components/rankings/rankings-share-button";
+import { lightOnly } from "@/components/rankings/team-mark";
 import CustomImage from "@/components/sanity-image";
 import { postArchiveKicker } from "@/lib/news-archive";
 
@@ -74,54 +75,43 @@ function Silhouette() {
 }
 
 /**
- * The school's logo in the photo slot. Tablet up it's oversized and runs off
- * the bottom right, cropped by the frame; on a phone's 100px square a crop is
- * unreadable, so the whole logo shows. Two faint diagonal bands sit behind
- * it, in neutral colors so no school's logo clashes with them. The frame's size is fixed, so the logo loading moves nothing.
+ * The school's logo in the photo slot, after ESPN's player header: full color
+ * on a light panel with a slanted right edge. Logos are drawn for white, so
+ * the panel stays light in dark mode too, as the school tiles do. Tablet up
+ * the logo is oversized and cropped, a thin slanted line crosses it, and a
+ * band in the panel's color fades out its right side. On a phone's 100px
+ * square a crop is unreadable, so the whole logo shows. The frame's size is
+ * fixed, so the logo loading moves nothing.
  */
-function SchoolBackdrop({
-  image,
-  name,
-  faded,
-}: {
-  image: unknown;
-  name: string;
-  faded: boolean;
-}) {
+function SchoolBackdrop({ image, name }: { image: unknown; name: string }) {
   return (
-    <>
-      <span
-        className="bg-foreground/[0.05] absolute -inset-y-1/4 left-[30%] w-[26%] rotate-[24deg]"
-        aria-hidden
-      />
-      <span
-        className="bg-foreground/[0.04] absolute -inset-y-1/4 left-[62%] w-[10%] rotate-[24deg]"
-        aria-hidden
-      />
-      <span
-        className={cn(
-          "absolute top-1/2 left-1/2 size-[72%] -translate-x-1/2 -translate-y-1/2 md:top-[8%] md:left-[4%] md:size-[112%] md:translate-x-0 md:translate-y-0",
-          faded && "opacity-40 grayscale",
-        )}
-      >
+    <span className="absolute inset-0 bg-neutral-100 [clip-path:polygon(0_0,100%_0,78%_100%,0_100%)] dark:bg-neutral-200">
+      <span className="absolute top-1/2 left-[42%] size-[76%] -translate-x-1/2 -translate-y-1/2 md:top-[8%] md:left-[-2%] md:size-[104%] md:translate-x-0 md:translate-y-0">
         <CustomImage
-          image={image as Parameters<typeof CustomImage>[0]["image"]}
+          image={lightOnly(image) as Parameters<typeof CustomImage>[0]["image"]}
           width={400}
           height={400}
           mode="contain"
-          logo
-          // Above the fold on every profile, and a lazy logo under a
-          // grayscale filter can go unpainted in Safari.
+          // Above the fold on every profile.
           loading="eager"
-          // Logos are SVGs, which browsers scale up blurry under the
-          // dark-mode edge and the faded grayscale. 768 covers 336px at 2x.
+          // Logos are 200px SVGs; Sanity rasterizes them, and 768 covers the
+          // 312px logo at 2x.
           raster={[192, 384, 768]}
-          sizes="(min-width: 1024px) 336px, (min-width: 768px) 180px, 72px"
+          sizes="(min-width: 1024px) 312px, (min-width: 768px) 166px, 76px"
           className="size-full object-contain"
           alt={`${name} logo`}
         />
       </span>
-    </>
+      {/* The slant matches the panel's edge: 22% across over its height. */}
+      <span
+        className="absolute inset-y-0 left-[60%] hidden w-0.5 -skew-x-[12.4deg] bg-neutral-300 opacity-70 md:block dark:bg-neutral-400"
+        aria-hidden
+      />
+      <span
+        className="absolute inset-y-0 right-[-20%] left-[76%] hidden -skew-x-[12.4deg] bg-neutral-100/90 md:block dark:bg-neutral-200/90"
+        aria-hidden
+      />
+    </span>
   );
 }
 
@@ -381,12 +371,8 @@ function Band({
         ? undefined
         : latest?.origin;
   const headedView = schoolView(data, headed);
-  // The school's logo fills the photo slot. Until a portal player commits it's
-  // the school he's leaving, faded so it doesn't read as where he plays.
+  // The school's logo fills the photo slot.
   const backdropImage = headedView?.school?.image ?? null;
-  const leaving =
-    headed === latest?.origin &&
-    (latest?.status === "announced" || latest?.status === "entered");
   const hometown = playerHometown(doc);
   const facts = headerFacts(sport, latest);
 
@@ -424,7 +410,10 @@ function Band({
               <div className="relative shrink-0 [grid-area:photo]">
                 <div
                   className={cn(
-                    "from-muted to-muted/40 text-muted-foreground/35 relative overflow-hidden rounded-xl bg-gradient-to-b lg:rounded-2xl",
+                    "relative overflow-hidden rounded-xl lg:rounded-2xl",
+                    // The logo's panel draws its own slanted shape.
+                    !backdropImage &&
+                      "from-muted to-muted/40 text-muted-foreground/35 bg-gradient-to-b",
                     HEADSHOT_SIZE,
                   )}
                 >
@@ -432,7 +421,6 @@ function Band({
                     <SchoolBackdrop
                       image={backdropImage}
                       name={headedView.name}
-                      faded={leaving}
                     />
                   ) : (
                     <Silhouette />
