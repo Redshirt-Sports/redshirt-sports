@@ -3,7 +3,7 @@ import {
   type PortalWireData,
   type PortalWirePage,
   type PublishedWireRow,
-  WIRE_ELIGIBILITY_YEARS,
+  WIRE_ELIGIBILITY_RANGE,
   WIRE_SORT_VALUES,
   WIRE_STATUS_TAB_VALUES,
   type WireCounts,
@@ -382,28 +382,42 @@ const MAX_PAGE = 2000;
 /** More positions than this in a link is a script, not a fan. */
 const MAX_POSITIONS = 8;
 
-const ELIGIBILITY_VALUES = new Set<number>(WIRE_ELIGIBILITY_YEARS);
-const MOST_YEARS = WIRE_ELIGIBILITY_YEARS.at(-1)!;
-
-/** A choice's name: "1", "2", "3", "4+" (four or more). */
-export function eligibilityChip(years: number) {
-  return years === MOST_YEARS ? `${years}+` : String(years);
-}
-
 /** Under the eligibility filter: where the numbers come from. */
 export const ELIGIBILITY_NOTE =
   "As reported by players or in public reports. Not verified with the NCAA.";
 
-/** The picker's one line: "All years", "2 yrs", "2, 3 yrs", "1, 4+ yrs". */
+/** The picker's one line: "All years", "1 yr", "2 yrs", "2, 5 yrs". */
 export function eligibilitySummary(years: number[]) {
   if (!years.length) return "All years";
-  const names = years.map(eligibilityChip).join(", ");
-  return `${names} ${years.length === 1 && years[0] === 1 ? "yr" : "yrs"}`;
+  return `${years.join(", ")} ${years.length === 1 && years[0] === 1 ? "yr" : "yrs"}`;
 }
 
-/** "1 yr left", "4+ yrs left": a removable chip's name. */
-export function eligibilityLabel(years: number) {
-  return `${eligibilityChip(years)} ${years === 1 ? "yr" : "yrs"} left`;
+/**
+ * The filter's choices: each year someone in the view reported, fewest first,
+ * plus any picked year no one in the view has now (at 0), so a pick can
+ * always be undone where it was made.
+ */
+export function eligibilityChoices(
+  counts: WireEligibilityCounts,
+  picked: number[],
+) {
+  const shown = new Set(counts.years.map((item) => item.years));
+  return [
+    ...counts.years,
+    ...picked
+      .filter((years) => !shown.has(years))
+      .map((years) => ({ years, players: 0 })),
+  ].sort((a, b) => a.years - b.years);
+}
+
+/** One player's own count, not a filter's bucket: "1 yr", "5 yrs". */
+export function yearCount(years: number) {
+  return `${years} ${years === 1 ? "yr" : "yrs"}`;
+}
+
+/** "1 yr left", "5 yrs left". */
+export function yearsLeft(years: number) {
+  return `${yearCount(years)} left`;
 }
 
 export function filtersFromSearch(
@@ -431,8 +445,15 @@ export function filtersFromSearch(
   }
   filters.gradTransfer = params.get("grad") === "1";
   // `elig=2&elig=3`, sorted and once each, like positions.
-  filters.eligibility = [...new Set(params.getAll("elig").map(Number))]
-    .filter((years) => ELIGIBILITY_VALUES.has(years))
+  filters.eligibility = [
+    ...new Set(params.getAll("elig").filter(Boolean).map(Number)),
+  ]
+    .filter(
+      (years) =>
+        Number.isInteger(years) &&
+        years >= WIRE_ELIGIBILITY_RANGE.min &&
+        years <= WIRE_ELIGIBILITY_RANGE.max,
+    )
     .sort((a, b) => a - b);
   return filters;
 }

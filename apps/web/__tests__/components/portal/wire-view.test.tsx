@@ -344,12 +344,17 @@ describe("WireView", () => {
       wireRow({ eventId: 2, recruitmentId: 2, eligibilityYears: 2 }),
       wireRow({ eventId: 3, recruitmentId: 3, eligibilityYears: 3 }),
       wireRow({ eventId: 4, recruitmentId: 4, eligibilityYears: 3 }),
-      // A medical year: counted under 4+.
+      // A medical year: its own choice, not folded into a "4+".
       wireRow({ eventId: 6, recruitmentId: 6, eligibilityYears: 5 }),
       wireRow({ eventId: 5, recruitmentId: 5 }),
     ]);
     const user = userEvent.setup();
     renderWire(data);
+
+    // Each row shows its own count, a medical year's 5 included.
+    expect(rows()[0]).toHaveTextContent("1 yr left");
+    expect(rows()[4]).toHaveTextContent("5 yrs left");
+    expect(rows()[5]).not.toHaveTextContent("left");
 
     const trigger = sidebar().getByRole("combobox", {
       name: "Eligibility left",
@@ -357,19 +362,20 @@ describe("WireView", () => {
     expect(trigger).toHaveTextContent("All years");
     await user.click(trigger);
     const list = within(await screen.findByRole("listbox"));
+    // Only the years someone reported: no 4, no 0.
     expect(
-      list.getByRole("option", { name: /4\+ yrs left\s*1$/ }),
-    ).toBeVisible();
+      list.getAllByRole("option").map((option) => option.textContent),
+    ).toEqual(["1 yr left1", "2 yrs left1", "3 yrs left2", "5 yrs left1"]);
     expect(screen.getByText(/haven't reported/)).toHaveTextContent(
       "1 haven't reported",
     );
     // Several at once: the list stays open as each toggles.
     await user.click(list.getByRole("option", { name: /^3 yrs left/ }));
-    await user.click(list.getByRole("option", { name: /^4\+ yrs left/ }));
-    expect(window.location.search).toBe("?elig=3&elig=4");
+    await user.click(list.getByRole("option", { name: /^5 yrs left/ }));
+    expect(window.location.search).toBe("?elig=3&elig=5");
     await waitFor(() => expect(rows()).toHaveLength(3));
     await user.keyboard("{Escape}");
-    expect(trigger).toHaveTextContent("3, 4+ yrs");
+    expect(trigger).toHaveTextContent("3, 5 yrs");
 
     // Where the years come from: a tip beside the name, opened by a press so
     // a tap shows it too.
@@ -385,7 +391,7 @@ describe("WireView", () => {
     );
     await waitFor(() => expect(rows()).toHaveLength(1));
     await user.click(
-      screen.getByRole("button", { name: "Remove filter: 4+ yrs left" }),
+      screen.getByRole("button", { name: "Remove filter: 5 yrs left" }),
     );
     await waitFor(() => expect(rows()).toHaveLength(6));
     expect(window.location.search).toBe("");

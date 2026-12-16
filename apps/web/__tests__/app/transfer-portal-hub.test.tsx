@@ -137,6 +137,7 @@ const hub = {
       row: wireRow({
         eventId: 1,
         position: "QB",
+        eligibilityYears: 2,
         status: "committed",
         destination: { schoolId: "boise" },
       }),
@@ -241,6 +242,7 @@ describe("transfer portal hub", () => {
     expect(within(moves).getAllByText("Football")).toHaveLength(3);
     expect(within(moves).getByText("Men's Basketball")).toBeInTheDocument();
     // Read out for screen readers, where the logos say it visually.
+    expect(within(moves).getByText("2 yrs left")).toBeInTheDocument();
     expect(
       within(moves).getByText(", Montana to Boise State University"),
     ).toBeInTheDocument();

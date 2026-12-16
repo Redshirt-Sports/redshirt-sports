@@ -1,6 +1,5 @@
 "use client";
 
-import { WIRE_ELIGIBILITY_YEARS } from "@redshirt-sports/db/portal";
 import {
   Select,
   SelectContent,
@@ -18,9 +17,10 @@ import { Info } from "lucide-react";
 
 import {
   ELIGIBILITY_NOTE,
-  eligibilityLabel,
+  eligibilityChoices,
   eligibilitySummary,
   type WireEligibilityCounts,
+  yearsLeft,
 } from "@/components/portal/wire-format";
 
 const count = (value: number) => value.toLocaleString("en-US");
@@ -46,7 +46,7 @@ export function EligibilityInfo() {
 /**
  * Years of eligibility left, several at once, in one line like the position
  * picker: the trigger sums up the picks ("2, 3 yrs"), and the popup lists
- * each year with how many players report it, then the unreported. Where
+ * each year someone reported with how many did, then the unreported. Where
  * the numbers come from is `EligibilityInfo`, beside the filter's name.
  */
 export function EligibilitySelect({
@@ -76,11 +76,11 @@ export function EligibilitySelect({
         <SelectValue>{eligibilitySummary(value)}</SelectValue>
       </SelectTrigger>
       <SelectContent className="w-64">
-        {WIRE_ELIGIBILITY_YEARS.map((years, index) => (
+        {eligibilityChoices(counts, value).map(({ years, players }) => (
           <SelectItem key={years} value={String(years)}>
-            <span>{eligibilityLabel(years)}</span>
+            <span>{yearsLeft(years)}</span>
             <span className="text-muted-foreground tabular ms-auto text-xs">
-              {count(counts.years[index]!)}
+              {count(players)}
             </span>
           </SelectItem>
         ))}

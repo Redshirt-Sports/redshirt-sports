@@ -87,12 +87,8 @@ export const WIRE_STATUS_TAB_VALUES = [
 ] as const;
 export type WireStatusTab = "" | (typeof WIRE_STATUS_TAB_VALUES)[number];
 
-/**
- * The eligibility filter's choices, in years left. The ends are open: 1 takes
- * in anyone with a year or less, 4 anyone with four or more (a medical or
- * COVID year can make five).
- */
-export const WIRE_ELIGIBILITY_YEARS = [1, 2, 3, 4] as const;
+/** Years of eligibility a player can report: `recruitments` checks 0 to 6. */
+export const WIRE_ELIGIBILITY_RANGE = { min: 0, max: 6 } as const;
 
 /** What a tracker view asks for: its filters, sort, and page. */
 export interface WireQuery {
@@ -108,7 +104,7 @@ export interface WireQuery {
   playerClass: string;
   gradTransfer: boolean;
   /**
-   * Reported years left (`WIRE_ELIGIBILITY_YEARS`); a player at any matches.
+   * Reported years left, exactly; a player at any of them matches.
    * A player who hasn't said matches none.
    */
   eligibility: number[];
@@ -140,11 +136,12 @@ export interface WireCounts {
 
 /**
  * How many players report each year of eligibility left, under every filter
- * but eligibility (status included), for the filter's chips.
+ * but eligibility (status included). Only years someone reported are listed,
+ * so the filter offers what the cycle has, not a fixed range.
  */
 export interface WireEligibilityCounts {
-  /** One per `WIRE_ELIGIBILITY_YEARS`: a year or less, 2, 3, four or more. */
-  years: number[];
+  /** Fewest years first. */
+  years: { years: number; players: number }[];
   /** Players who haven't reported it. */
   unknown: number;
 }

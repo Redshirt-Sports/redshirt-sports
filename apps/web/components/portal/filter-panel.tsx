@@ -145,7 +145,10 @@ function ChoiceGrid({
             <div
               className={cn(
                 "grid gap-1.5",
-                choices.length === 4 ? "grid-cols-4" : "grid-cols-5",
+                // A count under the name needs the room: "1,325" fits a quarter.
+                choices.some((choice) => choice.count)
+                  ? "grid-cols-4"
+                  : "grid-cols-5",
               )}
             >
               {choices.map((choice) => {

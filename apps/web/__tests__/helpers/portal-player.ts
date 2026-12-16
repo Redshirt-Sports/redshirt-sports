@@ -19,6 +19,7 @@ export function recruitment(
     statusAt: "2026-01-05T17:00:00.000Z",
     enteredAt: "2026-01-02T17:00:00.000Z",
     classAtEntry: "RS-JR",
+    eligibilityYears: 2,
     isGradTransfer: false,
     origin: {
       schoolId: "montana",
