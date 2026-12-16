@@ -742,7 +742,7 @@ export function WireView({
       valueLabel: eligibilitySummary(filters.eligibility),
       multiple: true,
       choices: WIRE_ELIGIBILITY_YEARS.map((years, index) => {
-        const players = eligibility.years[index] ?? 0;
+        const players = eligibility.years[index]!;
         return {
           value: String(years),
           label: eligibilityChip(years),

@@ -5,6 +5,7 @@ import {
   EMPTY_FILTERS,
   eligibilityChip,
   eligibilityLabel,
+  eligibilitySummary,
   filtersFromSearch,
   filtersToSearch,
   formatClass,
@@ -350,5 +351,12 @@ describe("eligibility", () => {
     expect(eligibilityLabel(1)).toBe("1 yr left");
     expect(eligibilityLabel(3)).toBe("3 yrs left");
     expect(eligibilityLabel(4)).toBe("4+ yrs left");
+  });
+
+  it("sums up the picks in one line", () => {
+    expect(eligibilitySummary([])).toBe("All years");
+    expect(eligibilitySummary([1])).toBe("1 yr");
+    expect(eligibilitySummary([2])).toBe("2 yrs");
+    expect(eligibilitySummary([1, 4])).toBe("1, 4+ yrs");
   });
 });

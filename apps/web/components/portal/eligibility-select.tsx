@@ -80,7 +80,7 @@ export function EligibilitySelect({
           <SelectItem key={years} value={String(years)}>
             <span>{eligibilityLabel(years)}</span>
             <span className="text-muted-foreground tabular ms-auto text-xs">
-              {count(counts.years[index] ?? 0)}
+              {count(counts.years[index]!)}
             </span>
           </SelectItem>
         ))}

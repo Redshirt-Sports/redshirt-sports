@@ -406,14 +406,18 @@ describe("WireView", () => {
     expect(sheet.getByText(/haven't reported/)).toHaveTextContent(
       "1 haven't reported",
     );
+    // Picked out of order, kept in order.
+    await user.click(
+      sheet.getByRole("button", { name: "3 yrs left: 1 player" }),
+    );
     await user.click(
       sheet.getByRole("button", { name: "2 yrs left: 1 player" }),
     );
-    expect(window.location.search).toBe("?elig=2");
+    expect(window.location.search).toBe("?elig=2&elig=3");
     await user.click(sheet.getByRole("button", { name: "Done" }));
     expect(
       sheet.getByRole("button", { name: /^Eligibility left/ }),
-    ).toHaveTextContent("2 yrs");
+    ).toHaveTextContent("2, 3 yrs");
   });
 
   it("shows an enrolled player without a day: nobody reports one", async () => {
