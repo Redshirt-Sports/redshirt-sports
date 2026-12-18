@@ -400,7 +400,7 @@ describe("player schools and visits pages", () => {
     );
   });
 
-  it("titles each page, and keeps empty or unindexed ones out of search", async () => {
+  it("titles each page, and keeps empty ones out of search", async () => {
     expect(await schoolsMetadata(params("jalen-brooks-100000"))).toMatchObject({
       title: "Jalen Brooks Schools & Offers",
       slug: "/players/jalen-brooks-100000/schools",
@@ -412,15 +412,6 @@ describe("player schools and visits pages", () => {
       description: expect.stringContaining("official, unofficial, and coach"),
     });
 
-    mockPlayer.mockResolvedValue({
-      kind: "player",
-      data: playerData({ doc: playerDoc(), indexable: false }),
-    });
-    expect(
-      (await schoolsMetadata(params("jalen-brooks-100000"))) as {
-        noIndex: boolean;
-      },
-    ).toMatchObject({ noIndex: true });
     mockPlayer.mockResolvedValue(player(playerDoc()));
     expect(await visitsMetadata(params("jalen-brooks-100000"))).toMatchObject({
       noIndex: true,

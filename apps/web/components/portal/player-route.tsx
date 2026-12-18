@@ -100,8 +100,6 @@ export async function playerMetadata(params: PlayerParams): Promise<Metadata> {
     title: playerPageTitle(data.doc, sportsByActivity(data.doc)[0]),
     description: playerPageDescription(data),
     slug: playerPath(data.doc),
-    // Entered-only players stay out of search until they commit somewhere.
-    noIndex: !data.indexable,
   });
 }
 
@@ -190,7 +188,7 @@ export async function playerSubpageMetadata(
         ? `Every school reported to have offered, contacted, or hosted ${name}.`
         : `Every official, unofficial, and coach visit reported for ${name}.`,
     slug: playerSubpagePath(data.doc, page),
-    noIndex: !data.indexable || !subpageHasRows(data, page),
+    noIndex: !subpageHasRows(data, page),
   });
 }
 

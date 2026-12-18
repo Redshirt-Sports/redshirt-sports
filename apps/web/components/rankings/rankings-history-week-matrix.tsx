@@ -1,6 +1,7 @@
 "use client";
 
 import { Input } from "@redshirt-sports/ui/components/input";
+import { ScrollRegion } from "@redshirt-sports/ui/components/scroll-region";
 import {
   Select,
   SelectContent,
@@ -98,9 +99,8 @@ export function RankingsHistoryWeekMatrix({
           </Select>
         </div>
       </div>
-      <div
+      <ScrollRegion
         className="isolate w-full max-w-full overflow-x-auto overflow-y-clip overscroll-x-contain md:max-h-[min(70vh,38rem)] md:overflow-y-auto md:overscroll-contain"
-        role="region"
         aria-label="Week-by-week rankings table, scrollable"
       >
         <table className="w-max border-collapse text-sm">
@@ -181,7 +181,7 @@ export function RankingsHistoryWeekMatrix({
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
       <p className="border-t px-5 py-2.5 text-sm leading-relaxed text-muted-foreground">
         “–” = unranked that week.{" "}
         <span className="text-foreground/80">

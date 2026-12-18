@@ -69,6 +69,8 @@ export function Picker({
     if (resolved !== value) onChange(resolved);
   }
 
+  const shown = selected?.label ?? value ?? placeholder;
+
   return (
     <Combobox
       value={value}
@@ -81,11 +83,12 @@ export function Picker({
     >
       <ComboboxTrigger
         ref={setButton}
-        aria-label={label}
+        // The label replaces the button's text, so it repeats the choice.
+        aria-label={`${label}: ${shown}`}
         className={cn("w-auto font-normal", className)}
       >
         <span className={cn("truncate", !value && "text-muted-foreground")}>
-          {selected?.label ?? value ?? placeholder}
+          {shown}
         </span>
         <IconSelector className="text-muted-foreground" />
       </ComboboxTrigger>

@@ -25,7 +25,7 @@ describe("player sitemap", () => {
     expect(mockPlayers).not.toHaveBeenCalled();
   });
 
-  it("lists every indexable player's page", async () => {
+  it("lists every published player's page", async () => {
     mockPublic.mockReturnValue(true);
     mockPlayers.mockResolvedValue([
       {

@@ -101,6 +101,9 @@ function LeadStory({ post }: { post: HomePost }) {
       <Link
         href={`/${post.slug}`}
         prefetch={false}
+        // The headline is the link that's read out and tabbed to.
+        aria-hidden
+        tabIndex={-1}
         className="relative block aspect-[16/9] overflow-hidden rounded-xl"
       >
         <CustomImage
@@ -135,6 +138,9 @@ function SecondaryStory({ post }: { post: HomePost }) {
       <Link
         href={`/${post.slug}`}
         prefetch={false}
+        // The headline is the link that's read out and tabbed to.
+        aria-hidden
+        tabIndex={-1}
         className="relative block aspect-[16/9] overflow-hidden rounded-lg"
       >
         <CustomImage
@@ -159,18 +165,22 @@ function SecondaryStory({ post }: { post: HomePost }) {
 
 // ---------- The wire ----------
 
-/** "Montana", "Montana → Boise State", or "Montana, returning". */
+/** "Montana to Boise State", or "returning to Montana". */
 function moveSummary(move: HubMove) {
   const { row, wire } = move;
   const from = schoolView(wire, row.origin);
   const to = schoolView(wire, row.destination);
   if (row.status === "withdrawn") {
-    return `, returning to ${from?.name ?? "previous school"}`;
+    return `returning to ${from?.name ?? "previous school"}`;
   }
-  return `, ${from?.name ?? "undisclosed"} to ${to?.name ?? "undecided"}`;
+  return `${from?.name ?? "undisclosed"} to ${to?.name ?? "undecided"}`;
 }
 
-/** One move on the wire: status and date, the player, then the schools. */
+/**
+ * One move on the wire: status and date, the player, then the schools. The
+ * markup is what Safari's Reader rebuilds the list from; see the tracker's
+ * `PlayerRow` for its rules.
+ */
 function WireItem({ move }: { move: HubMove }) {
   const { row, wire } = move;
   const from = schoolView(wire, row.origin);
@@ -179,9 +189,9 @@ function WireItem({ move }: { move: HubMove }) {
   const size = formatSize(row);
   const playerClass = formatClass(row.classAtEntry);
   return (
-    <li className="flex flex-col gap-2 border-b py-3 last:border-0">
-      <div className="flex items-center gap-2">
-        <StatusPill status={row.status} className="h-5 px-2 text-[10px]" />
+    <li className="flex flex-col gap-2 border-b py-3 leading-4 last:border-0">
+      <p className="flex items-center gap-2 leading-normal">
+        <StatusPill status={row.status} className="h-5 px-2 text-[10px]" />{" "}
         {/* Enrolling has no reported day: its stored time only orders it. */}
         {row.type === "enrolled" ? null : (
           <time
@@ -190,13 +200,14 @@ function WireItem({ move }: { move: HubMove }) {
           >
             {formatWireDate(row.occurredAt, true)}
           </time>
-        )}
+        )}{" "}
         <span className="text-muted-foreground ml-auto text-[11px] font-semibold tracking-wide uppercase">
           {portalSportLabel(move.sport)}
         </span>
-      </div>
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
+      </p>
+      {/* The outer rows share any spare height, so the text centers on the logos. */}
+      <header className="grid grid-cols-[minmax(0,1fr)_auto] grid-rows-[1fr_auto_auto_1fr] gap-x-3">
+        <p className="row-start-2 min-w-0">
           <Link
             href={playerPath({ id: row.playerId, slug: row.slug })}
             prefetch={false}
@@ -204,26 +215,29 @@ function WireItem({ move }: { move: HubMove }) {
           >
             {playerName(row)}
           </Link>
-          <div className="text-muted-foreground mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs">
-            {row.position ? (
-              <b className="text-foreground font-semibold">{row.position}</b>
-            ) : null}
-            {size ? <span className="tabular">{size}</span> : null}
-            {playerClass ? <ClassChip code={playerClass} /> : null}
-            {row.eligibilityYears === undefined ? null : (
-              <span className="text-muted-foreground">
-                {yearsLeft(row.eligibilityYears)}
-              </span>
-            )}
-          </div>
-          <span className="sr-only">{moveSummary(move)}</span>
-        </div>
-        <span className="flex shrink-0 items-center gap-1" aria-hidden>
+        </p>
+        <p className="text-muted-foreground row-start-3 mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs">
+          {row.position ? (
+            <b className="text-foreground font-semibold">{row.position}</b>
+          ) : null}{" "}
+          {size ? <span className="tabular">{size}</span> : null}{" "}
+          {playerClass ? <ClassChip code={playerClass} /> : null}{" "}
+          {row.eligibilityYears === undefined ? null : (
+            <span className="text-muted-foreground">
+              {yearsLeft(row.eligibilityYears)}
+            </span>
+          )}
+        </p>
+        <div
+          className="col-start-2 row-span-full flex shrink-0 items-center gap-1"
+          aria-hidden
+        >
           <SchoolMark view={from} faded={!withdrew} className="size-7" />
           <ChevronRight className="text-muted-foreground size-3 shrink-0" />
           <SchoolMark view={withdrew ? from : to} className="size-7" />
-        </span>
-      </div>
+        </div>
+      </header>
+      <p className="sr-only">{moveSummary(move)}</p>
     </li>
   );
 }
@@ -246,8 +260,9 @@ function PortalWire({
       {moves.length ? (
         // Phones and laptops show the newest five; the wide left rail, all.
         // As a rail, phones and laptops show the newest five; the wide left
-        // rail shows all. Featured, every move, two to a row.
-        <ul
+        // rail shows all. Featured, every move, two to a row. An `ol`, since
+        // Reader deletes the first `ul` it finds a `time` in.
+        <ol
           className={
             featured
               ? "sm:grid sm:grid-cols-2 sm:gap-x-8"
@@ -260,7 +275,7 @@ function PortalWire({
               move={move}
             />
           ))}
-        </ul>
+        </ol>
       ) : (
         <p className="text-muted-foreground py-3 text-sm">
           No moves reported yet this cycle.
@@ -314,7 +329,7 @@ function TrackerPlayer({ move, rank }: { move: HubMove; rank: number }) {
         <span className="text-muted-foreground text-xs">
           {row.position ?? "—"}
         </span>
-        <span className="sr-only">{moveSummary(move)}</span>
+        <span className="sr-only">, {moveSummary(move)}</span>
       </div>
       <span className="flex shrink-0 items-center gap-1" aria-hidden>
         <SchoolMark view={from} faded={!withdrew} className="size-6" />
@@ -532,9 +547,9 @@ export async function PortalHub({
                   showLead={false}
                 />
                 {totalPages > 1 ? (
-                  <nav aria-label="Pagination" className="pt-6">
+                  <div className="pt-6">
                     <PaginationControls totalPosts={totalPosts} />
-                  </nav>
+                  </div>
                 ) : null}
               </div>
             </section>

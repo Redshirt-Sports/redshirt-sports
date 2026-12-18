@@ -64,7 +64,7 @@ export const WIRE_STATUS_LABELS: Record<PublishedWireRow["status"], string> = {
 /** Status pills: amber announced, green entered, blue headed somewhere, gray withdrawn. */
 export const WIRE_STATUS_CLASSES: Record<PublishedWireRow["status"], string> = {
   announced:
-    "border-amber-500/30 bg-amber-500/12 text-amber-700 dark:text-amber-400",
+    "border-amber-500/30 bg-amber-500/12 text-amber-800 dark:text-amber-400",
   entered: "border-up/25 bg-up/12 text-up",
   committed: "border-new/25 bg-new/12 text-new",
   signed: "border-new/25 bg-new/12 text-new",

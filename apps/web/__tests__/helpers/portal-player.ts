@@ -86,7 +86,6 @@ export function playerData(
   const { schools, levels, conferences } = wireData([]);
   return {
     doc: playerDoc(),
-    indexable: true,
     publishedAt: "2026-01-06T00:00:00.000Z",
     schools,
     levels,

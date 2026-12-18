@@ -659,9 +659,6 @@ describe("RatingsAccuracy", () => {
 describe("RatingsSkeleton", () => {
   it("announces loading", () => {
     render(<RatingsSkeleton />);
-    expect(screen.getByLabelText("Loading ratings")).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
+    expect(screen.getByRole("status")).toHaveTextContent("Loading ratings…");
   });
 });

@@ -58,6 +58,9 @@ function CoverageLead({ post }: { post: HomePost }) {
       <Link
         href={`/${post.slug}`}
         prefetch={false}
+        // The headline is the link that's read out and tabbed to.
+        aria-hidden
+        tabIndex={-1}
         className="relative block aspect-[16/9] overflow-hidden rounded-lg"
       >
         <CustomImage
@@ -159,7 +162,14 @@ export function HomePageContent({
       </h1>
       <section className="grid gap-6 pt-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:gap-8">
         <article className="group min-w-0">
-          <Link href={`/${lead.slug}`} prefetch={false} className="block">
+          <Link
+            href={`/${lead.slug}`}
+            prefetch={false}
+            // The headline is the link that's read out and tabbed to.
+            aria-hidden
+            tabIndex={-1}
+            className="block"
+          >
             <div className="relative aspect-[16/9] overflow-hidden rounded-xl lg:aspect-[2/1]">
               <CustomImage
                 image={lead.image as Parameters<typeof CustomImage>[0]["image"]}

@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
+    "test:a11y": "playwright test e2e/accessibility.spec.ts",
     "test:instant": "playwright test e2e/home-shell.instant.spec.ts",
     "test:layout-shift": "playwright test e2e/layout-shift.instant.spec.ts"
   },
@@ -58,6 +59,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@next/playwright": "16.4.6",
     "@playwright/test": "1.65.1",
     "@redshirt-sports/typescript-config": "workspace:*",
@@ -69,6 +71,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "@vitest/coverage-v8": "^5.1.2",
+    "axe-core": "^4.14.1",
     "babel-plugin-react-compiler": "1.0.0",
     "happy-dom": "^21.0.4",
     "postcss": "^8.5.34",

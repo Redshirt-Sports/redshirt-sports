@@ -227,7 +227,7 @@ function GameRow({
             <p className="text-muted-foreground text-xs">{game.siteLabel}</p>
           ) : null}
           {game.tieIns.length > 0 ? (
-            <p className="text-muted-foreground/80 text-xs">
+            <p className="text-muted-foreground text-xs">
               {game.tieIns.join(" vs. ")}
             </p>
           ) : null}

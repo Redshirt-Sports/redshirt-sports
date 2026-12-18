@@ -150,30 +150,32 @@ export function HighSchoolList({
         </Button>
       </form>
 
-      <form role="search" className="flex gap-2" onSubmit={submitSearch}>
-        <Input
-          aria-label="Search high schools"
-          placeholder="Search by name or city"
-          className="w-72"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <Button type="submit" variant="outline">
-          Search
-        </Button>
-        {query ? (
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={() => {
-              setSearch("");
-              router.push(`${base}/high-schools`);
-            }}
-          >
-            Clear
+      <search>
+        <form className="flex gap-2" onSubmit={submitSearch}>
+          <Input
+            aria-label="Search high schools"
+            placeholder="Search by name or city"
+            className="w-72"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <Button type="submit" variant="outline">
+            Search
           </Button>
-        ) : null}
-      </form>
+          {query ? (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                setSearch("");
+                router.push(`${base}/high-schools`);
+              }}
+            >
+              Clear
+            </Button>
+          ) : null}
+        </form>
+      </search>
 
       {schools.length === 0 ? (
         <p className="text-muted-foreground text-sm">

@@ -142,7 +142,7 @@ export function DateTimeField({
 }) {
   const id = useId();
   return (
-    <div role="group" aria-labelledby={id} className="flex flex-col gap-1.5">
+    <fieldset aria-labelledby={id} className="flex min-w-0 flex-col gap-1.5">
       <span id={id} className="text-sm leading-none font-medium">
         {label}
       </span>
@@ -154,7 +154,7 @@ export function DateTimeField({
         timeLabel={`${label} time`}
         clearable={false}
       />
-    </div>
+    </fieldset>
   );
 }
 
@@ -170,7 +170,7 @@ export function DateField({
 }) {
   const id = useId();
   return (
-    <div role="group" aria-labelledby={id} className="flex flex-col gap-1.5">
+    <fieldset aria-labelledby={id} className="flex min-w-0 flex-col gap-1.5">
       <span id={id} className="text-sm leading-none font-medium">
         {label}
       </span>
@@ -179,7 +179,7 @@ export function DateField({
         onChange={(next) => onChange(next ?? "")}
         label={label}
       />
-    </div>
+    </fieldset>
   );
 }
 

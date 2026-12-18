@@ -68,6 +68,8 @@ export function PlayoffBracket({
               shortName={team.shortName}
               abbreviation={team.abbreviation}
               name={team.name}
+              // The name is right beside it, so the logo stays silent.
+              schoolLabel=""
               size="xs"
               eager={plain}
             />

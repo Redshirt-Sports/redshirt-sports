@@ -1,9 +1,10 @@
 "use client";
 
+import { ScrollRegion } from "@redshirt-sports/ui/components/scroll-region";
 import { cn } from "@redshirt-sports/ui/lib/utils";
 import { useEffect, useRef } from "react";
 
-type Props = React.HTMLAttributes<HTMLDivElement> & {
+type Props = React.ComponentProps<typeof ScrollRegion> & {
   group: string;
 };
 
@@ -22,7 +23,7 @@ function getGroup(id: string) {
 }
 
 export function SyncedScroll({ group, className, children, ...rest }: Props) {
-  const ref = useRef<HTMLDivElement | null>(null);
+  const ref = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const el = ref.current!;
@@ -79,7 +80,7 @@ export function SyncedScroll({ group, className, children, ...rest }: Props) {
   }, [group]);
 
   return (
-    <div
+    <ScrollRegion
       ref={ref}
       className={cn(
         "overflow-x-auto overflow-y-clip overscroll-x-contain",
@@ -88,6 +89,6 @@ export function SyncedScroll({ group, className, children, ...rest }: Props) {
       {...rest}
     >
       {children}
-    </div>
+    </ScrollRegion>
   );
 }

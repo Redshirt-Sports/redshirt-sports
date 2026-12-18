@@ -72,7 +72,7 @@ export function PositionCombobox({
     >
       <ComboboxTrigger
         ref={setButton}
-        aria-label="Positions"
+        aria-label={`Positions: ${summary}`}
         className={cn("font-normal", className)}
       >
         <span className="truncate">{summary}</span>

@@ -19,8 +19,11 @@ export default function GlobalError({
     // global-error must include html and body tags
     <html lang="en-US">
       <body>
-        <h2>Something went wrong!</h2>
-        <Button onClick={() => retry()}>Try again</Button>
+        <title>Something went wrong</title>
+        <main>
+          <h1>Something went wrong!</h1>
+          <Button onClick={() => retry()}>Try again</Button>
+        </main>
       </body>
     </html>
   );

@@ -51,7 +51,7 @@ export default function VoterBreakdownMobile({
               <SyncedScroll
                 group="mobile-ballots"
                 className="px-3"
-                aria-label="Voter ballot horizontal scroller"
+                aria-label={`${voter.name}'s ballot`}
               >
                 <div className="flex snap-x snap-mandatory items-center gap-3">
                   {Array.from({ length: 25 }, (_, i) => i + 1).map((rank) => {
@@ -60,9 +60,9 @@ export default function VoterBreakdownMobile({
                       <div
                         key={vote?._id ?? `rank-${rank}`}
                         className="flex shrink-0 snap-start flex-col items-center gap-1"
-                        aria-label={`Rank ${rank}${vote ? `: ${vote.shortName ?? vote.name}` : ""}`}
                       >
                         <div className="text-muted-foreground text-sm leading-none">
+                          <span className="sr-only">Rank </span>
                           {rank}
                         </div>
                         {vote ? (

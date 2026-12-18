@@ -887,7 +887,7 @@ function AskForFilm({ name, href }: { name: string; href: string }) {
       <Link
         href={href}
         prefetch={false}
-        className="text-primary font-semibold hover:underline"
+        className="text-primary font-semibold underline underline-offset-2"
       >
         Suggest a link
       </Link>

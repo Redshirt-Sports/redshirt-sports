@@ -20,6 +20,7 @@ import {
 } from "@redshirt-sports/ui/components/combobox";
 import { Input } from "@redshirt-sports/ui/components/input";
 import { Label } from "@redshirt-sports/ui/components/label";
+import { ScrollRegion } from "@redshirt-sports/ui/components/scroll-region";
 import {
   SegmentedControl,
   SegmentedControlItem,
@@ -479,14 +480,7 @@ export function BallotsMatrixPanel({
             )}
           </p>
         ) : null}
-        <div
-          className="relative w-full min-w-0 max-w-full overflow-x-auto overflow-y-clip overscroll-x-contain pe-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          // Without voter cells, keyboard users need a tab stop to scroll this
-          // region; with them, the grid's cell is that stop.
-          tabIndex={showGrid ? undefined : 0}
-          aria-label={showGrid ? undefined : "Ballot matrix"}
-          role={showGrid ? undefined : "region"}
-        >
+        <MatrixScroller grid={showGrid}>
           <MatrixTable
             grid={showGrid}
             rows={gridRows.length}
@@ -685,7 +679,7 @@ export function BallotsMatrixPanel({
               ))}
             </tbody>
           </MatrixTable>
-        </div>
+        </MatrixScroller>
       </div>
 
       <div className="flex flex-wrap items-center gap-4 border-t px-1 py-2.5 text-sm text-muted-foreground">
@@ -745,6 +739,28 @@ function StatCard({
       </div>
       <div className="text-sm text-muted-foreground">{detail}</div>
     </div>
+  );
+}
+
+/**
+ * Without voter cells, keyboard users need a tab stop to scroll the table;
+ * with them, the grid's cell is that stop.
+ */
+function MatrixScroller({
+  grid,
+  children,
+}: {
+  grid: boolean;
+  children: ReactNode;
+}) {
+  const className =
+    "relative w-full min-w-0 max-w-full overflow-x-auto overflow-y-clip overscroll-x-contain pe-3";
+  return grid ? (
+    <div className={className}>{children}</div>
+  ) : (
+    <ScrollRegion aria-label="Ballot matrix" className={className}>
+      {children}
+    </ScrollRegion>
   );
 }
 

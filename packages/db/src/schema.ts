@@ -2226,6 +2226,10 @@ export const publishedPlayersTable = pgTable(
       .primaryKey()
       .references(() => playersTable.id, { onDelete: "cascade" }),
     slug: text("slug").notNull(),
+    /**
+     * Unused: every published player is open to search engines. Kept so the
+     * deploy before this one keeps working; drop it in a later migration.
+     */
     indexable: boolean("indexable").notNull().default(false),
     /** Set for a merged player: the URL redirects to this one. */
     redirectToPlayerId: bigint("redirect_to_player_id", {

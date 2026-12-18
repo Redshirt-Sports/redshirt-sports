@@ -144,11 +144,13 @@ function DayPopover({
   triggerProps,
 }: DayPopoverProps) {
   const [open, setOpen] = useState(false);
+  const shown = day ? dayLabel(day) : "Pick a date";
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
         {...triggerProps}
-        aria-label={label}
+        // The label replaces the button's text, so it repeats the date.
+        aria-label={`${label}: ${shown}`}
         disabled={disabled}
         className={cn(
           buttonVariants({ variant: "outline" }),
@@ -157,7 +159,7 @@ function DayPopover({
           "aria-invalid:border-destructive",
         )}
       >
-        {day ? dayLabel(day) : "Pick a date"}
+        {shown}
         <ChevronDownIcon aria-hidden="true" />
       </PopoverTrigger>
       <PopoverContent className="w-auto overflow-hidden p-0" align="start">
