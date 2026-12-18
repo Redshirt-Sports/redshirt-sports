@@ -40,6 +40,7 @@ export function SchoolCombobox({
   // it opens, so it waits for a tap. Read on open: the server can't know.
   const [touch, setTouch] = useState(false);
   const selected = options.find((option) => option.key === value);
+  const summary = selected?.name ?? (value ? "Selected school" : "All schools");
 
   return (
     <Combobox
@@ -58,12 +59,10 @@ export function SchoolCombobox({
     >
       <ComboboxTrigger
         ref={setButton}
-        aria-label="School"
+        aria-label={`School: ${summary}`}
         className={cn("w-auto font-normal", className)}
       >
-        <span className="truncate">
-          {selected?.name ?? (value ? "Selected school" : "All schools")}
-        </span>
+        <span className="truncate">{summary}</span>
         <ChevronsUpDown className="opacity-50" aria-hidden />
       </ComboboxTrigger>
       <ComboboxContent anchor={button} className="w-64">

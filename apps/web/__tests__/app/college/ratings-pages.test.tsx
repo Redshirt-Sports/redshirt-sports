@@ -151,7 +151,7 @@ describe("ratings pages", () => {
 
   it("announces the loading state", () => {
     render(<Loading />);
-    expect(screen.getByLabelText("Loading ratings")).toBeInTheDocument();
+    expect(screen.getByText("Loading ratings…")).toBeInTheDocument();
   });
 
   it("latest page: canonical metadata and the parsed sort", async () => {

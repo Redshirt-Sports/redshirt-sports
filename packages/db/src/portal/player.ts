@@ -7,8 +7,6 @@ import type { WireConference, WireLevel, WireSchool } from "./wire";
  */
 export interface PortalPlayerData {
   doc: PublishedPlayerDoc;
-  /** False until the player has committed somewhere: the page is `noindex`. */
-  indexable: boolean;
   publishedAt: string;
   schools: Record<string, WireSchool>;
   levels: Record<string, WireLevel>;

@@ -118,10 +118,9 @@ export function EligibleTeams({
         />
       </div>
       {conferences.length > 1 ? (
-        <div
-          role="group"
+        <fieldset
           aria-label="Conference"
-          className="flex shrink-0 flex-wrap gap-1.5"
+          className="flex min-w-0 shrink-0 flex-wrap gap-1.5"
         >
           {[null, ...chips].map((name) => (
             <button
@@ -162,7 +161,7 @@ export function EligibleTeams({
               </MenuContent>
             </Menu>
           ) : null}
-        </div>
+        </fieldset>
       ) : null}
       {full ? (
         <p className="shrink-0 rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">

@@ -17,6 +17,7 @@ function TeamLogoBase({
       image={vote.image}
       width={size}
       height={size}
+      alt={vote.shortName ?? vote.name}
       loading="lazy"
       className="size-10 shrink-0 rounded-sm object-contain"
     />

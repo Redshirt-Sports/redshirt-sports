@@ -173,9 +173,9 @@ export async function cachedRenderNewsArchivePage(
 
   const pagination =
     totalPages > 1 ? (
-      <nav aria-label="Pagination" className="pt-6">
+      <div className="pt-6">
         <PaginationControls totalPosts={news.totalPosts ?? news.posts.length} />
-      </nav>
+      </div>
     ) : null;
 
   const river = (

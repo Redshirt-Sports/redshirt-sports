@@ -184,7 +184,6 @@ describe("pushPortal", () => {
     const published = await publishedPlayer(player.id);
     expect(published).toMatchObject({
       slug: "jalen-brooks",
-      indexable: true,
       redirectToPlayerId: null,
       pushId: result!.pushId,
     });
@@ -286,17 +285,6 @@ describe("pushPortal", () => {
       ...(await wireRows(player.id)).map((row) => row.row),
     ]);
     expect(text).not.toMatch(/source|private|example\.com|coach/i);
-  });
-
-  it("keeps entered-only players out of search until they commit", async () => {
-    const player = await newPlayer();
-    const { recruitment } = await enter(player.id);
-    await pushPortal({ trigger: "admin" });
-    expect((await publishedPlayer(player.id))!.indexable).toBe(false);
-
-    await move(recruitment.id, "committed", 5, school.boiseState);
-    await pushPortal({ trigger: "admin" });
-    expect((await publishedPlayer(player.id))!.indexable).toBe(true);
   });
 
   it("publishes only what was pushed, and only the players that changed", async () => {
@@ -596,7 +584,6 @@ describe("pushPortal", () => {
     const published = await publishedPlayer(loser.id);
     expect(published).toMatchObject({
       redirectToPlayerId: survivor.id,
-      indexable: false,
     });
     expect(publishedRedirectDocSchema.parse(published!.doc)).toEqual({
       v: 1,

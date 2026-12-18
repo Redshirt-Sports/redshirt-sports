@@ -9,7 +9,7 @@ import {
 } from "@/lib/portal-data";
 
 /**
- * Every player search engines may list: committed somewhere, not merged away.
+ * Every published player, committed or not, except those merged away.
  * Empty while the portal is hidden. One file holds 50,000 URLs; split with
  * `generateSitemaps` before the index gets near that.
  */

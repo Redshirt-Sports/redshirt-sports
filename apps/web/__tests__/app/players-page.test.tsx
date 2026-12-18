@@ -101,6 +101,7 @@ vi.mock("next/link", () => ({
 
 import PlayerPage, { generateMetadata } from "@/app/players/[slugId]/page";
 import { PlayerProfileSkeleton } from "@/components/portal/player-profile";
+import { accessibilityIssues } from "../helpers/axe";
 
 const params = (slugId: string) => ({ params: Promise.resolve({ slugId }) });
 
@@ -189,17 +190,12 @@ describe("player profile page", () => {
     expect(await generateMetadata(params("jalen-brooks-100000"))).toEqual({});
   });
 
-  it("titles and canonicalizes the page; noindex until they commit", async () => {
+  it("titles and canonicalizes the page, open to search", async () => {
     expect(await generateMetadata(params("jalen-brooks-100000"))).toEqual({
       title: "Jalen Brooks College Football Transfer Portal Profile",
       description: expect.stringContaining("committed to Boise State"),
       slug: "/players/jalen-brooks-100000",
-      noIndex: false,
     });
-    mockPlayer.mockResolvedValueOnce(player(playerData({ indexable: false })));
-    expect(await generateMetadata(params("jalen-brooks-100000"))).toMatchObject(
-      { noIndex: true },
-    );
   });
 
   it("shows the header: name, position, facts, and the move", async () => {
@@ -276,6 +272,7 @@ describe("player profile page", () => {
 
   it("shows journey, offers, and the sidebar, without repeating the move card", async () => {
     const { container } = render(await content("jalen-brooks-100000"));
+    expect(await accessibilityIssues(document.body)).toEqual([]);
     expect(screen.queryByRole("heading", { name: "Portal status" })).toBeNull();
     // Eligibility is a header fact, not a status card of its own.
     expect(screen.getAllByText("Eligibility")).toHaveLength(1);

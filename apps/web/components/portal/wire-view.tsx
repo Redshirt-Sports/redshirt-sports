@@ -149,6 +149,14 @@ function Legend({ kind }: { kind: TrackerKind }) {
   );
 }
 
+/**
+ * One player. Safari's Reader rebuilds the list from this markup, so a row
+ * says everything in text and wraps it in `header` and `p`: Reader throws away
+ * a `div` that is mostly a link, which is what a player's name is. It also
+ * skips a list whose rows average under four lines of the first row's own line
+ * height, hence `leading-4` here and `leading-normal` back on the date. The
+ * `{" "}`s keep facts that a flex gap separates from running together in it.
+ */
 function PlayerRow({
   data,
   player,
@@ -180,67 +188,71 @@ function PlayerRow({
         ...(withdrew
           ? [`returning to ${from?.name ?? "their school"}`]
           : [from?.name ?? "unknown", to?.name ?? "undecided"]),
-      ].join(" → ")}`;
+      ].join(" to ")}`;
 
   return (
     <li
       className={cn(
         PORTAL_GRID,
-        "bg-card hover:bg-muted/40 rounded-xl border px-4 py-3 shadow-xs transition-colors",
+        "bg-card hover:bg-muted/40 rounded-xl border px-4 py-3 leading-4 shadow-xs transition-colors",
         caption && "pb-6",
       )}
     >
-      <div className="flex min-w-0 items-center gap-3 [grid-area:player]">
+      {/* The outer rows share any spare height, so the text centers on the avatar. */}
+      <header className="grid min-w-0 grid-cols-[auto_minmax(0,max-content)_1fr] grid-rows-[1fr_auto_auto_auto_1fr] [grid-area:player]">
         <img
           src="/images/player-avatar.svg"
           alt=""
           width={40}
           height={40}
-          className="size-10 shrink-0 rounded-full"
+          className="row-span-full mr-3 size-10 self-center rounded-full"
         />
-        <div className="min-w-0">
-          <div className="flex min-w-0 items-center gap-1.5">
-            <Link
-              href={playerPath({ id: row.playerId, slug: row.slug })}
-              className="font-display text-primary truncate text-lg leading-tight font-bold hover:underline"
-              prefetch={false}
-            >
-              {playerName(row)}
-            </Link>
-            {row.isGradTransfer ? <GradCap /> : null}
+        <p className="col-start-2 row-start-2 flex min-w-0 items-center">
+          <Link
+            href={playerPath({ id: row.playerId, slug: row.slug })}
+            className="font-display text-primary truncate text-lg leading-tight font-bold hover:underline"
+            prefetch={false}
+          >
+            {playerName(row)}
+          </Link>
+        </p>
+        {/* Beside the `p`: its tooltip is a `div`, which a `p` can't hold. */}
+        {row.isGradTransfer ? (
+          <div className="col-start-3 row-start-2 ml-1.5 flex items-center">
+            <GradCap />
           </div>
-          {origin ? (
-            <div className="text-muted-foreground truncate text-sm">
-              {origin}
-            </div>
-          ) : null}
-          {row.position ||
-          size ||
-          playerClass ||
-          row.eligibilityYears !== undefined ? (
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm">
-              {row.position ? (
-                <b className="font-semibold @min-[40rem]/portal:hidden">
-                  {row.position}
-                </b>
-              ) : null}
-              {size ? <span className="tabular">{size}</span> : null}
-              {playerClass ? <ClassChip code={playerClass} /> : null}
-              {row.eligibilityYears === undefined ? null : (
-                <span className="text-muted-foreground">
-                  {yearsLeft(row.eligibilityYears)}
-                </span>
-              )}
-            </div>
-          ) : null}
-        </div>
-      </div>
+        ) : null}
+        {origin ? (
+          <p className="text-muted-foreground col-span-2 col-start-2 row-start-3 truncate text-sm">
+            {origin}
+          </p>
+        ) : null}
+        {row.position ||
+        size ||
+        playerClass ||
+        row.eligibilityYears !== undefined ? (
+          <p className="col-span-2 col-start-2 row-start-4 mt-0.5 flex flex-wrap items-center gap-x-1.5 text-sm">
+            {row.position ? (
+              <b className="font-semibold @min-[40rem]/portal:hidden">
+                {row.position}
+              </b>
+            ) : null}{" "}
+            {size ? <span className="tabular">{size}</span> : null}{" "}
+            {playerClass ? <ClassChip code={playerClass} /> : null}{" "}
+            {row.eligibilityYears === undefined ? null : (
+              <span className="text-muted-foreground">
+                {yearsLeft(row.eligibilityYears)}
+              </span>
+            )}
+          </p>
+        ) : null}
+      </header>
 
-      <div className="font-display hidden text-base font-bold [grid-area:pos] @min-[40rem]/portal:block">
+      <p className="font-display hidden text-base font-bold [grid-area:pos] @min-[40rem]/portal:block">
         {row.position ?? "—"}
-      </div>
+      </p>
 
-      <div className="grid justify-items-end gap-1 [grid-area:status] @min-[40rem]/portal:justify-items-start">
+      <p className="grid justify-items-end gap-1 [grid-area:status] @min-[40rem]/portal:justify-items-start">
         <span
           className={cn(
             "inline-flex h-6 items-center rounded-md border px-2 text-xs font-semibold",
@@ -248,10 +260,10 @@ function PlayerRow({
           )}
         >
           {TRACKER_COPY[kind].statusLabels[row.status]}
-        </span>
+        </span>{" "}
         {/* Enrolling has no reported day: its stored time only orders it. */}
         {row.type === "enrolled" ? null : (
-          <span className="text-muted-foreground tabular text-[11px]">
+          <span className="text-muted-foreground tabular text-[11px] leading-normal">
             <span className="@min-[40rem]/portal:hidden">
               {formatWireDate(row.occurredAt, true)}
             </span>
@@ -260,13 +272,13 @@ function PlayerRow({
             </span>
           </span>
         )}
-      </div>
+      </p>
 
       <div className="min-w-0 [grid-area:chain]">
+        <p className="sr-only">{path}</p>
         <div
           className="flex flex-wrap items-center gap-x-2 gap-y-2"
-          role="img"
-          aria-label={path}
+          aria-hidden
         >
           {earlier.map((view, index) => (
             // A player can be at one school twice, so the index keeps keys unique.

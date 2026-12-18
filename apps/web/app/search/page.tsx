@@ -214,31 +214,29 @@ async function renderSearchPage({
         <h1 className="font-bold text-3xl tracking-tight sm:text-4xl">
           Search
         </h1>
-        <form
-          action="/search"
-          role="search"
-          className="mt-6 flex max-w-2xl gap-2"
-        >
-          <div className="relative flex-1">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              type="search"
-              name="q"
-              defaultValue={term}
-              maxLength={MAX_SEARCH_LENGTH}
-              aria-label="Search Redshirt Sports"
-              placeholder="Teams, players, writers, stories…"
-              className="pl-9"
-            />
-          </div>
-          {sort === "newest" ? (
-            <input type="hidden" name="sort" value="newest" />
-          ) : null}
-          <Button type="submit">Search</Button>
-        </form>
+        <search>
+          <form action="/search" className="mt-6 flex max-w-2xl gap-2">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                type="search"
+                name="q"
+                defaultValue={term}
+                maxLength={MAX_SEARCH_LENGTH}
+                aria-label="Search Redshirt Sports"
+                placeholder="Teams, players, writers, stories…"
+                className="pl-9"
+              />
+            </div>
+            {sort === "newest" ? (
+              <input type="hidden" name="sort" value="newest" />
+            ) : null}
+            <Button type="submit">Search</Button>
+          </form>
+        </search>
       </section>
 
       <section className="container pb-12 sm:pb-16 lg:pb-20 xl:pb-24">

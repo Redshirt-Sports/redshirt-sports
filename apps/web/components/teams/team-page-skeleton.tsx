@@ -3,12 +3,8 @@ import { Skeleton } from "@redshirt-sports/ui/components/skeleton";
 /** Placeholder while a team hub streams in (a team not prerendered at build). */
 export function TeamPageSkeleton() {
   return (
-    <div
-      className="mx-auto max-w-site px-4 py-6 lg:px-6"
-      aria-busy="true"
-      aria-labelledby="team-loading-heading"
-    >
-      <span className="sr-only" id="team-loading-heading" role="status">
+    <div className="mx-auto max-w-site px-4 py-6 lg:px-6" aria-busy="true">
+      <span className="sr-only" role="status">
         Loading team…
       </span>
       <div className="flex items-center gap-5">

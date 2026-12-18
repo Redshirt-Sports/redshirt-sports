@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import { SchoolMark } from "@/components/portal/marks";
+import { ClassChip, SchoolMark } from "@/components/portal/marks";
 
 vi.mock("@/components/rankings/team-mark", () => ({
   TeamMark: (props: { shortName: string; name: string; size: string }) => (
@@ -83,5 +83,19 @@ describe("SchoolMark", () => {
     expect(container).toHaveTextContent("CARR");
     rerender(<SchoolMark view={null} />);
     expect(screen.getByTitle("Undecided")).toHaveTextContent("?");
+  });
+});
+
+describe("ClassChip", () => {
+  it("shows the short class and reads out the long one", () => {
+    render(<ClassChip code="R-Jr" />);
+    expect(
+      screen.getByRole("img", { name: "Redshirt Junior" }),
+    ).toHaveTextContent("R-Jr");
+  });
+
+  it("reads out a class it doesn't know as written", () => {
+    render(<ClassChip code="5th" />);
+    expect(screen.getByRole("img", { name: "5th" })).toBeInTheDocument();
   });
 });

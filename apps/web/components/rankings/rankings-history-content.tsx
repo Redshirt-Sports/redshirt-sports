@@ -1,5 +1,7 @@
 "use client";
 
+import { ScrollRegion } from "@redshirt-sports/ui/components/scroll-region";
+
 import { RankingsHistoryWeekMatrix } from "@/components/rankings/rankings-history-week-matrix";
 import type { PollHistorySeason } from "@/lib/poll-history-data";
 
@@ -49,7 +51,10 @@ export function RankingsHistoryContent({
             Who held the top spot ({activeSeason.year})
           </p>
         </div>
-        <div className="max-h-[min(70vh,28rem)] overflow-y-auto px-5 pb-5 pt-3">
+        <ScrollRegion
+          aria-label="Weeks at No. 1"
+          className="max-h-[min(70vh,28rem)] overflow-y-auto px-5 pb-5 pt-3"
+        >
           {leaders.length > 0 ? (
             <p className="mb-3 text-sm text-muted-foreground">
               {leaders
@@ -76,7 +81,7 @@ export function RankingsHistoryContent({
               </li>
             ))}
           </ul>
-        </div>
+        </ScrollRegion>
       </aside>
     </div>
   );

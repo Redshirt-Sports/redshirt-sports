@@ -153,12 +153,16 @@ function ChoiceGrid({
             >
               {choices.map((choice) => {
                 const picked = field.value.includes(choice.value);
+                // Starts with what's shown, so saying "WR" still finds it.
+                const spoken = choice.hint?.startsWith(choice.label)
+                  ? choice.hint
+                  : choice.hint && `${choice.label}, ${choice.hint}`;
                 return (
                   <button
                     key={choice.value}
                     type="button"
                     aria-pressed={picked}
-                    aria-label={choice.hint}
+                    aria-label={spoken}
                     title={choice.hint}
                     onClick={() => toggle(choice.value)}
                     className={cn(

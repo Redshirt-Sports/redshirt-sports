@@ -68,7 +68,7 @@ export function RankingsWeekChromeClient({
           <Link
             href={shell.methodologyHref}
             prefetch={false}
-            className="text-primary underline-offset-2 hover:underline"
+            className="text-primary underline underline-offset-2"
           >
             Methodology
           </Link>

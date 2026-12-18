@@ -76,94 +76,94 @@ export function CollegeNewsArchiveFilters({
 
   return (
     <div className="pt-5">
-      <form
-        role="search"
-        aria-label="Filter stories"
-        className="flex flex-wrap items-end gap-3 rounded-xl border bg-muted/40 p-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          applyQueryFilters();
-        }}
-      >
-        <NewsArchiveFilterSelect
-          id="news-f-sport"
-          label="Sport"
-          defaultValue=""
-          onValueChange={onSportChange}
-          allLabel="All sports"
-          options={sports.map((sport) => ({
-            value: sport.slug,
-            label: sport.name,
-          }))}
-        />
-        <NewsArchiveFilterSelect
-          id="news-f-div"
-          label="Division"
-          defaultValue=""
-          onValueChange={onDivisionChange}
-          allLabel="All divisions"
-          options={divisions.map((division) => ({
-            value: `${division.sportSlug}/${division.slug}`,
-            label: division.name,
-          }))}
-        />
-        <NewsArchiveFilterSelect
-          id="news-f-conf"
-          label="Conference"
-          defaultValue=""
-          onValueChange={onConferenceChange}
-          allLabel="All conferences"
-          options={conferences.map((conference) => ({
-            value: `${conference.sportSlug}/${conference.divisionSlug}/${conference.slug}`,
-            label: conference.name,
-          }))}
-        />
-        <NewsArchiveFilterSelect
-          id="news-f-type"
-          label="Type"
-          value={storyType}
-          onValueChange={setStoryType}
-          allLabel="All types"
-          options={STORY_TYPE_OPTIONS}
-        />
-        <NewsArchiveFilterSelect
-          id="news-f-sort"
-          label="Sort"
-          value={sort}
-          onValueChange={setSort}
-          allLabel="Newest first"
-          includeAllOption={false}
-          options={[
-            { value: "newest", label: "Newest first" },
-            { value: "oldest", label: "Oldest first" },
-          ]}
-        />
-        <div className="grid min-w-56 flex-1 basis-56 gap-1">
-          <label
-            htmlFor="news-f-q"
-            className="text-sm font-semibold text-muted-foreground"
-          >
-            Search headlines
-          </label>
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <input
-              id="news-f-q"
-              type="search"
-              placeholder="e.g. MVC, Week 7"
-              className="border-input h-9 w-full rounded-md border bg-background pr-3 pl-8 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
+      <search aria-label="Filter stories">
+        <form
+          className="flex flex-wrap items-end gap-3 rounded-xl border bg-muted/40 p-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            applyQueryFilters();
+          }}
+        >
+          <NewsArchiveFilterSelect
+            id="news-f-sport"
+            label="Sport"
+            defaultValue=""
+            onValueChange={onSportChange}
+            allLabel="All sports"
+            options={sports.map((sport) => ({
+              value: sport.slug,
+              label: sport.name,
+            }))}
+          />
+          <NewsArchiveFilterSelect
+            id="news-f-div"
+            label="Division"
+            defaultValue=""
+            onValueChange={onDivisionChange}
+            allLabel="All divisions"
+            options={divisions.map((division) => ({
+              value: `${division.sportSlug}/${division.slug}`,
+              label: division.name,
+            }))}
+          />
+          <NewsArchiveFilterSelect
+            id="news-f-conf"
+            label="Conference"
+            defaultValue=""
+            onValueChange={onConferenceChange}
+            allLabel="All conferences"
+            options={conferences.map((conference) => ({
+              value: `${conference.sportSlug}/${conference.divisionSlug}/${conference.slug}`,
+              label: conference.name,
+            }))}
+          />
+          <NewsArchiveFilterSelect
+            id="news-f-type"
+            label="Type"
+            value={storyType}
+            onValueChange={setStoryType}
+            allLabel="All types"
+            options={STORY_TYPE_OPTIONS}
+          />
+          <NewsArchiveFilterSelect
+            id="news-f-sort"
+            label="Sort"
+            value={sort}
+            onValueChange={setSort}
+            allLabel="Newest first"
+            includeAllOption={false}
+            options={[
+              { value: "newest", label: "Newest first" },
+              { value: "oldest", label: "Oldest first" },
+            ]}
+          />
+          <div className="grid min-w-56 flex-1 basis-56 gap-1">
+            <label
+              htmlFor="news-f-q"
+              className="text-sm font-semibold text-muted-foreground"
+            >
+              Search headlines
+            </label>
+            <div className="relative">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <input
+                id="news-f-q"
+                type="search"
+                placeholder="e.g. MVC, Week 7"
+                className="border-input h-9 w-full rounded-md border bg-background pr-3 pl-8 text-sm shadow-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+            </div>
           </div>
-        </div>
-        <Button type="submit" size="default" className="h-9">
-          Apply
-        </Button>
-      </form>
+          <Button type="submit" size="default" className="h-9">
+            Apply
+          </Button>
+        </form>
+      </search>
     </div>
   );
 }

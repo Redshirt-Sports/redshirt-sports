@@ -1,7 +1,7 @@
 "use client";
 
 import { analytics } from "@redshirt-sports/analytics";
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 
 type SearchContext = {
   query: string;
@@ -39,23 +39,27 @@ export function SearchAnalytics({
     });
   }, [query, storyType, sort, page, totalResults]);
 
-  return (
-    <div
-      onClick={(event) => {
-        const link = (event.target as Element).closest<HTMLElement>(
-          "[data-search-position]",
-        );
-        if (!link) return;
-        analytics?.capture("search_result_clicked", {
-          search_query: query,
-          result_type: link.dataset.searchType ?? "article",
-          position: Number(link.dataset.searchPosition),
-          href: link.getAttribute("href"),
-          source: "results_page",
-        });
-      }}
-    >
-      {children}
-    </div>
-  );
+  // A listener on the box, not `onClick`: it only watches for clicks on the
+  // links inside, which work from the keyboard on their own.
+  const results = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = results.current!;
+    const onClick = (event: MouseEvent) => {
+      const link = (event.target as Element).closest<HTMLElement>(
+        "[data-search-position]",
+      );
+      if (!link) return;
+      analytics?.capture("search_result_clicked", {
+        search_query: query,
+        result_type: link.dataset.searchType ?? "article",
+        position: Number(link.dataset.searchPosition),
+        href: link.getAttribute("href"),
+        source: "results_page",
+      });
+    };
+    box.addEventListener("click", onClick);
+    return () => box.removeEventListener("click", onClick);
+  }, [query]);
+
+  return <div ref={results}>{children}</div>;
 }

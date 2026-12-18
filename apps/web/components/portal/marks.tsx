@@ -1,3 +1,4 @@
+import { PLAYER_CLASSES } from "@redshirt-sports/db/portal";
 import {
   Tooltip,
   TooltipContent,
@@ -7,6 +8,7 @@ import { cn } from "@redshirt-sports/ui/lib/utils";
 import { GraduationCap } from "lucide-react";
 
 import {
+  formatClass,
   WIRE_STATUS_CLASSES,
   WIRE_STATUS_LABELS,
   type WireSchoolView,
@@ -111,9 +113,17 @@ export function PathArrow() {
   );
 }
 
+/** "R-Jr", read aloud as "Redshirt Junior". */
 export function ClassChip({ code }: { code: string }) {
+  const label = PLAYER_CLASSES.find(
+    (item) => formatClass(item.code) === code,
+  )?.label;
   return (
-    <span className="rounded border px-1 text-[10px] font-semibold">
+    <span
+      role="img"
+      aria-label={label ?? code}
+      className="rounded border px-1 text-[10px] font-semibold"
+    >
       {code}
     </span>
   );

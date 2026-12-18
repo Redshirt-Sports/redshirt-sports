@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 
 import type { TrackerKind } from "@/components/portal/wire-format";
 import { WireView } from "@/components/portal/wire-view";
+import { accessibilityIssues } from "../../helpers/axe";
 import {
   fakeTrackerFetch,
   fakeWirePage,
@@ -82,7 +83,7 @@ async function togglePositions(
   user: ReturnType<typeof userEvent.setup>,
   ...names: string[]
 ) {
-  await user.click(screen.getByRole("button", { name: "Positions" }));
+  await user.click(screen.getByRole("button", { name: /^Positions: / }));
   for (const name of names) {
     await user.click(
       await screen.findByRole("option", { name: new RegExp(name) }),
@@ -139,6 +140,7 @@ describe("WireView", () => {
       wireRow({ eventId: 1, recruitmentId: 3, lastName: "Still" }),
     ]);
     const fetchMock = renderWire(data);
+    expect(await accessibilityIssues(document.body)).toEqual([]);
 
     const board = within(screen.getByRole("region", { name: /so far/ }));
     const tally = (label: string) =>
@@ -177,15 +179,13 @@ describe("WireView", () => {
     expect(legend.getByText("Grad transfer")).toBeInTheDocument();
     expect(legend.getByText("Undecided")).toBeInTheDocument();
     expect(
-      within(committed!).getByRole("img", {
-        name: "School path: Montana → Boise State University",
-      }),
+      within(committed!).getByText(
+        "School path: Montana to Boise State University",
+      ),
     ).toBeInTheDocument();
 
     expect(
-      within(withdrew!).getByRole("img", {
-        name: "School path: returning to Carroll College",
-      }),
+      within(withdrew!).getByText("School path: returning to Carroll College"),
     ).toBeInTheDocument();
     expect(within(withdrew!).getByText("Returning")).toBeInTheDocument();
 
@@ -308,7 +308,7 @@ describe("WireView", () => {
 
     await pick(user, "Divisions", "NAIA");
     expect(rows()).toHaveLength(1);
-    await user.click(screen.getByRole("button", { name: "School" }));
+    await user.click(screen.getByRole("button", { name: /^School: / }));
     const list = await screen.findByRole("listbox");
     await user.click(
       within(list).getByRole("option", { name: /Carroll College/ }),
@@ -577,20 +577,20 @@ describe("WireView", () => {
       sheet.getByRole("button", { name: "Back to filters" }),
     ).toHaveFocus();
     expect(sheet.queryByRole("searchbox")).toBeNull();
-    await user.click(sheet.getByRole("button", { name: "Wide Receiver" }));
-    await user.click(sheet.getByRole("button", { name: "Quarterback" }));
+    await user.click(sheet.getByRole("button", { name: /Wide Receiver/ }));
+    await user.click(sheet.getByRole("button", { name: /Quarterback/ }));
     expect(window.location.search).toBe("?pos=QB&pos=WR");
     await waitFor(() =>
       expect(sheet.getByText("2 players match")).toBeInTheDocument(),
     );
-    await user.click(sheet.getByRole("button", { name: "Quarterback" }));
+    await user.click(sheet.getByRole("button", { name: /Quarterback/ }));
     expect(
-      sheet.getByRole("button", { name: "Wide Receiver" }),
+      sheet.getByRole("button", { name: /Wide Receiver/ }),
     ).toHaveAttribute("aria-pressed", "true");
     await user.click(sheet.getByRole("button", { name: "Clear position" }));
     expect(window.location.search).toBe("");
     expect(sheet.queryByRole("button", { name: "Clear position" })).toBeNull();
-    await user.click(sheet.getByRole("button", { name: "Wide Receiver" }));
+    await user.click(sheet.getByRole("button", { name: /Wide Receiver/ }));
     await waitFor(() =>
       expect(sheet.getByText("1 player match")).toBeInTheDocument(),
     );
@@ -656,7 +656,7 @@ describe("WireView", () => {
     const sheet = within(await screen.findByRole("dialog"));
     await user.click(sheet.getByRole("button", { name: /^Position/ }));
     expect(
-      sheet.getByRole("button", { name: "Point Guard" }),
+      sheet.getByRole("button", { name: "PG, Point Guard" }),
     ).toBeInTheDocument();
     // Only the drawer's title: no group headings.
     expect(sheet.getAllByRole("heading")).toHaveLength(1);
@@ -756,15 +756,21 @@ describe("WireView", () => {
     renderWire(data);
     const [none, levelOnly] = rows();
     expect(
-      within(none!).getByRole("img", {
-        name: "School path: unknown → undecided",
-      }),
+      within(none!).getByText("School path: unknown to undecided"),
     ).toBeInTheDocument();
     expect(
-      within(levelOnly!).getByRole("img", {
-        name: "School path: returning to their school",
-      }),
+      within(levelOnly!).getByText("School path: returning to their school"),
     ).toBeInTheDocument();
+  });
+
+  // Reader throws away a `div` that's mostly a link, and has no use for logos.
+  it("says a whole row in text Safari's Reader keeps", () => {
+    renderWire(wireData([wireRow({ eventId: 1, recruitmentId: 1 })]));
+    const [row] = rows();
+    const name = within(row!).getAllByRole("link")[0]!;
+    expect(name.closest("p")).not.toBeNull();
+    expect(name.closest("div")).toBe(row!.closest("div"));
+    expect(within(row!).getByText(/^School path: /).tagName).toBe("P");
   });
 
   it("shows every school a player has been at, oldest first", () => {
@@ -788,15 +794,15 @@ describe("WireView", () => {
     renderWire(data);
     const [committed, withdrew] = rows();
     expect(
-      within(committed!).getByRole("img", {
-        name: "School path: Carroll College → Boise State University → Montana → Rocky Mountain",
-      }),
+      within(committed!).getByText(
+        "School path: Carroll College to Boise State University to Montana to Rocky Mountain",
+      ),
     ).toBeInTheDocument();
     // An earlier school we can't name is left out; one we've lost reads as unknown.
     expect(
-      within(withdrew!).getByRole("img", {
-        name: "School path: Boise State University → Unknown school → returning to Montana",
-      }),
+      within(withdrew!).getByText(
+        "School path: Boise State University to Unknown school to returning to Montana",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -819,7 +825,7 @@ describe("WireView", () => {
     ]);
     const user = userEvent.setup();
     renderWire(data);
-    const trigger = screen.getByRole("button", { name: "Positions" });
+    const trigger = screen.getByRole("button", { name: /^Positions: / });
     expect(trigger).toHaveTextContent("All positions");
 
     // Grouped by side of the ball, searched by name as well as code, and the
@@ -920,7 +926,7 @@ describe("WireView", () => {
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
     renderWire(data);
-    const school = () => screen.getByRole("button", { name: "School" });
+    const school = () => screen.getByRole("button", { name: /^School: / });
     await user.click(school());
     await user.keyboard("{Escape}");
     await user.click(school());
@@ -1054,17 +1060,15 @@ describe("WireView", () => {
       const [kai, ty] = rows();
       expect(kai).toHaveTextContent("Uncommitted");
       expect(
-        within(kai!).getByRole("img", { name: "Uncommitted" }),
+        within(kai!).getByText("Uncommitted", { selector: "p" }),
       ).toBeInTheDocument();
       expect(ty).toHaveTextContent("Committed");
-      expect(
-        within(ty!).getByRole("img", { name: /^Committed to / }),
-      ).toBeInTheDocument();
-      expect(screen.queryByRole("img", { name: /School path/ })).toBeNull();
+      expect(within(ty!).getByText(/^Committed to /)).toBeInTheDocument();
+      expect(screen.queryByText(/School path/)).toBeNull();
       // Stopped being recruited: no school to show.
       const bo = rows()[2]!;
       expect(
-        within(bo).getByRole("img", { name: "Uncommitted" }),
+        within(bo).getByText("Uncommitted", { selector: "p" }),
       ).toBeInTheDocument();
     });
 
