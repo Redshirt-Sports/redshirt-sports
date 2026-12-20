@@ -437,10 +437,7 @@ export type PortalImportOutcome =
   | "failed";
 
 export type PortalImportPastOutcome =
-  | "recorded"
-  | "unchanged"
-  | "skipped"
-  | "failed";
+  "recorded" | "unchanged" | "skipped" | "failed";
 
 export interface PortalImportResult {
   /** The row's position in the file, from 1, not counting the header. */

@@ -2,11 +2,7 @@ import { cn } from "@redshirt-sports/ui/lib/utils";
 import Link from "next/link";
 
 export type RankingsTabId =
-  | "poll"
-  | "ballots"
-  | "voters"
-  | "history"
-  | "methodology";
+  "poll" | "ballots" | "voters" | "history" | "methodology";
 
 type Tab = {
   id: RankingsTabId;

@@ -2,11 +2,7 @@ import type { SearchEntities } from "@/lib/search/search-entities";
 import { rankSearchResults } from "@/utils/search-rank";
 
 export type SuggestionType =
-  | "shortcut"
-  | "team"
-  | "player"
-  | "person"
-  | "article";
+  "shortcut" | "team" | "player" | "person" | "article";
 
 export type Suggestion = {
   id: string;

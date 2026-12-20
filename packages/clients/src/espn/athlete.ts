@@ -8,9 +8,7 @@ import { type FetchJsonOptions, fetchJson } from "../http";
  */
 
 export type EspnAthleteSport =
-  | "football"
-  | "mens-basketball"
-  | "womens-basketball";
+  "football" | "mens-basketball" | "womens-basketball";
 
 const URL_SPORTS: Record<string, EspnAthleteSport> = {
   "college-football": "football",

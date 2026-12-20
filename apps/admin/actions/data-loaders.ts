@@ -53,8 +53,7 @@ const sanity = client.withConfig({
 });
 
 export type LoaderResult =
-  | { ok: true; message: string }
-  | { ok: false; error: string };
+  { ok: true; message: string } | { ok: false; error: string };
 
 function formatLoaderError(error: unknown): string {
   const cause =
