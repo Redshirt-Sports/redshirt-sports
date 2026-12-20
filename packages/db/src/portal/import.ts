@@ -90,8 +90,10 @@ export const PORTAL_IMPORT_COLUMNS = [
   ["hometown_state", ""],
   ["high_school", ""],
   ["committed_school", "Where they committed, if they have"],
+  ["committed_school_id", "Our id for it, when the name matches more than one"],
   ["committed_at", ""],
   ["signed_school", "Defaults to committed_school"],
+  ["signed_school_id", "Our id for it, when the name matches more than one"],
   ["signed_at", ""],
   [
     "enrolled",
@@ -99,6 +101,7 @@ export const PORTAL_IMPORT_COLUMNS = [
   ],
   ["withdrew_at", "They withdrew from the portal"],
   ["past_from_school", "An earlier transfer: the school they left"],
+  ["past_from_school_id", "Our id for it, when the name matches more than one"],
   [
     "past_from_start_year",
     "First season there, if it isn't in their career yet",
@@ -108,6 +111,7 @@ export const PORTAL_IMPORT_COLUMNS = [
     "Last season there; defaults to the year before they moved",
   ],
   ["past_to_school", "Where they moved to; defaults to origin_school"],
+  ["past_to_school_id", "Our id for it, when the name matches more than one"],
   [
     "past_entered_at",
     "When they entered then; blank adds the school to their career, no transfer",
@@ -212,8 +216,8 @@ export function csvRecordToRow(
     return text(name);
   };
 
-  const committed = text("committed_school");
-  const signed = text("signed_school") ?? committed;
+  const committed = school("committed_school", "committed_school_id");
+  const signed = school("signed_school", "signed_school_id") ?? committed;
   const events = [
     { type: "committed", occurredAt: at("committed_at"), school: committed },
     { type: "signed", occurredAt: at("signed_at"), school: signed },
@@ -229,7 +233,7 @@ export function csvRecordToRow(
     { type: "withdrew", occurredAt: at("withdrew_at"), school: null },
   ].filter((event) => event.occurredAt !== null);
 
-  const pastFrom = text("past_from_school");
+  const pastFrom = school("past_from_school", "past_from_school_id");
   // Any past column starts an earlier move, so one without its school fails
   // the check instead of being dropped without a word.
   const pastTransfers = PORTAL_IMPORT_COLUMNS.some(
@@ -240,7 +244,7 @@ export function csvRecordToRow(
           from: pastFrom,
           fromStartYear: int("past_from_start_year"),
           fromEndYear: int("past_from_end_year"),
-          to: text("past_to_school"),
+          to: school("past_to_school", "past_to_school_id"),
           enteredAt: at("past_entered_at"),
           committedAt: at("past_committed_at"),
           signedAt: at("past_signed_at"),

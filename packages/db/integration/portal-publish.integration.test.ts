@@ -1109,6 +1109,27 @@ describe("importPortalRows", () => {
     expect(career[1]!.viaRecruitmentId).not.toBeNull();
   });
 
+  it("takes an earlier transfer's schools by id, and names them", async () => {
+    const [result] = await importPortalRows(
+      [
+        row({
+          pastTransfers: [
+            {
+              from: { schoolId: school.idaho },
+              fromStartYear: 2023,
+              to: { schoolId: school.montana },
+              enteredAt: "2025-12-08T15:00:00.000Z",
+            },
+          ],
+        }),
+      ],
+      { apply: true },
+    );
+    expect(result!.past).toEqual([
+      { outcome: "recorded", note: "Idaho → Montana: the 2026 transfer" },
+    ]);
+  });
+
   it("adds an earlier school without its entry date, and no transfer", async () => {
     const past = { from: "Idaho", fromStartYear: 2023 };
     const [preview] = await importPortalRows([row({ pastTransfers: [past] })], {

@@ -168,6 +168,44 @@ describe("csvRecordToRow", () => {
     expect(row.pastTransfers).toEqual([]);
     expect(row.events).toEqual([]);
   });
+
+  it("takes committed and signed schools by id, signed defaulting to committed", () => {
+    const moves = (values: Record<string, string>) =>
+      csvRecordToRow(
+        record({
+          committed_school: "MSU",
+          committed_school_id: "abc-123",
+          committed_at: "2026-12-10",
+          signed_at: "2026-12-18",
+          enrolled: "yes",
+          ...values,
+        }),
+        iso,
+      ).events.map((event) => event.school);
+
+    const committed = { schoolId: "abc-123" };
+    expect(moves({})).toEqual([committed, committed, committed]);
+    const signed = { schoolId: "def-456" };
+    expect(moves({ signed_school_id: "def-456" })).toEqual([
+      committed,
+      signed,
+      signed,
+    ]);
+  });
+
+  it("takes an earlier move's schools by id, with or without their names", () => {
+    const row = csvRecordToRow(
+      record({
+        past_from_school: "MSU",
+        past_from_school_id: "abc-123",
+        past_to_school_id: "def-456",
+      }),
+      iso,
+    );
+    expect(row.pastTransfers).toMatchObject([
+      { from: { schoolId: "abc-123" }, to: { schoolId: "def-456" } },
+    ]);
+  });
 });
 
 describe("parsePortalCsv", () => {

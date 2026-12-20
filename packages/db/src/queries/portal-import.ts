@@ -56,9 +56,6 @@ const sameSchool = (stored: School, school: ResolvedSchool) =>
     : stored.schoolId === null &&
       stored.schoolName?.toLowerCase() === school.schoolName.toLowerCase();
 
-const schoolLabel = (school: PortalImportSchool) =>
-  typeof school === "string" ? school : school.schoolId;
-
 const dayOf = (value: Date) => value.toISOString().slice(0, 10);
 
 type PendingEvent = {
@@ -79,6 +76,7 @@ export interface PortalImportOptions {
 function importer(options: PortalImportOptions) {
   const { apply, actorUserId = null } = options;
   const schoolCache = new Map<string, ResolvedSchool | string>();
+  const schoolNames = new Map<string, string>();
   let sportsBySlug: Map<string, { id: string; slug: string }> | null = null;
 
   async function sportFor(slug: string) {
@@ -99,9 +97,10 @@ function importer(options: PortalImportOptions) {
     let result: ResolvedSchool | string;
     if (typeof input !== "string") {
       const [found] = await db
-        .select({ id: schoolsTable.id })
+        .select({ id: schoolsTable.id, name: schoolsTable.name })
         .from(schoolsTable)
         .where(eq(schoolsTable.id, input.schoolId));
+      if (found?.name) schoolNames.set(found.id, found.name);
       result = found
         ? { schoolId: found.id }
         : `no school with id ${input.schoolId}`;
@@ -128,6 +127,13 @@ function importer(options: PortalImportOptions) {
     }
     schoolCache.set(key, result);
     return result;
+  }
+
+  /** A school as the file gave it; one given by id is shown by its name. */
+  async function schoolLabel(input: PortalImportSchool) {
+    if (typeof input === "string") return input;
+    await resolveSchool(input);
+    return schoolNames.get(input.schoolId) ?? input.schoolId;
   }
 
   /** Existing players for the row. `byName`: only the name matched. */
@@ -496,7 +502,7 @@ function importer(options: PortalImportOptions) {
   ): Promise<PortalImportResult["past"]> {
     const results: PortalImportResult["past"] = [];
     for (const past of row.pastTransfers) {
-      const label = `${schoolLabel(past.from)} → ${past.to ? schoolLabel(past.to) : "origin"}`;
+      const label = `${await schoolLabel(past.from)} → ${past.to ? await schoolLabel(past.to) : "origin"}`;
       const done = (outcome: PortalImportPastOutcome, note: string) =>
         results.push({ outcome, note: `${label}: ${note}` });
       const dates = [past.enteredAt, past.committedAt, past.signedAt].filter(
