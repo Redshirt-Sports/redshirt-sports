@@ -386,12 +386,7 @@ export function moveCard(
 }
 
 export type JourneyEventKind =
-  | "portal"
-  | "commit"
-  | "decommit"
-  | "sign"
-  | "enroll"
-  | "withdraw";
+  "portal" | "commit" | "decommit" | "sign" | "enroll" | "withdraw";
 
 interface JourneyEvent {
   id: number;

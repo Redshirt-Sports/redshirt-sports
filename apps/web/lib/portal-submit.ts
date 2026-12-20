@@ -5,14 +5,11 @@
 import type { MoveSubmissionField } from "@redshirt-sports/db/portal";
 
 export type SubmitterField =
-  | "submitterRole"
-  | "submitterName"
-  | "submitterEmail";
+  "submitterRole" | "submitterName" | "submitterEmail";
 
 /** A field of the "report a move" form, for error messages. */
 export type SubmitField =
-  | Exclude<MoveSubmissionField, "v" | "type">
-  | SubmitterField;
+  Exclude<MoveSubmissionField, "v" | "type"> | SubmitterField;
 
 /**
  * What the "report a move" form holds: text as typed (numbers too, so a
@@ -87,12 +84,7 @@ export const EMPTY_MOVE_FORM: MoveFormValues = {
 };
 
 export type SubmitStepId =
-  | "move"
-  | "player"
-  | "schools"
-  | "proof"
-  | "you"
-  | "review";
+  "move" | "player" | "schools" | "proof" | "you" | "review";
 
 /** The form's steps, in order, and the fields each one asks for. */
 export const SUBMIT_STEPS: readonly {
