@@ -1022,8 +1022,15 @@ const importBatchSchema = z.object({
   allowUnlistedSchools: z.boolean().optional(),
 });
 
+/*
+ * Both return null, before touching anything, when the request has no session:
+ * `requireArea` would redirect to sign-in and end a long run partway. The
+ * browser refreshes its session token and sends the batch again.
+ */
+
 /** What a batch of CSV rows would do. Writes nothing. */
 export async function previewPortalImport(input: unknown) {
+  if (!(await auth()).userId) return null;
   await requireArea("portal");
   const batch = importBatchSchema.parse(input);
   return importPortalRows(batch.rows, { ...batch, apply: false });
@@ -1031,6 +1038,7 @@ export async function previewPortalImport(input: unknown) {
 
 /** Import a batch of CSV rows. Live at the next push, like any save. */
 export async function applyPortalImport(input: unknown) {
+  if (!(await auth()).userId) return null;
   await requireArea("portal");
   const batch = importBatchSchema.parse(input);
   const results = await importPortalRows(batch.rows, {

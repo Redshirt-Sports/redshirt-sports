@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@redshirt-sports/auth/client";
 import {
   type ParsedPortalCsv,
   PORTAL_IMPORT_BATCH_SIZE,
@@ -75,17 +76,21 @@ async function inBatches(
   action: typeof previewPortalImport,
   allowUnlistedSchools: boolean,
   onProgress: (done: number) => void,
+  refreshSession: () => Promise<unknown>,
 ) {
   const results: PortalImportResult[] = [];
   for (let start = 0; start < rows.length; start += PORTAL_IMPORT_BATCH_SIZE) {
     const batch = rows.slice(start, start + PORTAL_IMPORT_BATCH_SIZE);
-    results.push(
-      ...(await action({
-        rows: batch,
-        firstLine: start + 1,
-        allowUnlistedSchools,
-      })),
-    );
+    const send = () =>
+      action({ rows: batch, firstLine: start + 1, allowUnlistedSchools });
+    let sent = await send();
+    if (!sent) {
+      // The session token lapsed mid-run. Nothing was written, so resend.
+      await refreshSession();
+      sent = await send();
+    }
+    if (!sent) throw new Error("you've been signed out, so sign in again");
+    results.push(...sent);
     onProgress(results.length);
   }
   return results;
@@ -103,6 +108,7 @@ function downloadTemplate() {
 }
 
 export function PortalImport() {
+  const { getToken } = useAuth();
   const fileId = useId();
   const unlistedId = useId();
   const [fileName, setFileName] = useState<string | null>(null);
@@ -134,6 +140,7 @@ export function PortalImport() {
         apply ? applyPortalImport : previewPortalImport,
         allowUnlisted,
         (done) => setPhase({ step: apply ? "importing" : "previewing", done }),
+        () => getToken({ skipCache: true }),
       );
       setPhase({ step: apply ? "imported" : "previewed", results });
       if (apply) toast.success("Imported. Push to site to publish.");
