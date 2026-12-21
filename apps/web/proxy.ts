@@ -122,6 +122,7 @@ export const TOP_LEVEL_ROUTES = new Set([
   "college",
   "contact",
   "legal",
+  "newsletter",
   "onboarding",
   "people",
   "players",

@@ -11,6 +11,7 @@ initBotId({
   protect: [
     { path: "/transfer-portal/submit", method: "POST" },
     { path: "/players/*/film", method: "POST" },
+    { path: "/api/newsletter/subscribe", method: "POST" },
   ],
 });
 
