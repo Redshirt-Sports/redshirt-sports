@@ -8,7 +8,7 @@ const actions = vi.hoisted(() => ({
   saveLineupAction: vi.fn(),
 }));
 
-vi.mock("@/actions/fantasy", () => actions);
+vi.mock("@/features/fantasy/fantasy-actions", () => actions);
 
 import {
   CreateLeagueForm,
@@ -16,7 +16,7 @@ import {
   LineupForm,
   type LineupRow,
   LockLeagueForm,
-} from "@/components/fantasy/forms";
+} from "@/features/fantasy/components/forms";
 
 /** Holds an action open so the pending label shows, then settles it. */
 function deferred<T>() {

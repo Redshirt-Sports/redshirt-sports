@@ -57,8 +57,8 @@ import {
   joinLeagueAction,
   lockLeagueAction,
   saveLineupAction,
-} from "@/actions/fantasy";
-import { IDLE } from "@/lib/fantasy";
+} from "@/features/fantasy/fantasy-actions";
+import { IDLE } from "@/features/fantasy/fantasy-format";
 
 function form(values: Record<string, string | Blob>) {
   const data = new FormData();

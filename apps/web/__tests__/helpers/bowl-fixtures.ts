@@ -6,7 +6,11 @@ import type {
 } from "@redshirt-sports/db/bowl-projections";
 import type { BowlProjectionSummary } from "@redshirt-sports/db/queries";
 
-import type { BowlAuthor, BowlEdition, BowlPageModel } from "@/lib/bowl-data";
+import type {
+  BowlAuthor,
+  BowlEdition,
+  BowlPageModel,
+} from "@/features/bowls/bowls-queries";
 
 export function bowlTeam(
   schoolId: string,

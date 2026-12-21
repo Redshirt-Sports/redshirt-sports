@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 
-import { RankingsVotersPanel } from "@/components/rankings/rankings-voters-panel";
+import { RankingsVotersPanel } from "@/features/rankings/components/rankings-voters-panel";
 
 describe("RankingsVotersPanel", () => {
   it("keeps a long outlet name inside the mobile column", () => {

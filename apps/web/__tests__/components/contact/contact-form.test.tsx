@@ -26,7 +26,7 @@ vi.mock("@redshirt-sports/ui/components/select", () => ({
   SelectItem: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
-import { ContactForm } from "@/components/contact/contact-form";
+import { ContactForm } from "@/features/contact/components/contact-form";
 
 describe("ContactForm", () => {
   it("opens mailto without article URL when the field is empty", async () => {

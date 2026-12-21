@@ -1,8 +1,15 @@
 import {
+  fakeWirePage,
+  wireData,
+  wireRow,
+} from "@/__tests__/helpers/portal-wire";
+import {
   activeFilterCount,
   appendWirePage,
   chainCaption,
   EMPTY_FILTERS,
+  eligibilityChoices,
+  eligibilitySummary,
   filtersFromSearch,
   filtersToSearch,
   formatClass,
@@ -13,13 +20,15 @@ import {
   levelOptions,
   playerName,
   playerOrigin,
+  positionGroups,
   schoolOptionsAt,
   schoolView,
   share,
   statusTab,
   statusTabs,
-} from "@/components/portal/wire-format";
-import { fakeWirePage, wireData, wireRow } from "../../helpers/portal-wire";
+  yearCount,
+  yearsLeft,
+} from "@/features/portal/components/wire-format";
 
 describe("wire formatting", () => {
   it("formats dates in one zone, sizes, classes, and years left", () => {
@@ -161,22 +170,45 @@ describe("levels and schools", () => {
   });
 });
 
+describe("position groups", () => {
+  it("splits football by side, and keeps a new position", () => {
+    const groups = positionGroups("football", [
+      { code: "QB", label: "Quarterback" },
+      { code: "CB", label: "Cornerback" },
+      { code: "XX", label: "Something New" },
+    ]);
+    expect(groups).toEqual([
+      { label: "Offense", positions: [{ code: "QB", label: "Quarterback" }] },
+      { label: "Defense", positions: [{ code: "CB", label: "Cornerback" }] },
+      { label: null, positions: [{ code: "XX", label: "Something New" }] },
+    ]);
+  });
+
+  it("leaves a small sport's positions in one list", () => {
+    const positions = [{ code: "PG", label: "Point Guard" }];
+    expect(positionGroups("basketball", positions)).toEqual([
+      { label: null, positions },
+    ]);
+  });
+});
+
 describe("filters in the URL", () => {
   it("round-trips, ignores junk, and caps length", () => {
     const filters = {
       q: "brooks",
       status: "committed" as const,
-      position: "QB",
+      position: ["QB", "WR"],
       level: "fcs",
       school: "montana",
       playerClass: "SO",
       gradTransfer: true,
+      eligibility: [2, 4],
       sort: "name" as const,
       page: 3,
     };
     const search = filtersToSearch(filters);
     expect(search).toBe(
-      "?status=committed&q=brooks&division=fcs&school=montana&pos=QB&class=SO&grad=1&sort=name&page=3",
+      "?status=committed&q=brooks&division=fcs&school=montana&class=SO&pos=QB&pos=WR&grad=1&elig=2&elig=4&sort=name&page=3",
     );
     expect(filtersFromSearch(search)).toEqual(filters);
     expect(filtersToSearch(EMPTY_FILTERS)).toBe("");
@@ -187,15 +219,33 @@ describe("filters in the URL", () => {
     ).toEqual({ ...EMPTY_FILTERS, q: "x".repeat(120) });
   });
 
+  it("reads eligibility years sorted, once each, and only real ones", () => {
+    expect(
+      filtersFromSearch(
+        "?elig=3&elig=1&elig=3&elig=0&elig=7&elig=-1&elig=2.5&elig=two&elig=",
+      ).eligibility,
+    ).toEqual([0, 1, 3]);
+  });
+
   it("reads the announced tab and caps the page", () => {
     expect(filtersFromSearch("?status=announced&page=99999")).toEqual({
       ...EMPTY_FILTERS,
       status: "announced",
       page: 2000,
     });
-    expect(filtersFromSearch(new URLSearchParams("pos=QB")).position).toBe(
-      "QB",
-    );
+    // Picks come back sorted and once each, so one set is one cached view.
+    expect(
+      filtersFromSearch(new URLSearchParams("pos=WR&pos=QB&pos=WR&pos="))
+        .position,
+    ).toEqual(["QB", "WR"]);
+    expect(
+      filtersFromSearch(
+        `?${"ABCDEFGHIJ"
+          .split("")
+          .map((code) => `pos=${code}`)
+          .join("&")}`,
+      ).position,
+    ).toHaveLength(8);
   });
 
   it("counts what narrows the list", () => {
@@ -203,6 +253,9 @@ describe("filters in the URL", () => {
     expect(
       activeFilterCount({ ...EMPTY_FILTERS, q: "a", gradTransfer: true }),
     ).toBe(2);
+    expect(
+      activeFilterCount({ ...EMPTY_FILTERS, position: ["QB", "WR"] }),
+    ).toBe(1);
     expect(
       activeFilterCount({ ...EMPTY_FILTERS, sort: "oldest", page: 2 }),
     ).toBe(0);
@@ -294,5 +347,36 @@ describe("numbers and pages", () => {
     const merged = appendWirePage(first, fakeWirePage(all, "page=2", 2));
     expect(merged.rows.map((row) => row.recruitmentId)).toEqual([10, 9, 8]);
     expect(merged).toMatchObject({ page: 2, total: 5 });
+  });
+});
+
+describe("eligibility", () => {
+  it("offers the years reported, and keeps a pick no one has now", () => {
+    const counts = {
+      years: [
+        { years: 1, players: 4 },
+        { years: 3, players: 2 },
+      ],
+      unknown: 9,
+    };
+    expect(eligibilityChoices(counts, [])).toEqual(counts.years);
+    expect(eligibilityChoices(counts, [2, 3])).toEqual([
+      { years: 1, players: 4 },
+      { years: 2, players: 0 },
+      { years: 3, players: 2 },
+    ]);
+  });
+
+  it("gives one player's own count, past four too", () => {
+    expect(yearCount(1)).toBe("1 yr");
+    expect(yearsLeft(1)).toBe("1 yr left");
+    expect(yearsLeft(5)).toBe("5 yrs left");
+  });
+
+  it("sums up the picks in one line", () => {
+    expect(eligibilitySummary([])).toBe("All years");
+    expect(eligibilitySummary([1])).toBe("1 yr");
+    expect(eligibilitySummary([2])).toBe("2 yrs");
+    expect(eligibilitySummary([1, 5])).toBe("1, 5 yrs");
   });
 });

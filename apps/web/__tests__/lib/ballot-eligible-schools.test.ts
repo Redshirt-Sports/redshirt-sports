@@ -4,7 +4,7 @@ vi.mock("@redshirt-sports/sanity/client", () => ({
   client: { fetch: mockFetch },
 }));
 
-import { getBallotEligibleSanityIds } from "@/lib/ballot-eligible-schools";
+import { getBallotEligibleSanityIds } from "@/features/voting/ballot-eligible-schools";
 
 describe("getBallotEligibleSanityIds", () => {
   beforeEach(() => mockFetch.mockReset());

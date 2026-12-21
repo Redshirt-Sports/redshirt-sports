@@ -119,6 +119,7 @@ export function renderSize(
   };
 }
 
+/** `alt=""` is a choice (a decorative image); no alt anywhere is a mistake. */
 function warnMissingAlt(id: string, alt: string) {
   if (process.env.NODE_ENV === "development" && !alt) {
     console.warn(`[SanityImage] Missing alt text for image: ${id}`);
@@ -203,7 +204,7 @@ function SingleSanityImage({
   }
 
   const resolvedAlt = alt ?? processedImageData.alt;
-  warnMissingAlt(processedImageData.id, resolvedAlt);
+  if (alt !== "") warnMissingAlt(processedImageData.id, resolvedAlt);
 
   const {
     width: assetWidth,

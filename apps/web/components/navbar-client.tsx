@@ -34,7 +34,7 @@ import {
 import { Logo } from "@/components/logo";
 import { ModeToggle } from "@/components/mode-toggle";
 import type { NavbarItem, NavbarItems } from "@/components/navbar";
-import { SearchBar } from "@/components/search-bar";
+import { SearchBar } from "@/features/search/components/search-bar";
 
 const loadMobileNavDrawer = () => import("@/components/mobile-nav-drawer");
 

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 const { mockPush } = vi.hoisted(() => ({ mockPush: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mockPush }) }));
 
-import { WireScope } from "@/components/portal/wire-scope";
+import { WireScope } from "@/features/portal/components/wire-scope";
 
 const sports = [
   { slug: "football", label: "Football" },

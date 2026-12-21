@@ -10,8 +10,7 @@ import type {
 import Link from "next/link";
 import type { CSSProperties } from "react";
 
-import { fetchGlobalSeoSettings } from "@/lib/global-seo-settings";
-import { CopyrightYear } from "./copyright-year";
+import { CopyrightYear } from "@/components/copyright-year";
 import {
   BlueSkyIcon,
   Facebook,
@@ -19,8 +18,9 @@ import {
   ThreadsIcon,
   Twitter,
   YouTubeIcon,
-} from "./icons";
-import { Logo } from "./logo";
+} from "@/components/icons";
+import { Logo } from "@/components/logo";
+import { fetchGlobalSeoSettings } from "@/lib/global-seo-settings";
 
 interface SocialLinksProps {
   data: NonNullable<NonNullable<QueryGlobalSeoSettingsResult>["socialLinks"]>;
@@ -170,12 +170,12 @@ function Footer({ data, settingsData }: FooterProps) {
 
   return (
     <footer
+      // Safari's Reader scores this id down. Without it, a page that isn't an
+      // article can open in Reader as just the copyright line.
+      id="footer"
       className="mt-16 bg-ink text-ink-foreground pb-20 lg:pb-0"
-      aria-labelledby="footer-heading"
     >
-      <h2 className="sr-only" id="footer-heading">
-        Footer Navigation and Information
-      </h2>
+      <h2 className="sr-only">Footer Navigation and Information</h2>
       <div
         className="mx-auto grid max-w-site gap-10 px-4 py-12 lg:grid-cols-[1.4fr_repeat(var(--footer-columns),minmax(0,1fr))] lg:px-6"
         style={gridStyle}

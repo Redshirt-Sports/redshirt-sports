@@ -53,7 +53,7 @@ vi.mock("@redshirt-sports/db/queries", () => ({
   getVoterBallotForPollWeek: mockGetVoterBallots,
 }));
 
-vi.mock("@/lib/require-poll-voter", () => ({
+vi.mock("@/features/voting/require-poll-voter", () => ({
   userCanVoteOnPoll: mockUserCanVoteOnPoll,
 }));
 
@@ -107,12 +107,12 @@ vi.mock("@redshirt-sports/analytics/flags", () => ({
   isFlagEnabled: mockIsFlagEnabled,
 }));
 
-vi.mock("@/components/legacy-ballot/vote-form-wrapper", () => ({
+vi.mock("@/features/voting/components/legacy-ballot/vote-form-wrapper", () => ({
   CreateVoteFormWrapper: () => <div data-testid="legacy-create-ballot" />,
   EditVoteFormWrapper: () => <div data-testid="legacy-edit-ballot" />,
 }));
 
-vi.mock("@/components/vote-form-wrapper", () => ({
+vi.mock("@/features/voting/components/vote-form-wrapper", () => ({
   __esModule: true,
   default: () => <div data-testid="vote-form-wrapper" />,
   CreateVoteFormWrapper: () => <div data-testid="vote-form-wrapper" />,
@@ -121,9 +121,8 @@ vi.mock("@/components/vote-form-wrapper", () => ({
 
 import { render, screen } from "@testing-library/react";
 
-import VotePage, {
-  VotePageAuth,
-} from "@/app/(auth)/(vote)/vote/college/[sport]/[division]/page";
+import VotePage from "@/app/(auth)/(vote)/vote/college/[sport]/[division]/page";
+import { VotePageAuth } from "@/features/voting/components/vote-page";
 
 const divisionHeaders = [
   ["fcs", /Football Championship Subdivision/i],
@@ -203,7 +202,7 @@ describe("VotePageAuth", () => {
       sport: "football",
       division: "fbs",
       options: publishedOptions,
-      searchParams: Promise.resolve({ edit: "1" }),
+      wantsEdit: true,
     });
     render(ui as ReactNode);
     expect(screen.getByTestId("legacy-edit-ballot")).toBeInTheDocument();
@@ -249,7 +248,7 @@ describe("VotePageAuth", () => {
       sport: "football",
       division: "fbs",
       options: publishedOptions,
-      searchParams: Promise.resolve({ edit: "1" }),
+      wantsEdit: true,
     });
     render(ui as ReactNode);
     expect(screen.getByTestId("vote-form-wrapper")).toBeInTheDocument();
@@ -263,7 +262,7 @@ describe("VotePageAuth", () => {
         sport: "football",
         division: "fbs",
         options: publishedOptions,
-        searchParams: Promise.resolve({ edit: "1" }),
+        wantsEdit: true,
       }),
     ).rejects.toThrow("NEXT_REDIRECT:/vote/college/football/fbs/confirmation");
   });

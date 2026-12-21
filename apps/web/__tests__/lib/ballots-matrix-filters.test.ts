@@ -6,8 +6,8 @@ import {
   ballotMatrixShowVoterColumns,
   parseBallotMatrixColumnMode,
   voterHasOutlierByIndex,
-} from "@/lib/ballots-matrix-filters";
-import type { BallotsPageMatrix } from "@/lib/ballots-page-data";
+} from "@/features/rankings/ballots-matrix-filters";
+import type { BallotsPageMatrix } from "@/features/rankings/ballots-queries";
 
 function matrixFixture(): BallotsPageMatrix {
   return {

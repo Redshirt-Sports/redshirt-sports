@@ -1,4 +1,4 @@
-import { jpegToPdf } from "@/lib/bracket-pdf";
+import { jpegToPdf } from "@/features/brackets/bracket-pdf";
 
 async function text(blob: Blob) {
   return new TextDecoder("latin1").decode(await blob.arrayBuffer());

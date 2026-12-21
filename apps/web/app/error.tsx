@@ -56,9 +56,9 @@ export default function AppError({
 
   return (
     <div className="container flex min-h-[50vh] flex-col items-center justify-center gap-4 py-16 text-center">
-      <h2 className="text-2xl font-semibold tracking-tight">
+      <h1 className="text-2xl font-semibold tracking-tight">
         Something went wrong
-      </h2>
+      </h1>
       <p className="text-muted-foreground max-w-md text-sm">
         We hit an unexpected error loading this page. You can try again — if
         this keeps happening, please check back shortly.

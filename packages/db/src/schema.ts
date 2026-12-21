@@ -2258,6 +2258,10 @@ export const publishedPlayersTable = pgTable(
       .primaryKey()
       .references(() => playersTable.id, { onDelete: "cascade" }),
     slug: text("slug").notNull(),
+    /**
+     * Unused: every published player is open to search engines. Kept so the
+     * deploy before this one keeps working; drop it in a later migration.
+     */
     indexable: boolean("indexable").notNull().default(false),
     /** Set for a merged player: the URL redirects to this one. */
     redirectToPlayerId: bigint("redirect_to_player_id", {
@@ -2367,6 +2371,8 @@ export const publishedWirePlayersTable = pgTable(
     lastName: text("last_name").notNull(),
     position: text("position"),
     classAtEntry: text("class_at_entry"),
+    /** Years left as the player or public reports say; null when unknown. */
+    eligibilityYears: smallint("eligibility_years"),
     isGradTransfer: boolean("is_grad_transfer").notNull(),
     /** A school id, or null with only a name for a school we don't have. */
     originSchoolId: text("origin_school_id"),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatPollPoints } from "@/lib/format-poll-points";
+import { formatPollPoints } from "@/features/rankings/format-poll-points";
 
 describe("formatPollPoints", () => {
   it("uses singular pt for 1", () => {

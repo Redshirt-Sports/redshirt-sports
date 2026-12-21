@@ -6,7 +6,7 @@ import {
   buildTeamInfoFactRows,
   buildTeamSocialLinks,
   conferenceNewsHrefForAffiliation,
-} from "@/lib/team-school-affiliations";
+} from "@/features/teams/team-school-affiliations";
 
 const fcsFootballAffiliation = [
   {

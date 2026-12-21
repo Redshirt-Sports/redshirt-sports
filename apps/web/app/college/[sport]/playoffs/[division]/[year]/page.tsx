@@ -2,22 +2,24 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import {
-  BracketPageView,
+  bracketSeasonPath,
+  loadBracketPage,
+} from "@/features/brackets/brackets-queries";
+import {
   bracketDescription,
   bracketTitle,
-} from "@/components/bracket/bracket-page-view";
-import { BracketSkeleton } from "@/components/bracket/bracket-skeleton";
-import { loadBracketPage } from "@/lib/bracket-data";
-import {
-  fetchGlobalSeoSettings,
-  getPageMetadata,
-} from "@/lib/global-seo-settings";
+} from "@/features/brackets/components/bracket-page-view";
+import { SeasonBracket } from "@/features/brackets/components/bracket-pages";
+import { BracketSkeleton } from "@/features/brackets/components/bracket-skeleton";
+import { getPageMetadata } from "@/lib/global-seo-settings";
 
 type Params = Promise<{ sport: string; division: string; year: string }>;
 
 /**
  * The season's bracket: the official one once the committee's field is
  * published, until then the newest projection. 404s until something is published.
+ * The newest season shows exactly what the division's landing page shows, so
+ * it names the landing page as canonical; older seasons are their own.
  */
 export async function generateMetadata({
   params,
@@ -29,24 +31,16 @@ export async function generateMetadata({
   return getPageMetadata({
     title: bracketTitle(model.edition),
     description: bracketDescription(model.edition),
-    slug: `/college/${sport}/playoffs/${division}/${year}`,
+    slug: bracketSeasonPath(model),
   });
-}
-
-async function SeasonBracket({ params }: { params: Params }) {
-  const { sport, division, year } = await params;
-  // The settings are already fetched for this page's metadata.
-  const [model, settings] = await Promise.all([
-    loadBracketPage({ sport, division, year }),
-    fetchGlobalSeoSettings(),
-  ]);
-  return <BracketPageView model={model} logo={settings?.footerLogo} />;
 }
 
 export default function SeasonBracketPage({ params }: { params: Params }) {
   return (
     <Suspense fallback={<BracketSkeleton />}>
-      <SeasonBracket params={params} />
+      {params.then(({ sport, division, year }) => (
+        <SeasonBracket sport={sport} division={division} year={year} />
+      ))}
     </Suspense>
   );
 }

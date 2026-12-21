@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { describeBallotPickContext } from "@/lib/ballot-pick-context";
-import type { BallotPickRow } from "@/lib/ballots-by-voter-data";
+import { describeBallotPickContext } from "@/features/rankings/ballot-pick-context";
+import type { BallotPickRow } from "@/features/rankings/ballots-by-voter-queries";
 
 function pick(overrides: Partial<BallotPickRow>): BallotPickRow {
   return {

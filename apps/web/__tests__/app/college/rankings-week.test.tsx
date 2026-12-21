@@ -1,8 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 
-import RankingsTabSkeleton from "@/components/rankings/rankings-tab-skeleton";
-import { sampleRankingTeam } from "../../helpers/vote-fixtures";
+import { sampleRankingTeam } from "@/__tests__/helpers/vote-fixtures";
+import RankingsTabSkeleton from "@/features/rankings/components/rankings-tab-skeleton";
 
 const {
   mockGetCachedYears,
@@ -33,7 +33,10 @@ const {
       params: Promise<unknown>,
       _fallback: unknown,
       render: (resolved: unknown) => Promise<React.ReactNode>,
-    ) => render(await params),
+    ) =>
+      (await import("@/__tests__/helpers/server-component")).renderable(
+        render(await params),
+      ),
   ),
 }));
 
@@ -53,7 +56,7 @@ vi.mock("@/lib/sanity-fetch", () => ({
   sanityFetchPage: mockSanityFetchPage,
 }));
 
-vi.mock("@/lib/rankings-data", () => ({
+vi.mock("@/features/rankings/rankings-queries", () => ({
   getCachedLatestPublishedPoll: mockGetCachedLatestPublishedPoll,
   getCachedYearsThatHaveVotes: mockGetCachedYears,
   getCachedWeeksThatHaveVotes: mockGetCachedWeeks,
@@ -98,7 +101,7 @@ vi.mock("@/components/json-ld", () => ({
   websiteId: "website-id",
 }));
 
-vi.mock("@/components/rankings/filters", () => ({
+vi.mock("@/features/rankings/components/filters", () => ({
   RankingsFilters: () => <div data-testid="rankings-filters" />,
 }));
 

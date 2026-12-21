@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import { TeamPageSkeleton } from "@/components/teams/team-page-skeleton";
+import { TeamPageSkeleton } from "@/features/teams/components/team-page-skeleton";
 
 describe("TeamPageSkeleton", () => {
   it("announces loading to screen readers", () => {

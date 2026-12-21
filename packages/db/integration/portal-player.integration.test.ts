@@ -15,6 +15,7 @@ import {
   conferenceSportSubdivisionsTable,
   conferencesTable,
   divisionsTable,
+  playersTable,
   publishedPlayersTable,
   publishedWireEventsTable,
   recruitmentsTable,
@@ -138,7 +139,6 @@ describe("getPublishedPlayer", () => {
     const page = await getPublishedPlayer(player.id);
     expect(page?.kind).toBe("player");
     if (page?.kind !== "player") return;
-    expect(page.data.indexable).toBe(true);
     expect(page.data.doc).toMatchObject({ id: player.id, lastName: "Brooks" });
     expect(page.data.doc.sports[0]!.recruitments[0]).toMatchObject({
       status: "committed",
@@ -160,13 +160,6 @@ describe("getPublishedPlayer", () => {
     });
     expect(Date.parse(page.data.publishedAt)).not.toBeNaN();
     expect(page.data.mergedIds).toEqual([]);
-  });
-
-  it("is not indexable before a commitment", async () => {
-    const player = await enter("Entered");
-    await pushPortal({ trigger: "admin" });
-    const page = await getPublishedPlayer(player.id);
-    expect(page).toMatchObject({ kind: "player", data: { indexable: false } });
   });
 
   it("sends a merged player to the survivor", async () => {
@@ -227,11 +220,15 @@ describe("getPublishedPlayer", () => {
 });
 
 describe("listIndexablePlayers", () => {
-  it("lists committed, unmerged players newest first", async () => {
+  it("lists every unmerged player newest first, committed or not", async () => {
     const first = await enter("First", true);
-    await enter("Entered");
+    const loser = await enter("Merged", true);
     await pushPortal({ trigger: "admin" });
-    const second = await enter("Second", true);
+    const second = await enter("Second");
+    await db
+      .update(playersTable)
+      .set({ mergedIntoId: first.id, pendingSince: new Date() })
+      .where(eq(playersTable.id, loser.id));
     await pushPortal({ trigger: "admin" });
 
     const listed = await listIndexablePlayers();

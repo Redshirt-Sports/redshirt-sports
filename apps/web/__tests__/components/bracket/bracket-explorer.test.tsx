@@ -21,13 +21,14 @@ vi.mock("next/link", () => ({
     <a href={href}>{children}</a>
   ),
 }));
-vi.mock("@/components/bracket/matchup-panel", () => ({
+vi.mock("@/features/brackets/components/matchup-panel", () => ({
   MatchupPanel: ({ game }: { game: { key: string } }) => (
     <div data-testid="panel">{game.key}</div>
   ),
 }));
 
-import { BracketExplorer } from "@/components/bracket/bracket-explorer";
+import { accessibilityIssues } from "@/__tests__/helpers/axe";
+import { BracketExplorer } from "@/features/brackets/components/bracket-explorer";
 
 function renderExplorer(view = bracketView()) {
   return render(
@@ -52,10 +53,11 @@ describe("BracketExplorer", () => {
 
   it("opens a game in a side sheet and keeps it in the URL", async () => {
     renderExplorer();
+    expect(await accessibilityIssues(document.body)).toEqual([]);
     expect(screen.queryByTestId("panel")).toBeNull();
 
     const card = screen.getByRole("button", {
-      name: "First round: No. 16 School 16 vs School 24, at School 16",
+      name: "First round: Date TBA at School 16 No. 16 School 16 vs School 24",
     });
     await userEvent.click(card);
 
@@ -92,7 +94,7 @@ describe("BracketExplorer", () => {
     mockIsMobile.mockReturnValue(true);
     renderExplorer();
     await userEvent.click(
-      screen.getByRole("button", { name: "Championship: TBD vs TBD" }),
+      screen.getByRole("button", { name: "Championship: Date TBA TBD vs TBD" }),
     );
     expect(await screen.findByTestId("panel")).toHaveTextContent("final");
     expect(
@@ -117,7 +119,7 @@ describe("BracketExplorer", () => {
     );
     expect(
       screen.getByRole("button", {
-        name: "First round: No. 16 School 16 14 vs School 24 31, Final, Greene Stadium",
+        name: "First round: Final Greene Stadium No. 16 School 16 14 vs School 24 31",
       }),
     ).toBeInTheDocument();
   });
@@ -128,7 +130,7 @@ describe("BracketExplorer", () => {
     renderExplorer(buildBracketView(FCS_SPEC, slots, []));
     await userEvent.click(
       screen.getByRole("button", {
-        name: "First round: No. 16 School 16 University vs School 24, at School 16 University",
+        name: "First round: Date TBA at School 16 University No. 16 School 16 University vs School 24",
       }),
     );
     expect(

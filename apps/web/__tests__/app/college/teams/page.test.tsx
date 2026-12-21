@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 
+import { renderable } from "@/__tests__/helpers/server-component";
+
 const {
   mockSanityFetchPage,
   mockSanityFetchMetadata,
@@ -45,7 +47,7 @@ vi.mock("@/lib/sanity-fetch", () => ({
   sanityFetchPage: mockSanityFetchPage,
 }));
 
-vi.mock("@/lib/post-lists", () => ({
+vi.mock("@/features/articles/articles-queries", () => ({
   getCachedSchoolPosts: mockGetCachedSchoolPosts,
 }));
 
@@ -96,7 +98,7 @@ vi.mock("@/components/live-ad-slot", () => ({
   ),
 }));
 
-vi.mock("@/lib/rankings-data", () => ({
+vi.mock("@/features/rankings/rankings-queries", () => ({
   getCachedRankedSchoolSanityIds: mockGetCachedRankedSchoolSanityIds,
   getCachedSchoolRankingHistory: mockGetCachedSchoolRankingHistory,
 }));
@@ -122,21 +124,21 @@ vi.mock("@/components/sanity-image", () => ({
 }));
 
 const mockGetCachedTeamRatings = vi.hoisted(() => vi.fn());
-vi.mock("@/lib/ratings/data", () => ({
+vi.mock("@/features/ratings/ratings-queries", () => ({
   getCachedTeamRatings: mockGetCachedTeamRatings,
 }));
 
-vi.mock("@/components/teams/team-ratings-inline", () => ({
+vi.mock("@/features/teams/components/team-ratings-inline", () => ({
   TeamRatingsInline: ({ ratings }: { ratings: { pool: { name: string } } }) => (
     <div data-testid="ratings-inline">{ratings.pool.name}</div>
   ),
 }));
 
-vi.mock("@/components/teams/team-poll-rank-inline", () => ({
+vi.mock("@/features/teams/components/team-poll-rank-inline", () => ({
   TeamPollRankInline: () => <div data-testid="football-rank-inline" />,
 }));
 
-vi.mock("@/components/teams/team-post-card", () => ({
+vi.mock("@/features/teams/components/team-post-card", () => ({
   TeamFeaturedArticle: ({ post }: { post: { title: string } }) => (
     <div data-testid="featured">{post.title}</div>
   ),
@@ -195,7 +197,7 @@ describe("TeamPage", () => {
     const page = await TeamPage({
       params: Promise.resolve({ slug: "alabama" }),
     });
-    render(page as ReactNode);
+    render(await renderable(page));
 
     expect(mockGetCachedTeamRatings).toHaveBeenCalledWith("school-1");
     expect(screen.getByTestId("ratings-inline")).toHaveTextContent("FCS");
@@ -279,7 +281,7 @@ describe("TeamPage", () => {
     const page = await TeamPage({
       params: Promise.resolve({ slug: "alabama" }),
     });
-    render(page as ReactNode);
+    render(await renderable(page));
 
     expect(
       screen.getByRole("heading", {
@@ -313,7 +315,7 @@ describe("TeamPage", () => {
     const page = await TeamPage({
       params: Promise.resolve({ slug: "alabama" }),
     });
-    render(page as ReactNode);
+    render(await renderable(page));
 
     const slot = screen.getByTestId("live-ad-slot");
     expect(slot).toHaveAttribute("data-placement", "team-sidebar");
@@ -323,7 +325,7 @@ describe("TeamPage", () => {
   it("throws notFound when school is missing", async () => {
     mockSanityFetchPage.mockResolvedValue({ data: null });
     await expect(
-      TeamPage({ params: Promise.resolve({ slug: "missing" }) }),
+      renderable(TeamPage({ params: Promise.resolve({ slug: "missing" }) })),
     ).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
@@ -333,7 +335,7 @@ describe("TeamPage", () => {
     mockGetCachedSchoolRankingHistory.mockResolvedValue({ polls: [] });
 
     await expect(
-      TeamPage({ params: Promise.resolve({ slug: "alabama" }) }),
+      renderable(TeamPage({ params: Promise.resolve({ slug: "alabama" }) })),
     ).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
@@ -404,7 +406,7 @@ describe("TeamPage", () => {
     const page = await TeamPage({
       params: Promise.resolve({ slug: "alabama" }),
     });
-    const { container } = render(page as ReactNode);
+    const { container } = render(await renderable(page));
     expect(container.querySelector(".rounded-full.bg-muted")).toBeTruthy();
   });
 
@@ -428,7 +430,7 @@ describe("TeamPage", () => {
     const page = await TeamPage({
       params: Promise.resolve({ slug: "alabama" }),
     });
-    const { container } = render(page as ReactNode);
+    const { container } = render(await renderable(page));
     expect(container.querySelector("img")).toBeTruthy();
     expect(container.querySelector(".rounded-full.bg-muted")).toBeNull();
   });
@@ -449,7 +451,7 @@ describe("TeamPage", () => {
     const page = await TeamPage({
       params: Promise.resolve({ slug: "alabama" }),
     });
-    render(page as ReactNode);
+    render(await renderable(page));
 
     expect(
       screen.getByRole("heading", { name: "Team Crimson Tide", level: 1 }),
@@ -468,7 +470,7 @@ describe("TeamPage", () => {
     const page = await TeamPage({
       params: Promise.resolve({ slug: "alabama" }),
     });
-    render(page as ReactNode);
+    render(await renderable(page));
 
     expect(screen.getByText("No recent stories yet.")).toBeInTheDocument();
   });
@@ -492,7 +494,7 @@ describe("TeamPage", () => {
     const page = await TeamPage({
       params: Promise.resolve({ slug: "alabama" }),
     });
-    render(page as ReactNode);
+    render(await renderable(page));
 
     expect(screen.getByText("No recent stories yet.")).toBeInTheDocument();
     expect(screen.queryByTestId("featured")).not.toBeInTheDocument();

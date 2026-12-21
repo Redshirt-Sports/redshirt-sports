@@ -45,7 +45,9 @@ describe("Breadcrumb", () => {
     ]);
     const page = screen.getByText("Components");
     expect(page).toHaveAttribute("aria-current", "page");
-    expect(page).toHaveAttribute("aria-disabled", "true");
+    // Not a link, so it isn't announced as one or given a tab stop.
+    expect(page).not.toHaveAttribute("role");
+    expect(page).not.toHaveAttribute("tabindex");
   });
 
   it("hides separators from screen readers and names the ellipsis", () => {

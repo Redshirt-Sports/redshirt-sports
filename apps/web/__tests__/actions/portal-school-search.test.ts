@@ -7,7 +7,9 @@ const { mockPublic, mockLimit, mockHeaders, mockColleges, mockHighSchools } =
     mockHighSchools: vi.fn(),
   }));
 
-vi.mock("@/lib/portal-data", () => ({ portalIsPublic: mockPublic }));
+vi.mock("@/features/portal/portal-queries", () => ({
+  portalIsPublic: mockPublic,
+}));
 vi.mock("@/server/ratelimit", () => ({
   portalSchoolSearchRatelimit: { limit: mockLimit },
 }));
@@ -33,7 +35,7 @@ vi.mock("@redshirt-sports/sanity/client", () => ({
 import {
   searchColleges,
   searchHighSchoolList,
-} from "@/actions/portal-school-search";
+} from "@/features/portal/school-search-actions";
 
 describe("the report form's school searches", () => {
   beforeEach(() => {

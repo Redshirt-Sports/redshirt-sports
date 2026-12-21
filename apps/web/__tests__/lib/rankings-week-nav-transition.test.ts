@@ -1,4 +1,4 @@
-import { rankingsWeekNavTransitionTypes } from "@/lib/rankings-week-nav-transition";
+import { rankingsWeekNavTransitionTypes } from "@/features/rankings/rankings-week-nav-transition";
 
 describe("rankingsWeekNavTransitionTypes", () => {
   it("returns lateral when the route week is missing", () => {

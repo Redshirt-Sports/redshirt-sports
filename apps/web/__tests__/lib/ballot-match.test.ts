@@ -1,7 +1,7 @@
 import {
   type ConsensusRank,
   computeBallotMatchPercent,
-} from "@/lib/ballot-match";
+} from "@/features/rankings/ballot-match";
 
 function consensusOf(ids: string[]): ConsensusRank[] {
   return ids.map((id, i) => ({ id, rank: i + 1 }));

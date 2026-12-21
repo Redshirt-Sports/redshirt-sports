@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   resolveVoterHighlightUserIds,
   voterBallotSlug,
-} from "@/lib/voter-ballot-slug";
+} from "@/features/rankings/voter-ballot-slug";
 
 describe("voterBallotSlug", () => {
   it("slugifies voter names", () => {

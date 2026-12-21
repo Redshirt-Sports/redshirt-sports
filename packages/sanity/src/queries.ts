@@ -413,6 +413,11 @@ export const queryArticleLists = defineQuery(/* groq */ `
 `);
 
 /** Newest-first post slugs for `generateStaticParams`; `$limit` caps the count. */
+/** Whether a published post has this slug; the proxy's 404 check. */
+export const queryPostSlugExists = defineQuery(/* groq */ `
+  defined(*[_type == "post" && slug.current == $slug][0]._id)
+`);
+
 export const queryPostPaths = defineQuery(/* groq */ `
   *[_type == "post" && defined(slug.current)]| order(publishedAt desc)[0...$limit]{"slug": slug.current}
 `);
@@ -630,6 +635,7 @@ export const queryGlobalSeoSettings = defineQuery(/* groq */ `
     ${footerLogoFragment},
     ${footerLogoDarkModeFragment},
     "defaultOpenGraphImage": defaultOpenGraphImage.asset->url + "?w=1200&h=630&dpr=3&fit=max",
+    "googleFavoritesIcon": googleFavoritesIcon.asset->url,
     socialLinks{
       facebook,
       twitter,

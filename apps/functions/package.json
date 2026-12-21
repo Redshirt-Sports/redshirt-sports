@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@sanity/client": "catalog:",
-    "@sanity/functions": "^1.10.1"
+    "@sanity/functions": "^1.13.0"
   },
   "devDependencies": {
     "@redshirt-sports/typescript-config": "workspace:*",

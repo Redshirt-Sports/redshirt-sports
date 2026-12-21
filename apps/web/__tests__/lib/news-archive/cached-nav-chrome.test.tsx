@@ -5,20 +5,20 @@ const { mockSanityFetchPage } = vi.hoisted(() => ({
   mockSanityFetchPage: vi.fn(),
 }));
 
-vi.mock("@/lib/news-archive/cached-global-navigation", () => ({
+vi.mock("@/features/articles/news-archive/cached-global-navigation", () => ({
   getCachedGlobalNavigation: (...args: unknown[]) =>
     mockSanityFetchPage(...args),
 }));
 
-vi.mock("@/components/news/college-news-archive-filters", () => ({
+vi.mock("@/features/articles/components/college-news-archive-filters", () => ({
   CollegeNewsArchiveFilters: () => <div data-testid="college-filters" />,
 }));
 
-vi.mock("@/components/news/news-archive-filters", () => ({
+vi.mock("@/features/articles/components/news-archive-filters", () => ({
   NewsArchiveFilters: () => <div data-testid="sport-filters" />,
 }));
 
-vi.mock("@/components/news/division-conference-picker", () => ({
+vi.mock("@/features/articles/components/division-conference-picker", () => ({
   DivisionConferencePicker: () => <div data-testid="picker" />,
 }));
 
@@ -29,7 +29,7 @@ import {
   CachedSportNewsFiltersInner,
   FolderConferencePickerSlot,
   FolderNewsFiltersBelowHeaderSlot,
-} from "@/lib/news-archive/cached-nav-chrome";
+} from "@/features/articles/news-archive/cached-nav-chrome";
 
 describe("cached news archive nav chrome", () => {
   beforeEach(() => {

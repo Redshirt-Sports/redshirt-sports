@@ -3,13 +3,19 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import {
   createHighSchool,
+  listHighSchoolDuplicates,
+  listHighSchoolStates,
   listHighSchools,
+  listHighSchoolsPage,
+  mergeHighSchoolGroup,
   mergeHighSchools,
   searchHighSchools,
   updateHighSchool,
 } from "../src/queries/high-schools";
 import {
+  countPortalPlayers,
   createPortalPlayer,
+  listPortalPlayers,
   updatePlayerBio,
 } from "../src/queries/portal-admin";
 import { pushPortal } from "../src/queries/portal-publish";
@@ -234,5 +240,165 @@ describe("high schools", () => {
       "St. John Bosco",
     ]);
     expect(await searchHighSchools("%%")).toEqual([]);
+  });
+
+  it("pages, filters and sorts the list", async () => {
+    const mater = await createHighSchool({
+      name: "Mater Dei",
+      city: "Santa Ana",
+      state: "CA",
+    });
+    await createHighSchool({ name: "Bosco", city: "Bellflower", state: "CA" });
+    await createHighSchool({ name: "Allen", state: "TX" });
+    await createHighSchool({ name: "No State Prep" });
+    for (const lastName of ["One", "Two"]) {
+      await createPortalPlayer({
+        firstName: "A",
+        lastName,
+        highSchoolId: mater.id,
+      });
+    }
+
+    const first = await listHighSchoolsPage({ pageSize: 2 });
+    expect(first.total).toBe(4);
+    expect(first.schools.map((s) => s.name)).toEqual(["Allen", "Bosco"]);
+    const second = await listHighSchoolsPage({ pageSize: 2, page: 2 });
+    expect(second.schools.map((s) => [s.name, s.players])).toEqual([
+      ["Mater Dei", 2],
+      ["No State Prep", 0],
+    ]);
+
+    expect(
+      (await listHighSchoolsPage({ state: "ca" })).schools.map((s) => s.name),
+    ).toEqual(["Bosco", "Mater Dei"]);
+    expect(
+      (await listHighSchoolsPage({ state: "none" })).schools.map((s) => s.name),
+    ).toEqual(["No State Prep"]);
+    const withPlayers = await listHighSchoolsPage({ players: "with" });
+    expect(withPlayers).toMatchObject({ total: 1 });
+    expect((await listHighSchoolsPage({ players: "without" })).total).toBe(3);
+    expect(
+      (await listHighSchoolsPage({ sort: "players" })).schools[0]?.name,
+    ).toBe("Mater Dei");
+    expect(
+      (await listHighSchoolsPage({ query: "bell" })).schools.map((s) => s.name),
+    ).toEqual(["Bosco"]);
+    expect(await listHighSchoolStates()).toEqual([
+      { state: "CA", schools: 2 },
+      { state: "TX", schools: 1 },
+      { state: null, schools: 1 },
+    ]);
+  });
+
+  it("lists a school's players on either desk", async () => {
+    const school = await createHighSchool({ name: "Allen", state: "TX" });
+    const other = await createHighSchool({ name: "Plano", state: "TX" });
+    const ids = [];
+    for (const lastName of ["Ay", "Bee"]) {
+      const created = await createPortalPlayer({
+        firstName: "P",
+        lastName,
+        highSchoolId: school.id,
+      });
+      ids.push(created.id);
+    }
+    await createPortalPlayer({
+      firstName: "P",
+      lastName: "Cee",
+      highSchoolId: other.id,
+    });
+    // Neither has a high school recruitment, so the recruiting desk alone
+    // wouldn't list them; the school's count covers both desks.
+    expect(await countPortalPlayers({ kind: "high_school" })).toBe(0);
+    const filters = { kind: "high_school" as const, highSchoolId: school.id };
+    expect(await countPortalPlayers(filters)).toBe(2);
+    const listed = await listPortalPlayers(filters);
+    expect(listed.map((p) => p.id).sort()).toEqual(ids.sort());
+  });
+
+  it("finds schools entered twice", async () => {
+    const a = await createHighSchool({
+      name: "St. Thomas Aquinas High School",
+      city: "Fort Lauderdale",
+      state: "FL",
+    });
+    const b = await createHighSchool({
+      name: "Saint Thomas Aquinas",
+      state: "FL",
+    });
+    const c = await createHighSchool({
+      name: "St Thomas Aquinas HS",
+      city: "Fort Lauderdale",
+      state: "fl",
+    });
+    // The same name in another city is another school.
+    await createHighSchool({
+      name: "St. Thomas Aquinas",
+      city: "Overland Park",
+      state: "KS",
+    });
+    await createHighSchool({
+      name: "Benedictine College Prep",
+      city: "Richmond",
+      state: "VA",
+    });
+    const typo = await createHighSchool({
+      name: "Benedictine Colege Prep",
+      state: "VA",
+    });
+    // A name with another real word in it is another school.
+    await createHighSchool({ name: "McKinney", city: "McKinney", state: "TX" });
+    await createHighSchool({
+      name: "McKinney Boyd",
+      city: "McKinney",
+      state: "TX",
+    });
+    await createPortalPlayer({
+      firstName: "A",
+      lastName: "One",
+      highSchoolId: c.id,
+    });
+
+    const groups = await listHighSchoolDuplicates();
+    expect(groups).toHaveLength(2);
+    expect(groups[0]).toMatchObject({ match: "same" });
+    // The school with players comes first: the likeliest to keep.
+    expect(groups[0]!.schools.map((s) => s.id)).toEqual([c.id, b.id, a.id]);
+    expect(groups[1]).toMatchObject({ match: "similar" });
+    expect(groups[1]!.schools.map((s) => s.id)).toContain(typo.id);
+  });
+
+  it("merges a whole group at once", async () => {
+    const keep = await createHighSchool({ name: "Allen", state: "TX" });
+    const one = await createHighSchool({ name: "Allen HS", state: "TX" });
+    const two = await createHighSchool({
+      name: "Allen High School",
+      state: "TX",
+    });
+    const players = [];
+    for (const [lastName, highSchoolId] of [
+      ["One", one.id],
+      ["Two", two.id],
+    ] as const) {
+      players.push(
+        await createPortalPlayer({ firstName: "A", lastName, highSchoolId }),
+      );
+    }
+    expect(
+      await mergeHighSchoolGroup({
+        fromIds: [one.id, two.id],
+        intoId: keep.id,
+      }),
+    ).toMatchObject({ moved: 2, removed: 2 });
+    for (const { id } of players) {
+      expect(await player(id)).toMatchObject({
+        highSchoolId: keep.id,
+        highSchoolName: "Allen",
+      });
+    }
+    expect((await schools()).map((s) => s.id)).toEqual([keep.id]);
+    await expect(
+      mergeHighSchoolGroup({ fromIds: [keep.id], intoId: keep.id }),
+    ).rejects.toMatchObject({ code: "high_school_merge_same" });
   });
 });

@@ -5,7 +5,7 @@ import {
   rankingsMethodologyHref,
   rankingsTabHrefForActive,
   rankingsWeekPath,
-} from "@/lib/rankings-nav";
+} from "@/features/rankings/rankings-nav";
 
 describe("rankings nav helpers", () => {
   it("builds week and methodology hrefs", () => {

@@ -87,18 +87,27 @@ export const WIRE_STATUS_TAB_VALUES = [
 ] as const;
 export type WireStatusTab = "" | (typeof WIRE_STATUS_TAB_VALUES)[number];
 
+/** Years of eligibility a player can report: `recruitments` checks 0 to 6. */
+export const WIRE_ELIGIBILITY_RANGE = { min: 0, max: 6 } as const;
+
 /** What a tracker view asks for: its filters, sort, and page. */
 export interface WireQuery {
   /** Player or school name; every word must match. */
   q: string;
   status: WireStatusTab;
-  position: string;
+  /** Position codes; a player at any of them matches. */
+  position: string[];
   /** A division or subdivision slug: the player's last or new team is at it. */
   level: string;
   /** A school key (`wireSchoolKey`): the player's last or new team. */
   school: string;
   playerClass: string;
   gradTransfer: boolean;
+  /**
+   * Reported years left, exactly; a player at any of them matches.
+   * A player who hasn't said matches none.
+   */
+  eligibility: number[];
   sort: WireSort;
   page: number;
 }
@@ -106,11 +115,12 @@ export interface WireQuery {
 export const EMPTY_WIRE_QUERY: WireQuery = {
   q: "",
   status: "",
-  position: "",
+  position: [],
   level: "",
   school: "",
   playerClass: "",
   gradTransfer: false,
+  eligibility: [],
   sort: "newest",
   page: 1,
 };
@@ -125,6 +135,18 @@ export interface WireCounts {
 }
 
 /**
+ * How many players report each year of eligibility left, under every filter
+ * but eligibility (status included). Only years someone reported are listed,
+ * so the filter offers what the cycle has, not a fixed range.
+ */
+export interface WireEligibilityCounts {
+  /** Fewest years first. */
+  years: { years: number; players: number }[];
+  /** Players who haven't reported it. */
+  unknown: number;
+}
+
+/**
  * One page of a tracker: its players' rows (every move of each, newest
  * first) with the schools, levels, and conferences they name, and the counts
  * for the whole filtered list. `levels` is the sport's whole tree, for the
@@ -132,6 +154,8 @@ export interface WireCounts {
  */
 export interface PortalWirePage extends PortalWireData {
   counts: WireCounts;
+  /** The transfer portal's only; null on recruiting. */
+  eligibility: WireEligibilityCounts | null;
   /** Players matching the filters and the status tab. */
   total: number;
   /** The page served: the one asked for, or the last there is. */

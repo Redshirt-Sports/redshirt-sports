@@ -28,6 +28,7 @@ export default defineConfig({
         "actions/**/*.{ts,tsx}",
         "server/**/*.{ts,tsx}",
         "components/**/*.{ts,tsx}",
+        "features/**/*.{ts,tsx}",
         "app/**/*.{ts,tsx}",
         "proxy.ts",
       ],

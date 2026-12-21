@@ -1,4 +1,7 @@
-import { formatKickoff, formatWeekRange } from "@/lib/fantasy";
+import {
+  formatKickoff,
+  formatWeekRange,
+} from "@/features/fantasy/fantasy-format";
 
 describe("fantasy formatting", () => {
   it("shows kickoffs in Eastern time, or TBA", () => {

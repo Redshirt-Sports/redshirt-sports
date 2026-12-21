@@ -4,7 +4,7 @@ import {
   getLegalHeadings,
   headingSlug,
   headingTextToSlug,
-} from "@/components/legal/headings";
+} from "@/features/legal/components/headings";
 
 function block(
   key: string,

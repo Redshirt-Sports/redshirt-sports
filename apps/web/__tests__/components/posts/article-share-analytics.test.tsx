@@ -14,7 +14,7 @@ import {
   ArticleShareToolbar,
   LargeArticleSocialShare,
   SmallArticleSocialShare,
-} from "@/components/posts/article-share";
+} from "@/features/articles/components/article-share";
 
 describe("share_clicked analytics", () => {
   beforeEach(() => {

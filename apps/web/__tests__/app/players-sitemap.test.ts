@@ -7,8 +7,10 @@ const { mockPublic, mockRecruiting, mockPlayers } = vi.hoisted(() => ({
 vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://redshirtsports.com/",
 }));
-vi.mock("@/lib/portal-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/portal-data")>()),
+vi.mock("@/features/portal/portal-queries", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/portal/portal-queries")
+  >()),
   portalIsPublic: mockPublic,
   recruitingIsPublic: mockRecruiting,
   getCachedIndexablePlayers: mockPlayers,
@@ -25,7 +27,7 @@ describe("player sitemap", () => {
     expect(mockPlayers).not.toHaveBeenCalled();
   });
 
-  it("lists every indexable player's page", async () => {
+  it("lists every published player's page", async () => {
     mockPublic.mockReturnValue(true);
     mockPlayers.mockResolvedValue([
       {

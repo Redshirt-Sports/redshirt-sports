@@ -3,11 +3,11 @@ import userEvent from "@testing-library/user-event";
 
 const { mockSubmit } = vi.hoisted(() => ({ mockSubmit: vi.fn() }));
 
-vi.mock("@/actions/submit-player-film", () => ({
+vi.mock("@/features/portal/film-actions", () => ({
   submitPlayerFilm: mockSubmit,
 }));
 
-import { FilmSubmitForm } from "@/components/portal/film-submit-form";
+import { FilmSubmitForm } from "@/features/portal/components/film-submit-form";
 
 describe("suggest film form", () => {
   afterEach(() => vi.clearAllMocks());

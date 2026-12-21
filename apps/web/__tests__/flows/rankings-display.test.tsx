@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import { sampleRankingTeam } from "../helpers/vote-fixtures";
+import { sampleRankingTeam } from "@/__tests__/helpers/vote-fixtures";
 
 /**
  * Rankings display flow: movement helpers + page rendering with prior week.
@@ -43,14 +43,17 @@ vi.mock("@/lib/draft-cache", () => ({
     params: Promise<unknown>,
     _fallback: unknown,
     render: (resolved: unknown) => Promise<React.ReactNode>,
-  ) => render(await params),
+  ) =>
+    (await import("@/__tests__/helpers/server-component")).renderable(
+      render(await params),
+    ),
 }));
 
 vi.mock("@/lib/sanity-fetch", () => ({
   sanityFetchPage: mockSanityFetchPage,
 }));
 
-vi.mock("@/lib/rankings-data", () => ({
+vi.mock("@/features/rankings/rankings-queries", () => ({
   getCachedLatestPublishedPoll: vi.fn().mockResolvedValue(null),
   getCachedYearsThatHaveVotes: mockGetCachedYears,
   getCachedWeeksThatHaveVotes: mockGetCachedWeeks,
@@ -87,7 +90,7 @@ vi.mock("@/components/json-ld", () => ({
   websiteId: "website-id",
 }));
 
-vi.mock("@/components/rankings/filters", () => ({
+vi.mock("@/features/rankings/components/filters", () => ({
   RankingsFilters: () => null,
 }));
 
