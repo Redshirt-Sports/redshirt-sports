@@ -1,6 +1,6 @@
 import { render } from "@testing-library/react";
 
-import { accessibilityIssues } from "./axe";
+import { accessibilityIssues } from "@/__tests__/helpers/axe";
 
 describe("accessibilityIssues", () => {
   it("names each broken element", async () => {

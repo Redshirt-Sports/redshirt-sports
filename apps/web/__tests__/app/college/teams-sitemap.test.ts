@@ -19,7 +19,7 @@ vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://redshirtsports.com",
 }));
 
-vi.mock("@/lib/rankings-data", () => ({
+vi.mock("@/features/rankings/rankings-queries", () => ({
   getCachedRankedSchoolSanityIds: mockGetCachedRankedSchoolSanityIds,
 }));
 

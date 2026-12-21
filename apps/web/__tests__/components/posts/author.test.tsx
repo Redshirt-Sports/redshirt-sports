@@ -4,7 +4,7 @@ import {
   AuthorItem,
   AuthorSection,
   MobileAuthorSection,
-} from "@/components/posts/author";
+} from "@/features/articles/components/author";
 
 vi.mock("next/link", () => ({
   __esModule: true,

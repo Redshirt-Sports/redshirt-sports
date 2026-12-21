@@ -16,7 +16,7 @@ vi.mock("@redshirt-sports/db/queries", () => ({
   getPublishedPlayerAddress: vi.fn(),
 }));
 // One answer per test file would hide repeat lookups, so don't cache here.
-vi.mock("@/lib/article-slug-cache", () => ({
+vi.mock("@/features/articles/article-slug-cache", () => ({
   createArticleSlugCache:
     (load: (slug: string) => Promise<boolean>) => (slug: string) =>
       load(slug),

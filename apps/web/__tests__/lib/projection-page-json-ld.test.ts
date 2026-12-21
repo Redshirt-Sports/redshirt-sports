@@ -7,10 +7,10 @@ vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://www.redshirtsports.com",
 }));
 
-import { bowlSeasonPath } from "@/lib/bowl-data";
-import { bowlPageJsonLd } from "@/lib/bowl-json-ld";
-import { bracketSeasonPath } from "@/lib/bracket-data";
-import { bracketPageJsonLd } from "@/lib/bracket-json-ld";
+import { bowlPageJsonLd } from "@/features/bowls/bowl-json-ld";
+import { bowlSeasonPath } from "@/features/bowls/bowls-queries";
+import { bracketPageJsonLd } from "@/features/brackets/bracket-json-ld";
+import { bracketSeasonPath } from "@/features/brackets/brackets-queries";
 
 const SITE = "https://www.redshirtsports.com";
 

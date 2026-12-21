@@ -1,14 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { sportHubBlurb } from "@/components/chrome/sport-mega-panel";
-import {
-  headerBreakpoints,
-  NavbarClient,
-  NavMenuContent,
-  navItemHasPanel,
-  navItemLabel,
-} from "@/components/navbar-client";
 import {
   aboutColumn,
   brokenFeatureColumn,
@@ -24,7 +16,15 @@ import {
   shopLink,
   singleSportRankingsMenu,
   teamsLink,
-} from "../helpers/nav-fixtures";
+} from "@/__tests__/helpers/nav-fixtures";
+import { sportHubBlurb } from "@/components/chrome/sport-mega-panel";
+import {
+  headerBreakpoints,
+  NavbarClient,
+  NavMenuContent,
+  navItemHasPanel,
+  navItemLabel,
+} from "@/components/navbar-client";
 
 const { mockUsePathname } = vi.hoisted(() => ({
   mockUsePathname: vi.fn(() => "/"),
@@ -56,7 +56,7 @@ vi.mock("@/components/logo", () => ({
   Logo: ({ alt }: { alt?: string | null }) => <div>{alt}</div>,
 }));
 
-vi.mock("@/components/search-bar", () => ({
+vi.mock("@/features/search/components/search-bar", () => ({
   SearchBar: ({ placeholder }: { placeholder?: string }) => (
     <input aria-label={placeholder ?? "search"} />
   ),

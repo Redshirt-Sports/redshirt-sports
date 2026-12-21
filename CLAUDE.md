@@ -138,12 +138,14 @@ Some entities exist in both systems (e.g., sports, schools) where Sanity is the 
 
 **Key Directories**:
 
-- `components/` - React components specific to web app
-- `server/` - Server-side utilities (rate limiting, database helpers)
-- `utils/` - Shared utilities (Redis, ESPN client, ballot processing)
-- `actions/` - Server actions (e.g., complete-onboarding)
+- `features/<feature>/` - One folder per product area (articles, rankings, voting, ratings, bowls, brackets, portal, teams, people, search, home, about, contact, legal, onboarding). Each holds its `components/`, its reads in `*-queries.ts` (starting with `import "server-only"`), its server actions in `*-actions.ts` (`"use server"`), and its plain helpers
+- `components/` - Shared chrome and building blocks used across features (navbar, footer, ads, JSON-LD, Sanity image, rich text)
+- `lib/` - Shared helpers: Sanity fetch and draft-mode wrappers, SEO, RSS, base URL
+- `server/`, `utils/` - Rate limiting and Redis
 - `types/` - TypeScript type definitions
 - `hooks/` - React hooks
+
+Pages compose and never fetch. A page renders static chrome and `<Suspense>`, resolves its `params` with `params.then(...)` (or `draftAwareParamsPage` for Sanity content, which keeps published pages in the static shell), and hands plain values (`slug`, `sport`, `perspective`) to an async feature component that does the reads. Page tests render that component with `renderable` from `__tests__/helpers/server-component.ts`.
 
 **Environment Variables**:
 

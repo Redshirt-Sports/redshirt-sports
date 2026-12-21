@@ -1,12 +1,12 @@
 import { playerPath } from "@redshirt-sports/db/portal";
 import type { MetadataRoute } from "next";
 
-import { getBaseUrl } from "@/lib/get-base-url";
 import {
   getCachedIndexablePlayers,
   portalIsPublic,
   recruitingIsPublic,
-} from "@/lib/portal-data";
+} from "@/features/portal/portal-queries";
+import { getBaseUrl } from "@/lib/get-base-url";
 
 /**
  * Every published player, committed or not, except those merged away.

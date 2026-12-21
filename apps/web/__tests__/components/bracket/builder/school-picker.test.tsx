@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { SchoolPicker } from "@/components/bracket/builder/school-picker";
+import { SchoolPicker } from "@/features/brackets/components/builder/school-picker";
 
 const schools = [
   {

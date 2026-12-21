@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import { RankMovement } from "@/components/rankings/rank-movement";
+import { RankMovement } from "@/features/rankings/components/rank-movement";
 
 describe("RankMovement", () => {
   it("renders up movement with delta and aria-label", () => {

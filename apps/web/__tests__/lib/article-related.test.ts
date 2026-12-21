@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { getArticleRelatedPosts } from "@/lib/article-related";
+import { getArticleRelatedPosts } from "@/features/articles/article-related";
 
 describe("getArticleRelatedPosts", () => {
   it("skips related sources without slugs", () => {

@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PlayerProfileSkeleton } from "@/components/portal/player-profile";
+import { PlayerProfileSkeleton } from "@/features/portal/components/player-profile";
 import {
   type PlayerParams,
   PlayerRoute,
   playerMetadata,
-} from "@/components/portal/player-route";
-import { portalIsPublic } from "@/lib/portal-data";
+} from "@/features/portal/components/player-route";
+import { portalIsPublic } from "@/features/portal/portal-queries";
 
 export function generateMetadata({
   params,
@@ -23,7 +23,9 @@ export default function PlayerPage({ params }: { params: PlayerParams }) {
   if (!portalIsPublic()) notFound();
   return (
     <Suspense fallback={<PlayerProfileSkeleton />}>
-      <PlayerRoute params={params} />
+      {params.then(({ slugId }) => (
+        <PlayerRoute slugId={slugId} />
+      ))}
     </Suspense>
   );
 }

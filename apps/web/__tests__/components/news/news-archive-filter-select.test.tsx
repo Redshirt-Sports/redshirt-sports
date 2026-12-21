@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { NewsArchiveFilterSelect } from "@/components/news/news-archive-filter-select";
+import { NewsArchiveFilterSelect } from "@/features/articles/components/news-archive-filter-select";
 
 vi.mock("@redshirt-sports/ui/components/select", async () => {
   const React = await import("react");

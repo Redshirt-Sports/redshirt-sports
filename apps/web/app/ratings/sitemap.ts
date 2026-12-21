@@ -1,8 +1,14 @@
 import type { MetadataRoute } from "next";
 
+import {
+  RATINGS_METHODOLOGY_PATH,
+  ratingsPaths,
+} from "@/features/ratings/format";
+import {
+  getCachedPublicPools,
+  getCachedWeeks,
+} from "@/features/ratings/ratings-queries";
 import { getBaseUrl } from "@/lib/get-base-url";
-import { getCachedPublicPools, getCachedWeeks } from "@/lib/ratings/data";
-import { RATINGS_METHODOLOGY_PATH, ratingsPaths } from "@/lib/ratings/format";
 
 /**
  * The shared methodology, then every public pool's latest page, accuracy, and

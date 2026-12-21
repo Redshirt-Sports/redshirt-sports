@@ -12,7 +12,7 @@ import {
   LargeArticleSocialShare,
   SmallArticleSocialShare,
   shareArticleUrl,
-} from "@/components/posts/article-share";
+} from "@/features/articles/components/article-share";
 
 vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://redshirtsports.com",

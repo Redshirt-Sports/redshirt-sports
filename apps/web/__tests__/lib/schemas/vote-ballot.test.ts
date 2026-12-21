@@ -1,4 +1,4 @@
-import { voteRequestSchema } from "@/lib/schemas/vote-ballot";
+import { voteRequestSchema } from "@/features/voting/vote-ballot-schema";
 
 function fullBallot(overrides: Record<string, string> = {}) {
   const ranks: Record<string, string> = {};

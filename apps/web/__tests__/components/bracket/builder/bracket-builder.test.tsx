@@ -18,8 +18,8 @@ import {
   bracketDraftStorageKey,
   pickWinner,
   seedDraft,
-} from "@/lib/bracket-builder";
-import type { BracketBuilderModel } from "@/lib/bracket-data";
+} from "@/features/brackets/bracket-builder";
+import type { BracketBuilderModel } from "@/features/brackets/brackets-queries";
 
 const mocks = vi.hoisted(() => ({
   capture: vi.fn(),
@@ -38,7 +38,7 @@ vi.mock("@redshirt-sports/analytics", () => ({
 vi.mock("@redshirt-sports/ui/components/toast", () => ({
   toast: { error: mocks.toastError },
 }));
-vi.mock("@/lib/bracket-capture", () => ({
+vi.mock("@/features/brackets/bracket-capture", () => ({
   captureBracketImage: mocks.captureImage,
   captureBracketPdf: mocks.capturePdf,
 }));
@@ -47,7 +47,7 @@ vi.mock("@/components/sanity-image", () => ({
   __esModule: true,
   default: ({ alt }: { alt: string }) => <span data-testid="logo">{alt}</span>,
 }));
-vi.mock("@/components/bracket/builder/school-picker", () => ({
+vi.mock("@/features/brackets/components/builder/school-picker", () => ({
   SchoolPicker: ({
     slotLabel,
     current,
@@ -63,11 +63,11 @@ vi.mock("@/components/bracket/builder/school-picker", () => ({
   ),
 }));
 vi.mock(
-  "@/components/bracket/builder/bracket-export-frame",
+  "@/features/brackets/components/builder/bracket-export-frame",
   async (importOriginal) => {
     const original =
       await importOriginal<
-        typeof import("@/components/bracket/builder/bracket-export-frame")
+        typeof import("@/features/brackets/components/builder/bracket-export-frame")
       >();
     return {
       BracketExportFrame: (
@@ -78,7 +78,7 @@ vi.mock(
   },
 );
 
-import { BracketBuilder } from "@/components/bracket/builder/bracket-builder";
+import { BracketBuilder } from "@/features/brackets/components/builder/bracket-builder";
 
 const KEY = "fcs-24-seed16-v2024";
 const STORAGE = bracketDraftStorageKey("football", "fcs", KEY);

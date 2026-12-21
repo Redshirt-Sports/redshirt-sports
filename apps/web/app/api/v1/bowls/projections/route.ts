@@ -4,7 +4,7 @@ import {
   bowlEditionLabel,
   getBowlAuthors,
   getCachedAllPublishedBowls,
-} from "@/lib/bowl-data";
+} from "@/features/bowls/bowls-queries";
 
 /**
  * Published bowl projections, for the Studio's bowl projection embed picker:

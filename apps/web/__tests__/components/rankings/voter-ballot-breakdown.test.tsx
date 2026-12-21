@@ -1,15 +1,15 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import VoterBallotBreakdown from "@/components/rankings/voter-ballot-breakdown";
-import VoterBreakdownDesktop from "@/components/rankings/voter-ballot-breakdown/desktop";
+import VoterBallotBreakdown from "@/features/rankings/components/voter-ballot-breakdown";
+import VoterBreakdownDesktop from "@/features/rankings/components/voter-ballot-breakdown/desktop";
 import {
   BallotMatchBadge,
   BallotMatchHeader,
-} from "@/components/rankings/voter-ballot-breakdown/match-badge";
-import VoterBreakdownMobile from "@/components/rankings/voter-ballot-breakdown/mobile";
-import { SyncedScroll } from "@/components/rankings/voter-ballot-breakdown/synced-scroll";
-import { TeamLogo } from "@/components/rankings/voter-ballot-breakdown/team-logo";
+} from "@/features/rankings/components/voter-ballot-breakdown/match-badge";
+import VoterBreakdownMobile from "@/features/rankings/components/voter-ballot-breakdown/mobile";
+import { SyncedScroll } from "@/features/rankings/components/voter-ballot-breakdown/synced-scroll";
+import { TeamLogo } from "@/features/rankings/components/voter-ballot-breakdown/team-logo";
 
 const { mockUseIsMobile } = vi.hoisted(() => ({
   mockUseIsMobile: vi.fn(),

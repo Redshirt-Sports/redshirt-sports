@@ -1,12 +1,15 @@
 import { postsSearchQuery } from "@redshirt-sports/sanity/queries";
 import { NextResponse } from "next/server";
 
-import { clientIp } from "@/lib/rankings-api-route";
+import { clientIp } from "@/features/rankings/rankings-api-route";
+import { searchEntities } from "@/features/search/search-queries";
+import {
+  normalizeSearchTerm,
+  toTextQuery,
+} from "@/features/search/search-term";
+import { buildSuggestions } from "@/features/search/suggestions";
 import { sanityFetchPage } from "@/lib/sanity-fetch";
-import { searchEntities } from "@/lib/search/search-entities";
-import { buildSuggestions } from "@/lib/search/suggestions";
 import { searchRatelimit } from "@/server/ratelimit";
-import { normalizeSearchTerm, toTextQuery } from "@/utils/search-term";
 
 const PUBLISHED = { perspective: "published", stega: false } as const;
 

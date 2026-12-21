@@ -6,8 +6,12 @@ import {
   playerDoc,
   playerSport,
   recruitment,
-} from "../helpers/portal-player";
-import { fakeWirePage, wireData, wireRow } from "../helpers/portal-wire";
+} from "@/__tests__/helpers/portal-player";
+import {
+  fakeWirePage,
+  wireData,
+  wireRow,
+} from "@/__tests__/helpers/portal-wire";
 
 const {
   mockPublic,
@@ -30,8 +34,10 @@ const {
 vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://redshirtsports.com/",
 }));
-vi.mock("@/lib/portal-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/portal-data")>()),
+vi.mock("@/features/portal/portal-queries", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/portal/portal-queries")
+  >()),
   portalIsPublic: mockPublic,
   recruitingIsPublic: mockRecruiting,
   getCachedPortalPlayer: mockPlayer,
@@ -99,9 +105,9 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+import { accessibilityIssues } from "@/__tests__/helpers/axe";
 import PlayerPage, { generateMetadata } from "@/app/players/[slugId]/page";
-import { PlayerProfileSkeleton } from "@/components/portal/player-profile";
-import { accessibilityIssues } from "../helpers/axe";
+import { PlayerProfileSkeleton } from "@/features/portal/components/player-profile";
 
 const params = (slugId: string) => ({ params: Promise.resolve({ slugId }) });
 
@@ -110,7 +116,7 @@ async function content(slugId: string) {
   const suspense = PlayerPage(params(slugId)) as ReactElement<{
     children: ReactElement;
   }>;
-  const child = suspense.props.children as ReactElement<object>;
+  const child = (await suspense.props.children) as ReactElement<object>;
   const Component = child.type as (props: object) => Promise<ReactElement>;
   return Component(child.props);
 }

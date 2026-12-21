@@ -50,7 +50,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-vi.mock("@/components/rankings/rankings-methodology-content", () => ({
+vi.mock("@/features/rankings/components/rankings-methodology-content", () => ({
   RankingsMethodologyContent: ({ adSlot }: { adSlot: ReactNode }) => (
     <div data-testid="methodology">{adSlot}</div>
   ),

@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 
-import { BallotsByVoterPanel } from "@/components/rankings/ballots-by-voter-panel";
-import type { VoterBallotCardData } from "@/lib/ballots-by-voter-data";
+import type { VoterBallotCardData } from "@/features/rankings/ballots-by-voter-queries";
+import { BallotsByVoterPanel } from "@/features/rankings/components/ballots-by-voter-panel";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),

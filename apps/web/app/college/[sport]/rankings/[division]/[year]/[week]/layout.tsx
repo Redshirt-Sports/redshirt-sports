@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import {
   RankingsWeekChrome,
   RankingsWeekChromeSkeleton,
-} from "@/components/rankings/rankings-week-chrome";
+} from "@/features/rankings/components/rankings-week-chrome";
 
 export default function RankingsWeekLayout({
   children,
