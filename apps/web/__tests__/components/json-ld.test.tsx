@@ -77,7 +77,20 @@ describe("JsonLdScript", () => {
 
     const script = container.querySelector("#test-json-ld");
     expect(script).toHaveAttribute("type", "application/ld+json");
-    expect(script?.textContent).toBe(JSON.stringify(data, null, 0));
+    expect(script?.textContent).toBe(JSON.stringify(data));
+  });
+
+  it("escapes < so a value can't close the script tag", () => {
+    const data = { name: "</script><script>alert(1)</script>" };
+
+    const { container } = render(
+      <JsonLdScript data={data} id="escaped-json-ld" />,
+    );
+
+    const script = container.querySelector("#escaped-json-ld");
+    expect(script?.textContent).not.toContain("</script>");
+    expect(JSON.parse(script?.textContent ?? "{}")).toEqual(data);
+    expect(container.querySelectorAll("script")).toHaveLength(1);
   });
 });
 
@@ -153,6 +166,7 @@ describe("buildPostPageJsonLd", () => {
     expect(article?.keywords).toBe("Recruiting");
     expect(article?.isPartOf).toEqual({ "@id": websiteId });
     expect(article?.publisher).toMatchObject({
+      "@type": "NewsMediaOrganization",
       "@id": organizationId,
       name: "Redshirt Sports",
     });
@@ -402,6 +416,7 @@ describe("OrganizationJsonLd", () => {
       container.querySelector("#organization-json-ld")?.textContent ?? "{}",
     );
 
+    expect(data["@type"]).toBe("NewsMediaOrganization");
     expect(data["@id"]).toBe(organizationId);
     expect(data.name).toBe("Redshirt Sports");
     expect(data.description).toBeUndefined();

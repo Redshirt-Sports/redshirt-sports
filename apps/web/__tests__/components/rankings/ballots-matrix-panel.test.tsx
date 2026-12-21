@@ -1,20 +1,30 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
+import type { BallotsPageMatrix } from "@/features/rankings/ballots-queries";
 import {
   BallotsMatrixPanel,
   describePick,
-} from "@/components/rankings/ballots-matrix-panel";
-import type { BallotsPageMatrix } from "@/lib/ballots-page-data";
+} from "@/features/rankings/components/ballots-matrix-panel";
 
-const replace = vi.hoisted(() => vi.fn());
 const search = vi.hoisted(() => ({ params: new URLSearchParams() }));
+// Like the router, a replace lands on the new URL; the switches then read it.
+const replace = vi.hoisted(() =>
+  vi.fn((href: string) => {
+    search.params = new URLSearchParams(href.split("?")[1] ?? "");
+  }),
+);
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace }),
   usePathname: () => "/college/football/rankings/fcs/2026/week-8/ballots",
   useSearchParams: () => search.params,
 }));
+
+// Each test starts on the bare URL.
+beforeEach(() => {
+  search.params = new URLSearchParams();
+});
 
 const matrix: BallotsPageMatrix = {
   voters: [
@@ -229,30 +239,25 @@ describe("BallotsMatrixPanel mobile columns", () => {
 
   it("highlights several voters and writes them to the URL", async () => {
     replace.mockClear();
+    const twoVoters: BallotsPageMatrix = {
+      ...matrix,
+      voters: [
+        ...matrix.voters,
+        {
+          userId: "u2",
+          slug: "bea-voter",
+          label: "Bea Voter",
+          shortLabel: "B. Voter",
+        },
+      ],
+      rows: matrix.rows.map((row) => ({
+        ...row,
+        cells: [...row.cells, { rank: 4, isOutlier: false, isLeftOff: false }],
+      })),
+    };
     const user = userEvent.setup();
     const { rerender } = render(
-      <BallotsMatrixPanel
-        matrix={{
-          ...matrix,
-          voters: [
-            ...matrix.voters,
-            {
-              userId: "u2",
-              slug: "bea-voter",
-              label: "Bea Voter",
-              shortLabel: "B. Voter",
-            },
-          ],
-          rows: matrix.rows.map((row) => ({
-            ...row,
-            cells: [
-              ...row.cells,
-              { rank: 4, isOutlier: false, isLeftOff: false },
-            ],
-          })),
-        }}
-        highlightVoterIds={["u1"]}
-      />,
+      <BallotsMatrixPanel matrix={twoVoters} highlightVoterIds={["u1"]} />,
     );
 
     expect(
@@ -269,6 +274,13 @@ describe("BallotsMatrixPanel mobile columns", () => {
       expect.stringContaining("voters=ada-voter%2Cbea-voter"),
       { scroll: false },
     );
+    // The page renders again with the new highlight.
+    rerender(
+      <BallotsMatrixPanel
+        matrix={twoVoters}
+        highlightVoterIds={["u1", "u2"]}
+      />,
+    );
     expect(screen.getByRole("columnheader", { name: "B. Voter" })).toHaveClass(
       "bg-primary/15",
     );
@@ -278,6 +290,9 @@ describe("BallotsMatrixPanel mobile columns", () => {
       await screen.findByRole("button", {
         name: "Stop highlighting Ada Voter · Outlet",
       }),
+    );
+    rerender(
+      <BallotsMatrixPanel matrix={twoVoters} highlightVoterIds={["u2"]} />,
     );
     await user.click(
       screen.getByRole("button", { name: "Stop highlighting Bea Voter" }),

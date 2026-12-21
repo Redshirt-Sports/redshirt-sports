@@ -5,8 +5,8 @@ import {
   parseNewsArchiveFilters,
   parseStoryTypeParam,
   postArchiveKicker,
-} from "@/lib/news-archive";
-import { MAX_SEARCH_LENGTH } from "@/utils/search-term";
+} from "@/features/articles/news-archive";
+import { MAX_SEARCH_LENGTH } from "@/features/search/search-term";
 import { MAX_PAGE_INDEX } from "@/utils/validate-page-index";
 
 describe("parseNewsArchiveFilters", () => {

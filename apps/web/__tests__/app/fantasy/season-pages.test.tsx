@@ -41,12 +41,12 @@ vi.mock("@redshirt-sports/db/fantasy", () => ({
   getMatchup: mocks.getMatchup,
   getLeagueActivity: mocks.getLeagueActivity,
 }));
-vi.mock("@/actions/fantasy-draft", () => ({
+vi.mock("@/features/fantasy/fantasy-draft-actions", () => ({
   autodraftAction: "autodraftAction",
   draftPickAction: "draftPickAction",
   queueAction: "queueAction",
 }));
-vi.mock("@/actions/fantasy-season", () => ({
+vi.mock("@/features/fantasy/fantasy-season-actions", () => ({
   addDropAction: "addDropAction",
   claimAction: "claimAction",
   cancelClaimAction: "cancelClaimAction",
@@ -54,7 +54,7 @@ vi.mock("@/actions/fantasy-season", () => ({
   proposeTradeAction: "proposeTradeAction",
   respondTradeAction: "respondTradeAction",
 }));
-vi.mock("@/components/fantasy/actions", () => ({
+vi.mock("@/features/fantasy/components/actions", () => ({
   ActionForm: ({
     action,
     fields,
@@ -90,26 +90,25 @@ vi.mock("@/components/fantasy/actions", () => ({
 import { DEFAULT_LEAGUE_SETTINGS } from "@redshirt-sports/fantasy/league";
 import { render, screen, within } from "@testing-library/react";
 
-import ActivityPage, {
+import ActivityPage from "@/app/fantasy/leagues/[leagueId]/activity/page";
+import DraftPage from "@/app/fantasy/leagues/[leagueId]/draft/page";
+import MatchupPage from "@/app/fantasy/leagues/[leagueId]/matchup/page";
+import PlayersPage from "@/app/fantasy/leagues/[leagueId]/players/page";
+import TeamPage from "@/app/fantasy/leagues/[leagueId]/teams/[teamId]/page";
+import {
   Activity,
   ActivitySkeleton,
-} from "@/app/fantasy/leagues/[leagueId]/activity/page";
-import DraftPage, {
-  Draft,
-  DraftSkeleton,
-} from "@/app/fantasy/leagues/[leagueId]/draft/page";
-import MatchupPage, {
+} from "@/features/fantasy/components/activity";
+import { Draft, DraftSkeleton } from "@/features/fantasy/components/draft";
+import {
   Matchup,
   MatchupSkeleton,
-} from "@/app/fantasy/leagues/[leagueId]/matchup/page";
-import PlayersPage, {
+} from "@/features/fantasy/components/matchup";
+import {
   Players,
   PlayersSkeleton,
-} from "@/app/fantasy/leagues/[leagueId]/players/page";
-import TeamPage, {
-  Team,
-  TeamSkeleton,
-} from "@/app/fantasy/leagues/[leagueId]/teams/[teamId]/page";
+} from "@/features/fantasy/components/players";
+import { Team, TeamSkeleton } from "@/features/fantasy/components/team";
 
 const LEAGUE_ID = "503936c6-a25f-49d9-ad66-4cec901ecf4a";
 const TEAM_ID = "7d8b3b9e-1f4c-4f3a-9a52-0c1d2e3f4a5b";
@@ -150,9 +149,10 @@ describe("page shells", () => {
       DraftPage({ params, searchParams: search() }),
       PlayersPage({ params, searchParams: search() }),
       MatchupPage({ params, searchParams: search() }),
-      ActivityPage({ params }),
+      ActivityPage({ params, searchParams: search() }),
       TeamPage({
         params: Promise.resolve({ leagueId: LEAGUE_ID, teamId: TEAM_ID }),
+        searchParams: search(),
       }),
     ]) {
       expect(page.type).toBe("div");
@@ -230,21 +230,14 @@ const room = (overrides: Record<string, unknown> = {}) => ({
 
 describe("draft room", () => {
   it("404s for a bad id or a non-member", async () => {
-    await expectNotFound(
-      Draft({
-        params: Promise.resolve({ leagueId: "x" }),
-        searchParams: search(),
-      }),
-    );
+    await expectNotFound(Draft({ leagueId: "x" }));
     mocks.getDraftRoom.mockResolvedValueOnce(null);
-    await expectNotFound(Draft({ params, searchParams: search() }));
+    await expectNotFound(Draft({ leagueId: LEAGUE_ID }));
   });
 
   it("shows the board, the clock and who's up", async () => {
     mocks.getDraftRoom.mockResolvedValueOnce(room());
-    render(
-      await Draft({ params, searchParams: search({ q: "wes", pos: "OL" }) }),
-    );
+    render(await Draft({ leagueId: LEAGUE_ID, q: "wes", pos: "OL" }));
     expect(mocks.getDraftRoom).toHaveBeenCalledWith({
       leagueId: LEAGUE_ID,
       userId: "user_1",
@@ -290,7 +283,7 @@ describe("draft room", () => {
         ],
       }),
     );
-    render(await Draft({ params, searchParams: search({ pos: "WR" }) }));
+    render(await Draft({ leagueId: LEAGUE_ID, pos: "WR" }));
     expect(mocks.getDraftRoom).toHaveBeenCalledWith(
       expect.objectContaining({ position: "WR", search: undefined }),
     );
@@ -312,7 +305,7 @@ describe("draft room", () => {
         picks: [],
       }),
     );
-    render(await Draft({ params, searchParams: search() }));
+    render(await Draft({ leagueId: LEAGUE_ID }));
     expect(screen.getByText(/^Starts Sun, Aug 29/)).toBeInTheDocument();
     expect(screen.getByText("Waiting to start")).toBeInTheDocument();
     expect(screen.getByTestId("schedule")).toHaveAttribute(
@@ -330,7 +323,7 @@ describe("draft room", () => {
         onClockTeamId: null,
       }),
     );
-    render(await Draft({ params, searchParams: search() }));
+    render(await Draft({ leagueId: LEAGUE_ID }));
     expect(
       screen.getByText("The commissioner hasn't set a draft time."),
     ).toBeInTheDocument();
@@ -343,7 +336,7 @@ describe("draft room", () => {
         onClockTeamId: null,
       }),
     );
-    render(await Draft({ params, searchParams: search() }));
+    render(await Draft({ leagueId: LEAGUE_ID }));
     expect(screen.getByTestId("schedule")).toHaveAttribute(
       "data-starts",
       "null",
@@ -354,7 +347,7 @@ describe("draft room", () => {
     mocks.getDraftRoom.mockResolvedValueOnce(
       room({ status: "complete", onClockTeamId: null, available: [] }),
     );
-    render(await Draft({ params, searchParams: search() }));
+    render(await Draft({ leagueId: LEAGUE_ID }));
     expect(screen.getByText("The draft is over.")).toBeInTheDocument();
     expect(screen.getByText("Rosters are set")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Available" })).toBeNull();
@@ -388,28 +381,23 @@ const roster = (overrides: Record<string, unknown> = {}) => ({
 
 describe("players page", () => {
   it("404s for a bad id or a non-member", async () => {
-    await expectNotFound(
-      Players({
-        params: Promise.resolve({ leagueId: "x" }),
-        searchParams: search(),
-      }),
-    );
+    await expectNotFound(Players({ leagueId: "x" }));
     mocks.getLeagueForMember.mockResolvedValueOnce(null);
-    await expectNotFound(Players({ params, searchParams: search() }));
+    await expectNotFound(Players({ leagueId: LEAGUE_ID }));
   });
 
   it("waits for the draft, and closes after the season", async () => {
     mocks.getLeagueForMember.mockResolvedValueOnce(
       league({ status: "drafting" }),
     );
-    render(await Players({ params, searchParams: search() }));
+    render(await Players({ leagueId: LEAGUE_ID }));
     expect(
       screen.getByText("Free agency opens when the draft is done."),
     ).toBeInTheDocument();
     mocks.getLeagueForMember.mockResolvedValueOnce(
       league({ status: "complete" }),
     );
-    render(await Players({ params, searchParams: search() }));
+    render(await Players({ leagueId: LEAGUE_ID }));
     expect(screen.getByText("The season is over.")).toBeInTheDocument();
     expect(mocks.listFreeAgents).not.toHaveBeenCalled();
   });
@@ -424,9 +412,7 @@ describe("players page", () => {
       }),
     ]);
     mocks.getTeamRoster.mockResolvedValueOnce(roster());
-    render(
-      await Players({ params, searchParams: search({ q: "x", pos: "RB" }) }),
-    );
+    render(await Players({ leagueId: LEAGUE_ID, q: "x", pos: "RB" }));
     expect(mocks.listFreeAgents).toHaveBeenCalledWith({
       leagueId: LEAGUE_ID,
       userId: "user_1",
@@ -448,36 +434,35 @@ describe("players page", () => {
     mocks.getLeagueForMember.mockResolvedValueOnce(league());
     mocks.listFreeAgents.mockResolvedValueOnce([athlete("Solo")]);
     mocks.getTeamRoster.mockResolvedValueOnce(null);
-    render(await Players({ params, searchParams: search() }));
+    render(await Players({ leagueId: LEAGUE_ID }));
     expect(
       within(screen.getByLabelText("Drop for Solo")).getAllByRole("option"),
     ).toHaveLength(1);
     mocks.getLeagueForMember.mockResolvedValueOnce(league());
     mocks.listFreeAgents.mockResolvedValueOnce([]);
     mocks.getTeamRoster.mockResolvedValueOnce(roster());
-    render(await Players({ params, searchParams: search() }));
+    render(await Players({ leagueId: LEAGUE_ID }));
     expect(screen.getByText("No players match.")).toBeInTheDocument();
   });
 });
 
 describe("team page", () => {
-  const teamParams = (teamId = TEAM_ID) =>
-    Promise.resolve({ leagueId: LEAGUE_ID, teamId });
+  const teamProps = (teamId = TEAM_ID) => ({ leagueId: LEAGUE_ID, teamId });
 
   it("404s for bad ids, outsiders and other leagues' teams", async () => {
-    await expectNotFound(Team({ params: teamParams("x") }));
+    await expectNotFound(Team(teamProps("x")));
     mocks.getLeagueForMember.mockResolvedValueOnce(null);
-    await expectNotFound(Team({ params: teamParams() }));
+    await expectNotFound(Team(teamProps()));
     expect(mocks.getTeamRoster).not.toHaveBeenCalled();
     mocks.getLeagueForMember.mockResolvedValueOnce(league());
     mocks.getTeamRoster.mockResolvedValueOnce(null);
-    await expectNotFound(Team({ params: teamParams() }));
+    await expectNotFound(Team(teamProps()));
   });
 
   it("lets me drop my own players in season", async () => {
     mocks.getLeagueForMember.mockResolvedValueOnce(league());
     mocks.getTeamRoster.mockResolvedValueOnce(roster());
-    render(await Team({ params: teamParams(MY_TEAM) }));
+    render(await Team(teamProps(MY_TEAM)));
     expect(forms("addDropAction")).toHaveLength(2);
     expect(screen.getByText("Bench")).toBeInTheDocument();
     expect(screen.getByText("QB · Montana")).toBeInTheDocument();
@@ -492,7 +477,7 @@ describe("team page", () => {
         roster({ teamId: TEAM_ID, name: "Bison", isMine: false }),
       )
       .mockResolvedValueOnce(roster());
-    render(await Team({ params: teamParams() }));
+    render(await Team(teamProps()));
     expect(forms("addDropAction")).toHaveLength(0);
     const [offer] = forms("proposeTradeAction");
     expect(JSON.parse(offer!.getAttribute("data-fields")!)).toEqual({
@@ -513,7 +498,7 @@ describe("team page", () => {
     mocks.getTeamRoster.mockResolvedValueOnce(
       roster({ players: [], isMine: false }),
     );
-    render(await Team({ params: teamParams() }));
+    render(await Team(teamProps()));
     expect(
       screen.getByText("No players yet. Rosters fill at the draft."),
     ).toBeInTheDocument();
@@ -557,24 +542,19 @@ const matchup = (overrides: Record<string, unknown> = {}) => ({
 
 describe("matchup page", () => {
   it("404s for a bad id or a non-member", async () => {
-    await expectNotFound(
-      Matchup({
-        params: Promise.resolve({ leagueId: "x" }),
-        searchParams: search(),
-      }),
-    );
+    await expectNotFound(Matchup({ leagueId: "x" }));
     mocks.getLeagueForMember.mockResolvedValueOnce(null);
-    await expectNotFound(Matchup({ params, searchParams: search() }));
+    await expectNotFound(Matchup({ leagueId: LEAGUE_ID }));
   });
 
   it("explains a week with no game", async () => {
     mocks.getLeagueForMember.mockResolvedValue(league());
     mocks.getMatchup.mockResolvedValue(null);
-    render(await Matchup({ params, searchParams: search() }));
+    render(await Matchup({ leagueId: LEAGUE_ID }));
     expect(
       screen.getByText("You don't have a game scheduled yet."),
     ).toBeInTheDocument();
-    render(await Matchup({ params, searchParams: search({ week: "9" }) }));
+    render(await Matchup({ leagueId: LEAGUE_ID, week: "9" }));
     expect(screen.getByText("You don't play that week.")).toBeInTheDocument();
     expect(mocks.getMatchup).toHaveBeenLastCalledWith(
       expect.objectContaining({ weekNumber: 9 }),
@@ -584,7 +564,7 @@ describe("matchup page", () => {
   it("shows both sides with live points", async () => {
     mocks.getLeagueForMember.mockResolvedValueOnce(league());
     mocks.getMatchup.mockResolvedValueOnce(matchup());
-    render(await Matchup({ params, searchParams: search({ week: "abc" }) }));
+    render(await Matchup({ leagueId: LEAGUE_ID, week: "abc" }));
     expect(mocks.getMatchup).toHaveBeenCalledWith(
       expect.objectContaining({ weekNumber: undefined }),
     );
@@ -612,7 +592,7 @@ describe("matchup page", () => {
         away: side("Bison", 10, 4),
       }),
     );
-    render(await Matchup({ params, searchParams: search() }));
+    render(await Matchup({ leagueId: LEAGUE_ID }));
     expect(screen.getByText(/· Playoffs · Final$/)).toBeInTheDocument();
     expect(screen.getByText("#1")).toBeInTheDocument();
     expect(screen.getByText("–")).toBeInTheDocument();
@@ -620,10 +600,10 @@ describe("matchup page", () => {
     mocks.getMatchup.mockResolvedValueOnce(
       matchup({ isPlayoff: true, away: null }),
     );
-    render(await Matchup({ params, searchParams: search() }));
+    render(await Matchup({ leagueId: LEAGUE_ID }));
     expect(screen.getByText("A first-round bye.")).toBeInTheDocument();
     mocks.getMatchup.mockResolvedValueOnce(matchup({ away: null }));
-    render(await Matchup({ params, searchParams: search() }));
+    render(await Matchup({ leagueId: LEAGUE_ID }));
     expect(screen.getByText("A bye week: no opponent.")).toBeInTheDocument();
   });
 });
@@ -653,21 +633,19 @@ const trade = (overrides: Record<string, unknown> = {}) => ({
 
 describe("activity page", () => {
   it("404s for a bad id or a non-member", async () => {
-    await expectNotFound(
-      Activity({ params: Promise.resolve({ leagueId: "x" }) }),
-    );
+    await expectNotFound(Activity({ leagueId: "x" }));
     mocks.getLeagueForMember.mockResolvedValueOnce(league());
     mocks.getLeagueActivity.mockResolvedValueOnce(null);
-    await expectNotFound(Activity({ params }));
+    await expectNotFound(Activity({ leagueId: LEAGUE_ID }));
     mocks.getLeagueForMember.mockResolvedValueOnce(null);
     mocks.getLeagueActivity.mockResolvedValueOnce(activity());
-    await expectNotFound(Activity({ params }));
+    await expectNotFound(Activity({ leagueId: LEAGUE_ID }));
   });
 
   it("says when there's nothing yet", async () => {
     mocks.getLeagueForMember.mockResolvedValueOnce(league());
     mocks.getLeagueActivity.mockResolvedValueOnce(activity());
-    render(await Activity({ params }));
+    render(await Activity({ leagueId: LEAGUE_ID }));
     expect(screen.getByText(/No offers yet/)).toBeInTheDocument();
     expect(screen.getByText(/Claim a player on waivers/)).toBeInTheDocument();
     expect(screen.getByText("No moves yet.")).toBeInTheDocument();
@@ -722,7 +700,7 @@ describe("activity page", () => {
         ],
       }),
     );
-    render(await Activity({ params }));
+    render(await Activity({ leagueId: LEAGUE_ID }));
     expect(
       screen.getAllByText(
         (_, el) =>

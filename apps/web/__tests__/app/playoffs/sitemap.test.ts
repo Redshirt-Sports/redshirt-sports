@@ -22,7 +22,7 @@ describe("playoffs sitemap", () => {
     await expect(sitemap()).resolves.toEqual([]);
   });
 
-  it("lists each division, season and projection with its newest change", async () => {
+  it("lists each division, past season and projection with its newest change", async () => {
     const oct14 = new Date("2026-10-14T12:00:00Z");
     const oct21 = new Date("2026-10-21T12:00:00Z");
     const nov23 = new Date("2026-11-23T12:00:00Z");
@@ -69,7 +69,7 @@ describe("playoffs sitemap", () => {
         changeFrequency: "weekly",
         priority: 0.8,
       },
-      { url: `${BASE}/2026`, lastModified: nov23, priority: 0.7 },
+      // 2026 is the newest season: its page's canonical is the landing page.
       { url: `${BASE}/2025`, lastModified: oct14, priority: 0.7 },
       {
         url: `${BASE}/2026/projections/week-8`,

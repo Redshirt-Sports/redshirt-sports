@@ -1,15 +1,35 @@
 import { LinkIcon } from "@sanity/icons/Link";
 import { UnlinkIcon } from "@sanity/icons/Unlink";
 import { Button, Card, Flex, Stack, Text } from "@sanity/ui";
+import { useEffect, useState } from "react";
 import {
   type StringInputProps,
   set,
   unset,
+  useClient,
   useCurrentUser,
-  useUser,
 } from "sanity";
 
+import { API_VERSION } from "@/utils/constant";
 import { isAdministrator } from "@/utils/current-user";
+
+/** The linked account's name, or undefined while loading and if unreadable. */
+function useAccountName(userId: string | undefined) {
+  const client = useClient({ apiVersion: API_VERSION });
+  const [account, setAccount] = useState<{ id: string; name: string }>();
+
+  useEffect(() => {
+    if (!userId) return;
+    const subscription = client.observable.users.getById(userId).subscribe({
+      next: (user) => setAccount({ id: userId, name: user.displayName }),
+      // A removed account can't be read; the generic label covers it.
+      error: () => setAccount(undefined),
+    });
+    return () => subscription.unsubscribe();
+  }, [client, userId]);
+
+  return account && account.id === userId ? account.name : undefined;
+}
 
 /**
  * Links an author to the Studio account of the person who writes as them,
@@ -19,7 +39,7 @@ import { isAdministrator } from "@/utils/current-user";
 export function StudioAccountInput(props: StringInputProps) {
   const { value, onChange, readOnly } = props;
   const currentUser = useCurrentUser();
-  const [linkedUser] = useUser(value ?? "");
+  const linkedName = useAccountName(value);
   const isMe = Boolean(value && value === currentUser?.id);
   const canUnlink = isMe || isAdministrator(currentUser);
 
@@ -50,7 +70,7 @@ export function StudioAccountInput(props: StringInputProps) {
           <Text size={1} weight="medium">
             {isMe
               ? "Linked to you"
-              : `Linked to ${linkedUser?.displayName ?? "a Studio account"}`}
+              : `Linked to ${linkedName ?? "a Studio account"}`}
           </Text>
           <Text size={0} muted>
             {value}

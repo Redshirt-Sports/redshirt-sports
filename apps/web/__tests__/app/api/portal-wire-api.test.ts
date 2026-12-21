@@ -7,8 +7,10 @@ const { mockPublic, mockRecruiting, mockGetWire, mockSchools, mockLimit } =
     mockLimit: vi.fn(),
   }));
 
-vi.mock("@/lib/portal-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/portal-data")>()),
+vi.mock("@/features/portal/portal-queries", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/portal/portal-queries")
+  >()),
   portalIsPublic: mockPublic,
   recruitingIsPublic: mockRecruiting,
   getPortalWirePage: mockGetWire,
@@ -25,7 +27,7 @@ import {
   OPTIONS,
 } from "@/app/api/v1/college/[sport]/transfer-portal/[year]/route";
 import { GET as schoolsGET } from "@/app/api/v1/college/[sport]/transfer-portal/[year]/schools/route";
-import { EMPTY_FILTERS } from "@/components/portal/wire-format";
+import { EMPTY_FILTERS } from "@/features/portal/components/wire-format";
 
 const call = (sport: string, year: string, search = "") =>
   GET(
@@ -67,8 +69,16 @@ describe("GET /api/v1/college/[sport]/transfer-portal/[year]", () => {
     expect(mockGetWire).toHaveBeenCalledWith("football", 2026, "transfer", {
       ...EMPTY_FILTERS,
       status: "committed",
-      position: "QB",
+      position: ["QB"],
       page: 3,
+    });
+  });
+
+  it("asks for every position in the query string", async () => {
+    await call("football", "2026", "?pos=WR&pos=DE");
+    expect(mockGetWire).toHaveBeenCalledWith("football", 2026, "transfer", {
+      ...EMPTY_FILTERS,
+      position: ["DE", "WR"],
     });
   });
 

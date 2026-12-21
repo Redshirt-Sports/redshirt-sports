@@ -4,7 +4,7 @@ import {
   formatWeekRange,
   positionParam,
   snakeOverall,
-} from "@/lib/fantasy";
+} from "@/features/fantasy/fantasy-format";
 
 describe("fantasy formatting", () => {
   it("shows kickoffs in Eastern time, or TBA", () => {

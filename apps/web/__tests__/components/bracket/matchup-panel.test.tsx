@@ -20,7 +20,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { MatchupPanel } from "@/components/bracket/matchup-panel";
+import { MatchupPanel } from "@/features/brackets/components/matchup-panel";
 
 function gamesOf(view: BracketView) {
   return new Map<string, BracketGameView>(

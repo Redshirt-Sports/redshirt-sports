@@ -3,7 +3,7 @@ import {
   validateBallotEntries,
   validateDivision,
   validateSport,
-} from "@/lib/vote-ballot";
+} from "@/features/rankings/vote-ballot";
 
 describe("processBallotSanityIds", () => {
   it("maps ranks to points from 25 down to 1", () => {

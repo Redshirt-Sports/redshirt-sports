@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement, ReactNode } from "react";
 
-import { wireData, wireRow } from "../helpers/portal-wire";
+import { wireData, wireRow } from "@/__tests__/helpers/portal-wire";
 
 const { mockPublic, mockHub, mockFetch, mockGetPageMetadata } = vi.hoisted(
   () => ({
@@ -16,11 +16,15 @@ const { mockPublic, mockHub, mockFetch, mockGetPageMetadata } = vi.hoisted(
 vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://redshirtsports.com/",
 }));
-vi.mock("@/lib/portal-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/portal-data")>()),
+vi.mock("@/features/portal/portal-queries", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/portal/portal-queries")
+  >()),
   portalIsPublic: mockPublic,
 }));
-vi.mock("@/lib/portal-hub", () => ({ getPortalHubData: mockHub }));
+vi.mock("@/features/portal/portal-hub-queries", () => ({
+  getPortalHubData: mockHub,
+}));
 vi.mock("@/lib/sanity-fetch", () => ({ sanityFetchPage: mockFetch }));
 vi.mock("@/lib/global-seo-settings", () => ({
   getPageMetadata: mockGetPageMetadata,
@@ -48,7 +52,7 @@ vi.mock("@/components/json-ld", () => ({
     </script>
   ),
 }));
-vi.mock("@/components/news/news-archive-river", () => ({
+vi.mock("@/features/articles/components/news-archive-river", () => ({
   NewsArchiveRiver: (props: {
     posts: { title: string }[];
     pageIndex: number;
@@ -91,10 +95,11 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+import { accessibilityIssues } from "@/__tests__/helpers/axe";
 import TransferPortalHubPage, {
   generateMetadata,
 } from "@/app/transfer-portal/page";
-import { PortalHubSkeleton } from "@/components/portal/hub-page";
+import { PortalHubSkeleton } from "@/features/portal/components/hub-page";
 
 const page = (value?: string) => ({
   searchParams: Promise.resolve(value ? { page: value } : {}),
@@ -137,6 +142,7 @@ const hub = {
       row: wireRow({
         eventId: 1,
         position: "QB",
+        eligibilityYears: 2,
         status: "committed",
         destination: { schoolId: "boise" },
       }),
@@ -234,6 +240,7 @@ describe("transfer portal hub", () => {
 
   it("lists the latest moves on the wire, linking to each player", async () => {
     render(await content());
+    expect(await accessibilityIssues(document.body)).toEqual([]);
     const moves = screen.getByRole("region", { name: "Portal wire" });
     expect(
       within(moves).getByRole("link", { name: "Jalen Brooks" }),
@@ -241,17 +248,16 @@ describe("transfer portal hub", () => {
     expect(within(moves).getAllByText("Football")).toHaveLength(3);
     expect(within(moves).getByText("Men's Basketball")).toBeInTheDocument();
     // Read out for screen readers, where the logos say it visually.
+    expect(within(moves).getByText("2 yrs left")).toBeInTheDocument();
     expect(
-      within(moves).getByText(", Montana to Boise State University"),
+      within(moves).getByText("Montana to Boise State University"),
+    ).toBeInTheDocument();
+    expect(within(moves).getByText("Montana to undecided")).toBeInTheDocument();
+    expect(
+      within(moves).getByText("returning to previous school"),
     ).toBeInTheDocument();
     expect(
-      within(moves).getByText(", Montana to undecided"),
-    ).toBeInTheDocument();
-    expect(
-      within(moves).getByText(", returning to previous school"),
-    ).toBeInTheDocument();
-    expect(
-      within(moves).getByText(", undisclosed to undecided"),
+      within(moves).getByText("undisclosed to undecided"),
     ).toBeInTheDocument();
     expect(
       within(moves).getByRole("link", { name: /Every football move/ }),
@@ -449,7 +455,7 @@ describe("transfer portal hub", () => {
     expect(screen.getByText("The lead.")).toBeInTheDocument();
     expect(screen.getByText("Sam Byline")).toBeInTheDocument();
     const wireRegion = screen.getByRole("region", { name: "Portal wire" });
-    expect(wireRegion).toHaveTextContent("OT6'6\" / 310R-Jr");
+    expect(wireRegion).toHaveTextContent("OT 6'6\" / 310 R-Jr");
 
     const trackers = screen.getByRole("region", { name: /Trackers/ });
     // A sport without a short tab name uses its own.

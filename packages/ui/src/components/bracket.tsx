@@ -1,3 +1,4 @@
+import { ScrollRegion } from "@redshirt-sports/ui/components/scroll-region";
 import { cn } from "@redshirt-sports/ui/lib/utils";
 import { Check } from "lucide-react";
 import type * as React from "react";
@@ -138,28 +139,6 @@ function teamLabel(team: BracketTeamLike) {
   return team.shortName ?? team.name ?? team.abbreviation ?? "TBD";
 }
 
-function sideName(side: BracketSideLike<BracketTeamLike>) {
-  return side.team ? teamLabel(side.team) : side.placeholder;
-}
-
-/** What a card says aloud, since its button label replaces its contents. */
-function gameLabel(
-  game: BracketGameLike<BracketTeamLike>,
-  details: (string | null)[],
-) {
-  const side = (s: BracketSideLike<BracketTeamLike>) =>
-    [
-      s.showSeed && s.seed !== null ? `No. ${s.seed}` : null,
-      sideName(s),
-      s.score,
-    ]
-      .filter((part) => part !== null)
-      .join(" ");
-  return [`${game.roundLabel}: ${side(game.sideA)} vs ${side(game.sideB)}`]
-    .concat(details.filter((detail) => detail !== null))
-    .join(", ");
-}
-
 /* Card geometry. A card is a header strip over two team rows, centred in its
  * grid rows, so the midpoint between its teams sits at 50% + head / 2. */
 const TEAMS_MID = "(50% + var(--bracket-head) / 2)";
@@ -181,8 +160,8 @@ function TeamLine<T extends BracketTeamLike>({
   renderEmpty?: BracketProps<T>["renderEmpty"];
   renderTeamAction?: BracketProps<T>["renderTeamAction"];
   tightSeeds?: boolean;
-  /** Set in picking mode: the row's spoken label and what a click does. */
-  pick?: { label: string; onPick: () => void };
+  /** Set in picking mode: the game's round, read aloud, and what a click does. */
+  pick?: { round: string; onPick: () => void };
 }) {
   const row = "flex h-(--bracket-team-h) w-full items-stretch text-sm";
   const tone = cn(
@@ -209,7 +188,14 @@ function TeamLine<T extends BracketTeamLike>({
   const content = (
     <>
       {tightSeeds && !side.showSeed ? null : (
-        <span className={seedCell}>{side.showSeed ? side.seed : null}</span>
+        <span className={seedCell}>
+          {side.showSeed && side.seed !== null ? (
+            <>
+              <span className="sr-only">No. </span>
+              {side.seed}
+            </>
+          ) : null}
+        </span>
       )}
       <span className="flex min-w-0 flex-1 items-center gap-2 truncate">
         {renderTeam(side.team)}
@@ -229,13 +215,14 @@ function TeamLine<T extends BracketTeamLike>({
           type="button"
           onClick={pick.onPick}
           aria-pressed={side.isWinner}
-          aria-label={pick.label}
           className={cn(
             cell,
             "cursor-pointer outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset",
           )}
         >
+          <span className="sr-only">{`${pick.round}: pick `}</span>
           {content}
+          <span className="sr-only"> to win</span>
           {side.isWinner ? (
             <Check className="size-3.5 shrink-0 text-primary" aria-hidden />
           ) : null}
@@ -304,7 +291,7 @@ function GameCard<T extends BracketTeamLike>({
           // A winner needs someone to beat.
           picking && game.sideA.team && game.sideB.team
             ? {
-                label: `${game.roundLabel}: pick ${sideName(side)} to win`,
+                round: game.roundLabel,
                 onPick: () => picking.onPick(game.key, which),
               }
             : undefined
@@ -339,7 +326,6 @@ function GameCard<T extends BracketTeamLike>({
               type: "button" as const,
               onClick: () => selection.onSelect(game.key),
               "aria-pressed": selection.selectedKey === game.key,
-              "aria-label": gameLabel(game, [status, site]),
             }
           : {})}
         className={cn(
@@ -352,6 +338,9 @@ function GameCard<T extends BracketTeamLike>({
           shift === "up" && "-translate-y-[calc(var(--bracket-team-h)/2)]",
         )}
       >
+        {/* A card has no label of its own: it reads as its contents, so what's
+            spoken and what's shown can't differ. */}
+        <span className="sr-only">{`${game.roundLabel}: `}</span>
         {/* Two lines, when on top and where below, so neither crowds the
             other out. Every column (or the caption over a stacked round)
             names the round, so the card doesn't repeat it. */}
@@ -366,7 +355,11 @@ function GameCard<T extends BracketTeamLike>({
           </span>
           <span className="truncate whitespace-nowrap">{site ?? "\u00a0"}</span>
         </div>
-        <div className="divide-y divide-border">{lines}</div>
+        <div className="divide-y divide-border">
+          {lines[0]}
+          <span className="sr-only"> vs </span>
+          {lines[1]}
+        </div>
       </Card>
     </div>
   );
@@ -702,7 +695,8 @@ export function Bracket<T extends BracketTeamLike>({
   // A reader's own picks have no round in progress.
   const currentRound = picking ? null : roundInProgress(view);
   return (
-    <div
+    <ScrollRegion
+      aria-label="Bracket games"
       className={cn(
         "[--bracket-card:11.5rem] [--bracket-gap:1.25rem] [--bracket-head:2.125rem] [--bracket-team-h:2.25rem] [--bracket-unit:9.5rem]",
         "overflow-x-auto overscroll-x-contain pb-3",
@@ -744,6 +738,6 @@ export function Bracket<T extends BracketTeamLike>({
           {...shared}
         />
       </div>
-    </div>
+    </ScrollRegion>
   );
 }

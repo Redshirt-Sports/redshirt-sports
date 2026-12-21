@@ -6,7 +6,7 @@ import {
   playerDoc,
   playerSport,
   recruitment,
-} from "../helpers/portal-player";
+} from "@/__tests__/helpers/portal-player";
 
 const { mockPublic, mockPlayer, mockGetPageMetadata } = vi.hoisted(() => ({
   mockPublic: vi.fn(),
@@ -14,8 +14,10 @@ const { mockPublic, mockPlayer, mockGetPageMetadata } = vi.hoisted(() => ({
   mockGetPageMetadata: vi.fn((input: unknown) => input),
 }));
 
-vi.mock("@/lib/portal-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/portal-data")>()),
+vi.mock("@/features/portal/portal-queries", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/portal/portal-queries")
+  >()),
   portalIsPublic: mockPublic,
   getCachedPortalPlayer: mockPlayer,
 }));
@@ -27,7 +29,7 @@ vi.mock("@redshirt-sports/sanity/queries", () => ({
   queryPlayerStories: "PLAYER_STORIES",
 }));
 vi.mock("@/components/live-ad-slot", () => ({ LiveAdSlot: () => null }));
-vi.mock("@/actions/submit-player-film", () => ({
+vi.mock("@/features/portal/film-actions", () => ({
   submitPlayerFilm: vi.fn(),
 }));
 vi.mock("@/components/json-ld", () => ({ JsonLdScript: () => null }));
@@ -84,7 +86,7 @@ async function content(
   const suspense = Page(params(slugId)) as ReactElement<{
     children: ReactElement;
   }>;
-  const child = suspense.props.children as ReactElement<object>;
+  const child = (await suspense.props.children) as ReactElement<object>;
   const Component = child.type as (props: object) => Promise<ReactElement>;
   return Component(child.props);
 }
@@ -400,7 +402,7 @@ describe("player schools and visits pages", () => {
     );
   });
 
-  it("titles each page, and keeps empty or unindexed ones out of search", async () => {
+  it("titles each page, and keeps empty ones out of search", async () => {
     expect(await schoolsMetadata(params("jalen-brooks-100000"))).toMatchObject({
       title: "Jalen Brooks Schools & Offers",
       slug: "/players/jalen-brooks-100000/schools",
@@ -412,15 +414,6 @@ describe("player schools and visits pages", () => {
       description: expect.stringContaining("official, unofficial, and coach"),
     });
 
-    mockPlayer.mockResolvedValue({
-      kind: "player",
-      data: playerData({ doc: playerDoc(), indexable: false }),
-    });
-    expect(
-      (await schoolsMetadata(params("jalen-brooks-100000"))) as {
-        noIndex: boolean;
-      },
-    ).toMatchObject({ noIndex: true });
     mockPlayer.mockResolvedValue(player(playerDoc()));
     expect(await visitsMetadata(params("jalen-brooks-100000"))).toMatchObject({
       noIndex: true,

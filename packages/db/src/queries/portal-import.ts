@@ -56,9 +56,6 @@ const sameSchool = (stored: School, school: ResolvedSchool) =>
     : stored.schoolId === null &&
       stored.schoolName?.toLowerCase() === school.schoolName.toLowerCase();
 
-const schoolLabel = (school: PortalImportSchool) =>
-  typeof school === "string" ? school : school.schoolId;
-
 const dayOf = (value: Date) => value.toISOString().slice(0, 10);
 
 type PendingEvent = {
@@ -79,6 +76,7 @@ export interface PortalImportOptions {
 function importer(options: PortalImportOptions) {
   const { apply, actorUserId = null } = options;
   const schoolCache = new Map<string, ResolvedSchool | string>();
+  const schoolNames = new Map<string, string>();
   let sportsBySlug: Map<string, { id: string; slug: string }> | null = null;
 
   async function sportFor(slug: string) {
@@ -99,9 +97,10 @@ function importer(options: PortalImportOptions) {
     let result: ResolvedSchool | string;
     if (typeof input !== "string") {
       const [found] = await db
-        .select({ id: schoolsTable.id })
+        .select({ id: schoolsTable.id, name: schoolsTable.name })
         .from(schoolsTable)
         .where(eq(schoolsTable.id, input.schoolId));
+      if (found?.name) schoolNames.set(found.id, found.name);
       result = found
         ? { schoolId: found.id }
         : `no school with id ${input.schoolId}`;
@@ -128,6 +127,13 @@ function importer(options: PortalImportOptions) {
     }
     schoolCache.set(key, result);
     return result;
+  }
+
+  /** A school as the file gave it; one given by id is shown by its name. */
+  async function schoolLabel(input: PortalImportSchool) {
+    if (typeof input === "string") return input;
+    await resolveSchool(input);
+    return schoolNames.get(input.schoolId) ?? input.schoolId;
   }
 
   /** Existing players for the row. `byName`: only the name matched. */
@@ -496,7 +502,7 @@ function importer(options: PortalImportOptions) {
   ): Promise<PortalImportResult["past"]> {
     const results: PortalImportResult["past"] = [];
     for (const past of row.pastTransfers) {
-      const label = `${schoolLabel(past.from)} → ${past.to ? schoolLabel(past.to) : "origin"}`;
+      const label = `${await schoolLabel(past.from)} → ${past.to ? await schoolLabel(past.to) : "origin"}`;
       const done = (outcome: PortalImportPastOutcome, note: string) =>
         results.push({ outcome, note: `${label}: ${note}` });
       const dates = [past.enteredAt, past.committedAt, past.signedAt].filter(
@@ -504,6 +510,12 @@ function importer(options: PortalImportOptions) {
       );
       if (dates.some((value, i) => i > 0 && value < (dates[i - 1] as Date))) {
         done("skipped", "dates must run entered, committed, signed");
+        continue;
+      }
+      // Just the school: a transfer needs the day they entered.
+      const schoolOnly = !past.enteredAt;
+      if (schoolOnly && dates.length > 0) {
+        done("skipped", "committed and signed dates need past_entered_at");
         continue;
       }
       if (!player.playerId || !player.sportId || !player.origin) {
@@ -521,7 +533,7 @@ function importer(options: PortalImportOptions) {
           done("skipped", typeof from === "string" ? from : (to as string));
           continue;
         }
-        let career = await careerOf(player.playerId, player.sportId);
+        const career = await careerOf(player.playerId, player.sportId);
         const toStint = career.find((stint) => sameSchool(stint, to));
         if (!toStint) {
           done("skipped", "no stint at the school they moved to");
@@ -531,11 +543,11 @@ function importer(options: PortalImportOptions) {
           done("unchanged", "already recorded");
           continue;
         }
-        let fromStint = career.find(
+        const inCareer = career.some(
           (stint) =>
             sameSchool(stint, from) && stint.startYear < toStint.startYear,
         );
-        if (!fromStint) {
+        if (!inCareer) {
           if (!past.fromStartYear) {
             done(
               "skipped",
@@ -546,7 +558,9 @@ function importer(options: PortalImportOptions) {
           if (!apply) {
             done(
               "recorded",
-              `adds the school, then the ${toStint.startYear} transfer`,
+              schoolOnly
+                ? "adds the school; no transfer without past_entered_at"
+                : `adds the school, then the ${toStint.startYear} transfer`,
             );
             continue;
           }
@@ -559,8 +573,15 @@ function importer(options: PortalImportOptions) {
             endYear: past.fromEndYear ?? toStint.startYear - 1,
             actorUserId,
           });
-          career = await careerOf(player.playerId, player.sportId);
-          fromStint = career.find((stint) => sameSchool(stint, from));
+        }
+        if (!past.enteredAt) {
+          done(
+            inCareer ? "unchanged" : "recorded",
+            inCareer
+              ? "already in their career"
+              : "added the school; no transfer without past_entered_at",
+          );
+          continue;
         }
         if (!apply) {
           done("recorded", `the ${toStint.startYear} transfer`);

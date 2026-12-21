@@ -3,14 +3,19 @@ const { mockCycles, mockWire } = vi.hoisted(() => ({
   mockWire: vi.fn(),
 }));
 
-vi.mock("@/lib/portal-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/portal-data")>()),
+vi.mock("@/features/portal/portal-queries", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/portal/portal-queries")
+  >()),
   getCachedPortalCycles: mockCycles,
   getPortalWirePage: mockWire,
 }));
 
-import { getPortalHubData, latestPortalMoves } from "@/lib/portal-hub";
-import { fakeWirePage, wireRow } from "../helpers/portal-wire";
+import { fakeWirePage, wireRow } from "@/__tests__/helpers/portal-wire";
+import {
+  getPortalHubData,
+  latestPortalMoves,
+} from "@/features/portal/portal-hub-queries";
 
 const football = fakeWirePage([
   wireRow({

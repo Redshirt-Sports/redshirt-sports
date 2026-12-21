@@ -111,7 +111,10 @@ export function fakeWirePage(
     .filter(Boolean);
 
   let players = [...latest.values()].filter((row) => {
-    if (params.get("pos") && row.position !== params.get("pos")) return false;
+    const positions = params.getAll("pos");
+    if (positions.length && !positions.includes(row.position ?? "")) {
+      return false;
+    }
     if (params.get("class") && row.classAtEntry !== params.get("class")) {
       return false;
     }
@@ -154,6 +157,35 @@ export function fakeWirePage(
         a.firstName.localeCompare(b.firstName),
     );
   }
+  // The eligibility counts: every filter but eligibility, status included.
+  // Only years someone reported, fewest first.
+  const status = params.get("status");
+  const perYear = new Map<number, number>();
+  let unknown = 0;
+  for (const row of players) {
+    if (status && tab(row.status) !== status) continue;
+    if (row.eligibilityYears === undefined) unknown += 1;
+    else {
+      perYear.set(
+        row.eligibilityYears,
+        (perYear.get(row.eligibilityYears) ?? 0) + 1,
+      );
+    }
+  }
+  const eligibility = {
+    years: [...perYear]
+      .sort(([a], [b]) => a - b)
+      .map(([years, count]) => ({ years, players: count })),
+    unknown,
+  };
+  const picked = params.getAll("elig").map(Number);
+  if (picked.length) {
+    players = players.filter(
+      (row) =>
+        row.eligibilityYears !== undefined &&
+        picked.includes(row.eligibilityYears),
+    );
+  }
   const counts = {
     all: players.length,
     announced: 0,
@@ -162,7 +194,6 @@ export function fakeWirePage(
     withdrawn: 0,
   };
   for (const row of players) counts[tab(row.status)] += 1;
-  const status = params.get("status");
   if (status) players = players.filter((row) => tab(row.status) === status);
   const total = players.length;
   const pages = Math.max(1, Math.ceil(total / pageSize));
@@ -178,7 +209,7 @@ export function fakeWirePage(
     .sort(
       (a, b) => order.indexOf(a.recruitmentId) - order.indexOf(b.recruitmentId),
     );
-  return { ...wireData(rows), counts, total, page, pageSize };
+  return { ...wireData(rows), counts, eligibility, total, page, pageSize };
 }
 
 /** `fetch` answering the tracker's JSON from these rows. */

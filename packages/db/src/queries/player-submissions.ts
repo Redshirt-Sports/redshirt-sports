@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { primaryDb as db } from "../client";
 import type { PlayerSubmissionStatus } from "../portal/constants";
@@ -119,41 +119,60 @@ export type PlayerSubmission = ReturnType<typeof toSubmission>;
 export const SUBMISSIONS_PAGE_SIZE = 25;
 
 /**
- * Submissions with a status, newest first, a page at a time (keyset on id,
- * using the `(status, created_at)` index's order; ids rise with time).
+ * Submissions with a status, newest first, a page at a time (1-based), with
+ * the total for page numbers. Ordered by id, which rises with time.
  */
 export async function listPlayerSubmissions(input: {
   status: PlayerSubmissionStatus;
-  beforeId?: number;
+  page?: number;
 }) {
+  const page = Math.max(1, Math.floor(input.page ?? 1));
+  const where = eq(playerSubmissionsTable.status, input.status);
+  const [rows, [total]] = await Promise.all([
+    db
+      .select({
+        ...inboxColumns,
+        reviewer: sql<
+          string | null
+        >`nullif(trim(${usersTable.firstName} || ' ' || ${usersTable.lastName}), '')`,
+      })
+      .from(playerSubmissionsTable)
+      .leftJoin(
+        usersTable,
+        eq(usersTable.id, playerSubmissionsTable.reviewedByUserId),
+      )
+      .where(where)
+      .orderBy(desc(playerSubmissionsTable.id))
+      .limit(SUBMISSIONS_PAGE_SIZE)
+      .offset((page - 1) * SUBMISSIONS_PAGE_SIZE),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(playerSubmissionsTable)
+      .where(where),
+  ]);
+  return {
+    submissions: rows.map(({ reviewer, ...row }) => ({
+      ...toSubmission(row),
+      reviewer,
+    })),
+    total: Number(total?.count ?? 0),
+    page,
+    pageSize: SUBMISSIONS_PAGE_SIZE,
+  };
+}
+
+/** How many submissions have each status, for the inbox tabs. */
+export async function countPlayerSubmissionsByStatus() {
   const rows = await db
     .select({
-      ...inboxColumns,
-      reviewer: sql<
-        string | null
-      >`nullif(trim(${usersTable.firstName} || ' ' || ${usersTable.lastName}), '')`,
+      status: playerSubmissionsTable.status,
+      count: sql<number>`count(*)::int`,
     })
     .from(playerSubmissionsTable)
-    .leftJoin(
-      usersTable,
-      eq(usersTable.id, playerSubmissionsTable.reviewedByUserId),
-    )
-    .where(
-      and(
-        eq(playerSubmissionsTable.status, input.status),
-        input.beforeId
-          ? lt(playerSubmissionsTable.id, input.beforeId)
-          : undefined,
-      ),
-    )
-    .orderBy(desc(playerSubmissionsTable.id))
-    .limit(SUBMISSIONS_PAGE_SIZE + 1);
-  return {
-    submissions: rows
-      .slice(0, SUBMISSIONS_PAGE_SIZE)
-      .map(({ reviewer, ...row }) => ({ ...toSubmission(row), reviewer })),
-    hasMore: rows.length > SUBMISSIONS_PAGE_SIZE,
-  };
+    .groupBy(playerSubmissionsTable.status);
+  return Object.fromEntries(
+    rows.map((row) => [row.status, Number(row.count)]),
+  ) as Partial<Record<PlayerSubmissionStatus, number>>;
 }
 
 export async function getPlayerSubmission(id: number) {

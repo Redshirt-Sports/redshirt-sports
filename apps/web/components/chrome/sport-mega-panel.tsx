@@ -8,7 +8,7 @@ import {
   navMegaPanelClass,
 } from "@/components/chrome/nav-list-item";
 import type { NavSportMenuItem } from "@/components/navbar";
-import { pollLatestPath } from "@/lib/rankings/poll-paths";
+import { pollLatestPath } from "@/features/rankings/poll-paths";
 import {
   navPollLabel,
   sportHubPath,

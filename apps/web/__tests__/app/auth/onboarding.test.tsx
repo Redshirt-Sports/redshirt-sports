@@ -1,4 +1,4 @@
-vi.mock("@/components/forms/onboarding", () => ({
+vi.mock("@/features/voting/components/onboarding", () => ({
   __esModule: true,
   default: () => <div data-testid="onboarding-form">Onboarding Form</div>,
 }));

@@ -2,7 +2,7 @@ vi.mock("@redshirt-sports/db/queries", () => ({
   getPollBySportSlugAndPollSlug: vi.fn(),
 }));
 
-vi.mock("@/lib/rankings-data", () => ({
+vi.mock("@/features/rankings/rankings-queries", () => ({
   getCachedFinalRankings: vi.fn(),
   getCachedLatestFinalRankings: vi.fn(),
 }));
@@ -17,12 +17,12 @@ import {
   buildSourceUrl,
   resolvePublicRankings,
   toPublicRankingsResponse,
-} from "@/lib/rankings-api";
+} from "@/features/rankings/rankings-api";
 import {
   getCachedFinalRankings,
   getCachedLatestFinalRankings,
-} from "@/lib/rankings-data";
-import * as voteBallot from "@/lib/vote-ballot";
+} from "@/features/rankings/rankings-queries";
+import * as voteBallot from "@/features/rankings/vote-ballot";
 
 const mockGetCachedFinalRankings = vi.mocked(getCachedFinalRankings);
 const mockGetCachedLatestFinalRankings = vi.mocked(

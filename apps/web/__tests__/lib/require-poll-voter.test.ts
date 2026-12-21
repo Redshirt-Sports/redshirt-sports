@@ -4,7 +4,7 @@ import {
 } from "@redshirt-sports/db/queries";
 import type { Mock } from "vitest";
 
-import { userCanVoteOnPoll } from "@/lib/require-poll-voter";
+import { userCanVoteOnPoll } from "@/features/voting/require-poll-voter";
 
 vi.mock("@redshirt-sports/db/queries", () => ({
   getPollBySportAndSlug: vi.fn(),

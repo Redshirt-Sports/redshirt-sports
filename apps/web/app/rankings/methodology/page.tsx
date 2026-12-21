@@ -7,11 +7,11 @@ import type { Metadata } from "next";
 import { SiteBreadcrumb } from "@/components/chrome/site-breadcrumb";
 import { JsonLdScript } from "@/components/json-ld";
 import { LiveAdSlot } from "@/components/live-ad-slot";
-import { RankingsMethodologyContent } from "@/components/rankings/rankings-methodology-content";
+import { RankingsMethodologyContent } from "@/features/rankings/components/rankings-methodology-content";
+import { RANKINGS_METHODOLOGY_PATH } from "@/features/rankings/rankings-nav";
 import { draftAwarePage } from "@/lib/draft-cache";
 import { getPageMetadata } from "@/lib/global-seo-settings";
 import { buildIndexedPageJsonLd } from "@/lib/page-json-ld";
-import { RANKINGS_METHODOLOGY_PATH } from "@/lib/rankings-nav";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { perspective } = await getDynamicFetchOptions();

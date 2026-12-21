@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import {
   schoolMatchScore,
   VirtualizedCombobox,
-} from "@/components/legacy-ballot/virtualized-combobox";
+} from "@/features/voting/components/legacy-ballot/virtualized-combobox";
 
 vi.mock("@/components/sanity-image", () => ({
   __esModule: true,

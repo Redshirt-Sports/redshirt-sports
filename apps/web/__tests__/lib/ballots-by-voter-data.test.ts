@@ -26,7 +26,7 @@ vi.mock("@redshirt-sports/sanity/client", () => ({
 
 vi.mock("@redshirt-sports/sanity/token", () => ({ token: "token" }));
 
-vi.mock("@/lib/rankings-data", () => ({
+vi.mock("@/features/rankings/rankings-queries", () => ({
   getCachedFinalRankings: mockGetCachedFinalRankings,
   RANKINGS_CACHE_TAG: "rankings",
   RANKINGS_CACHE_LIFE: {},
@@ -37,7 +37,7 @@ vi.mock("@/lib/rankings-data", () => ({
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { getCachedBallotsByVoterCards } from "@/lib/ballots-by-voter-data";
+import { getCachedBallotsByVoterCards } from "@/features/rankings/ballots-by-voter-queries";
 
 describe("getCachedBallotsByVoterCards", () => {
   beforeEach(() => {

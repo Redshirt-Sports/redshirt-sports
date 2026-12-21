@@ -31,7 +31,7 @@ import {
   loadBracketPage,
   loadLatestBracketPage,
   parseProjectionWeek,
-} from "@/lib/bracket-data";
+} from "@/features/brackets/brackets-queries";
 
 const week7 = bracketEdition();
 const week6 = bracketEdition({ id: "edition-6", weekNumber: 6 });

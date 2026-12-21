@@ -86,6 +86,10 @@ const securityHeaders = [
 
 let nextConfig: NextConfig = {
   ...config,
+  // Lets a phone on the same Wi-Fi run the dev site at this machine's IP.
+  // Without it Next blocks the dev socket and the page never hydrates.
+  // `next dev` only; builds ignore it.
+  allowedDevOrigins: ["192.168.*.*"],
   cacheComponents: true,
   partialPrefetching: true,
   cacheLife: { default: sanity },
