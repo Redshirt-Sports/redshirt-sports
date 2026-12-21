@@ -21,9 +21,23 @@ function isOnboardingRoute(req: NextRequest) {
   return pathname === "/onboarding" || pathname.startsWith("/onboarding/");
 }
 
+function isVotingRoute(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  return (
+    pathname === "/vote" ||
+    pathname.startsWith("/vote/") ||
+    pathname.startsWith("/api/vote/")
+  );
+}
+
 function isProtectedRoute(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  return pathname.startsWith("/admin") || pathname.startsWith("/vote");
+  return (
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/vote") ||
+    pathname === "/fantasy" ||
+    pathname.startsWith("/fantasy/")
+  );
 }
 
 type AuthFn = {
@@ -47,7 +61,14 @@ export async function handleAuthProxy(auth: AuthFn, req: NextRequest) {
     return NextResponse.next();
   }
 
-  if (userId && !sessionClaims?.metadata?.onboardingComplete) {
+  // Onboarding asks for the organization shown beside a voter's ballots, so
+  // only voting needs it. Fantasy players, bracket entrants and readers who
+  // sign in for anything else never see it.
+  if (
+    userId &&
+    isVotingRoute(req) &&
+    !sessionClaims?.metadata?.onboardingComplete
+  ) {
     const onboardingUrl = new URL("/onboarding", req.url);
     onboardingUrl.searchParams.set("redirect_url", req.url);
     return NextResponse.redirect(onboardingUrl);
@@ -121,6 +142,7 @@ export const TOP_LEVEL_ROUTES = new Set([
   "bowls",
   "college",
   "contact",
+  "fantasy",
   "legal",
   "onboarding",
   "people",
@@ -136,7 +158,7 @@ export const TOP_LEVEL_ROUTES = new Set([
 ]);
 
 /** Auth's own top-level paths; they go to Clerk, not the article check. */
-const AUTH_TOP_LEVEL = new Set(["admin", "onboarding", "vote"]);
+const AUTH_TOP_LEVEL = new Set(["admin", "fantasy", "onboarding", "vote"]);
 
 /** The one segment of `/<slug>`, or null for any other path. */
 function topLevelSegment(pathname: string): string | null {
@@ -215,6 +237,8 @@ export const config = {
     "/admin/:path*",
     "/vote/:path*",
     "/onboarding/:path*",
+    "/fantasy",
+    "/fantasy/:path*",
     "/api/vote/:path*",
   ],
 };

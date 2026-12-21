@@ -66,8 +66,8 @@ export default function Onboarding() {
       <CardHeader>
         <CardTitle>Organization Details</CardTitle>
         <CardDescription>
-          Please provide information about what organization you represent and
-          your role and that organization.
+          Voters' organizations show beside their ballots. Tell us which
+          organization you represent and your role there.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-6">

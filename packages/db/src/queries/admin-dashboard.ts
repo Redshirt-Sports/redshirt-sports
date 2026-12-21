@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { primaryDb as db } from "../client";
 import {
@@ -10,6 +10,7 @@ import {
   seasonTypesTable,
   sportsTable,
   usersTable,
+  votersTable,
   weeksTable,
 } from "../schema";
 import {
@@ -52,8 +53,8 @@ const PUBLISHABLE_TYPES = [
 async function countCredentialedVoters() {
   const [row] = await db
     .select({ value: count() })
-    .from(usersTable)
-    .where(eq(usersTable.isVoter, true));
+    .from(votersTable)
+    .where(eq(votersTable.active, true));
   return row?.value ?? 0;
 }
 
@@ -66,9 +67,13 @@ async function countStaleAssignments() {
   const [row] = await db
     .select({ value: count() })
     .from(pollVotersTable)
-    .innerJoin(usersTable, eq(pollVotersTable.userId, usersTable.id))
+    .leftJoin(votersTable, eq(votersTable.userId, pollVotersTable.userId))
     .where(
-      and(isNull(pollVotersTable.revokedAt), eq(usersTable.isVoter, false)),
+      and(
+        isNull(pollVotersTable.revokedAt),
+        // No longer (or never) an active voter.
+        sql`${votersTable.active} is not true`,
+      ),
     );
   return row?.value ?? 0;
 }
@@ -102,12 +107,12 @@ async function countAssignedVotersByPollIds(pollIds: string[]) {
       value: count(),
     })
     .from(pollVotersTable)
-    .innerJoin(usersTable, eq(pollVotersTable.userId, usersTable.id))
+    .innerJoin(votersTable, eq(votersTable.userId, pollVotersTable.userId))
     .where(
       and(
         inArray(pollVotersTable.pollId, pollIds),
         isNull(pollVotersTable.revokedAt),
-        eq(usersTable.isVoter, true),
+        eq(votersTable.active, true),
       ),
     )
     .groupBy(pollVotersTable.pollId);
