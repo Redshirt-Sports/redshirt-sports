@@ -28,6 +28,7 @@
     "geist": "1.9.2",
     "lucide-react": "catalog:",
     "next": "catalog:",
+    "server-only": "^0.0.1",
     "next-sanity": "catalog:",
     "next-themes": "catalog:",
     "react": "catalog:",
