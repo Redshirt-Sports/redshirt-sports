@@ -1,8 +1,8 @@
-import { NO_ENTITIES } from "@/lib/search/search-entities";
-import { buildSuggestions } from "@/lib/search/suggestions";
-import { entities, team } from "./fixtures";
+import { entities, team } from "@/__tests__/lib/search/fixtures";
+import { NO_ENTITIES } from "@/features/search/search-queries";
+import { buildSuggestions } from "@/features/search/suggestions";
 
-vi.mock("@/lib/search/search-entities", () => ({
+vi.mock("@/features/search/search-queries", () => ({
   NO_ENTITIES: { shortcuts: [], teams: [], players: [], people: [] },
 }));
 

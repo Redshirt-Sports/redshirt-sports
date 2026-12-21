@@ -80,7 +80,7 @@ import {
   getCachedVotesForWeekAndYearByVoter,
   getCachedWeeksThatHaveVotes,
   getCachedYearsThatHaveVotes,
-} from "@/lib/rankings-data";
+} from "@/features/rankings/rankings-queries";
 
 describe("rankings-data", () => {
   beforeEach(() => {

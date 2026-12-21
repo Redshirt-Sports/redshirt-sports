@@ -46,7 +46,8 @@ import {
   draftPickAction,
   queueAction,
   scheduleDraftAction,
-} from "@/actions/fantasy-draft";
+} from "@/features/fantasy/fantasy-draft-actions";
+import { IDLE } from "@/features/fantasy/fantasy-format";
 import {
   addDropAction,
   cancelClaimAction,
@@ -54,8 +55,7 @@ import {
   claimAction,
   proposeTradeAction,
   respondTradeAction,
-} from "@/actions/fantasy-season";
-import { IDLE } from "@/lib/fantasy";
+} from "@/features/fantasy/fantasy-season-actions";
 
 function form(values: Record<string, string | Blob | (string | Blob)[]>) {
   const data = new FormData();

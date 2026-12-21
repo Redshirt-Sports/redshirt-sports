@@ -30,7 +30,7 @@ vi.mock("@sentry/nextjs", () => ({
   captureMessage: mocks.captureMessage,
 }));
 vi.mock("next/cache", () => ({ revalidateTag: mocks.revalidateTag }));
-vi.mock("@/lib/fantasy-live", () => ({
+vi.mock("@/features/fantasy/fantasy-live-queries", () => ({
   cachedLivePoints: mocks.cachedLivePoints,
 }));
 

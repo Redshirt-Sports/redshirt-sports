@@ -12,7 +12,7 @@ vi.mock("@redshirt-sports/db/fantasy", () => ({
   getLivePoints: mocks.getLivePoints,
 }));
 
-import { cachedLivePoints } from "@/lib/fantasy-live";
+import { cachedLivePoints } from "@/features/fantasy/fantasy-live-queries";
 
 describe("cachedLivePoints", () => {
   it("tags the week, refreshes every minute and stamps the read", async () => {

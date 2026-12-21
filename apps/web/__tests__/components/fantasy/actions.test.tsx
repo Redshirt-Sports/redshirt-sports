@@ -9,16 +9,16 @@ const mocks = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
 }));
-vi.mock("@/actions/fantasy-draft", () => ({
+vi.mock("@/features/fantasy/fantasy-draft-actions", () => ({
   scheduleDraftAction: mocks.scheduleDraftAction,
 }));
-vi.mock("@/actions/fantasy", () => ({}));
+vi.mock("@/features/fantasy/fantasy-actions", () => ({}));
 
 import {
   ActionForm,
   DraftClock,
   ScheduleDraftForm,
-} from "@/components/fantasy/actions";
+} from "@/features/fantasy/components/actions";
 
 afterEach(() => {
   vi.clearAllMocks();

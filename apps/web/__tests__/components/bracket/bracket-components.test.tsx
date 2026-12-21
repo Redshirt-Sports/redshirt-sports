@@ -12,11 +12,13 @@ import {
 
 const mockGetCachedPublishedBracket = vi.hoisted(() => vi.fn());
 
-vi.mock("@/lib/bracket-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/bracket-data")>()),
+vi.mock("@/features/brackets/brackets-queries", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/brackets/brackets-queries")
+  >()),
   getCachedPublishedBracket: mockGetCachedPublishedBracket,
 }));
-vi.mock("@/components/bracket/bracket-edition-picker", () => ({
+vi.mock("@/features/brackets/components/bracket-edition-picker", () => ({
   BracketEditionPicker: ({
     seasons,
     editions,
@@ -56,12 +58,12 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { BracketEmbed } from "@/components/bracket/bracket-embed";
+import { BracketEmbed } from "@/features/brackets/components/bracket-embed";
 import {
   BracketPageView,
   bracketDescription,
   bracketTitle,
-} from "@/components/bracket/bracket-page-view";
+} from "@/features/brackets/components/bracket-page-view";
 
 const official = bracketEdition({
   id: "official",
@@ -124,7 +126,7 @@ describe("BracketPageView", () => {
     // Cards open the matchup panel, so names are text, not team links.
     expect(
       screen.getByRole("button", {
-        name: "First round: No. 16 School 16 vs School 24, at School 16",
+        name: "First round: Date TBA at School 16 No. 16 School 16 vs School 24",
       }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "School 2" })).toBeNull();

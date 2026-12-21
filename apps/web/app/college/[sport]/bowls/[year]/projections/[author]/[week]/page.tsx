@@ -1,17 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { BowlPageView } from "@/components/bowls/bowl-page-view";
-import { BowlSkeleton } from "@/components/bowls/bowl-skeleton";
 import {
   bowlDescription,
   bowlTitle,
   loadBowlProjectionPage,
-} from "@/lib/bowl-data";
-import {
-  fetchGlobalSeoSettings,
-  getPageMetadata,
-} from "@/lib/global-seo-settings";
+} from "@/features/bowls/bowls-queries";
+import { ProjectionBowls } from "@/features/bowls/components/bowl-pages";
+import { BowlSkeleton } from "@/features/bowls/components/bowl-skeleton";
+import { getPageMetadata } from "@/lib/global-seo-settings";
 
 type Params = Promise<{
   sport: string;
@@ -35,19 +32,17 @@ export async function generateMetadata({
   });
 }
 
-async function ProjectionBowls({ params }: { params: Params }) {
-  const input = await params;
-  const [model, settings] = await Promise.all([
-    loadBowlProjectionPage(input),
-    fetchGlobalSeoSettings(),
-  ]);
-  return <BowlPageView model={model} logo={settings?.footerLogo} />;
-}
-
 export default function ProjectionBowlsPage({ params }: { params: Params }) {
   return (
     <Suspense fallback={<BowlSkeleton />}>
-      <ProjectionBowls params={params} />
+      {params.then(({ sport, year, author, week }) => (
+        <ProjectionBowls
+          sport={sport}
+          year={year}
+          author={author}
+          week={week}
+        />
+      ))}
     </Suspense>
   );
 }

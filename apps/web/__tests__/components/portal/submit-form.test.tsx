@@ -6,26 +6,29 @@ const { mockSubmit, mockPublic } = vi.hoisted(() => ({
   mockPublic: vi.fn(),
 }));
 
-vi.mock("@/actions/submit-portal-move", () => ({
+vi.mock("@/features/portal/portal-actions", () => ({
   submitPortalMove: mockSubmit,
 }));
-vi.mock("@/lib/portal-data", () => ({ portalIsPublic: mockPublic }));
+vi.mock("@/features/portal/portal-queries", () => ({
+  portalIsPublic: mockPublic,
+}));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
   },
 }));
 
+import { accessibilityIssues } from "@/__tests__/helpers/axe";
 import SubmitPortalMovePage, {
   metadata,
 } from "@/app/transfer-portal/submit/page";
-import { SubmitForm } from "@/components/portal/submit-form";
+import { SubmitForm } from "@/features/portal/components/submit-form";
 
 const searches = vi.hoisted(() => ({
   searchColleges: vi.fn(),
   searchHighSchoolList: vi.fn(),
 }));
-vi.mock("@/actions/portal-school-search", () => searches);
+vi.mock("@/features/portal/school-search-actions", () => searches);
 
 const user = userEvent.setup();
 /** Next, once a send in flight has settled. */
@@ -97,6 +100,7 @@ describe("report a move form", { timeout: 30_000 }, () => {
 
   it("asks one step at a time and won't move on with gaps", async () => {
     render(<SubmitForm />);
+    expect(await accessibilityIssues(document.body)).toEqual([]);
     expect(heading("The move")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Back/ })).toBeDisabled();
     await next();
@@ -192,14 +196,14 @@ describe("report a move form", { timeout: 30_000 }, () => {
     await fillMove(/Committed to a new school/);
     // The date can be picked, and cleared again.
     await user.click(
-      screen.getByRole("button", { name: "Date they committed" }),
+      screen.getByRole("button", { name: /^Date they committed: / }),
     );
     // Days after today can't be picked; the 1st of the month always can.
     await user.click(
       (await screen.findAllByRole("gridcell", { name: /\b1, \d{4}$/ }))[0]!,
     );
     expect(
-      screen.getByRole("button", { name: "Date they committed" }),
+      screen.getByRole("button", { name: /^Date they committed: / }),
     ).not.toHaveTextContent("Pick a date");
     await user.click(
       await screen.findByRole("button", { name: "Clear date they committed" }),
@@ -208,7 +212,7 @@ describe("report a move form", { timeout: 30_000 }, () => {
       screen.queryByRole("button", { name: "Clear date they committed" }),
     ).toBeNull();
     await user.click(
-      screen.getByRole("button", { name: "Date they committed" }),
+      screen.getByRole("button", { name: /^Date they committed: / }),
     );
     await user.click(
       (await screen.findAllByRole("gridcell", { name: /\b1, \d{4}$/ }))[0]!,

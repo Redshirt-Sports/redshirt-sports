@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 
-import type { PollHistorySeason } from "@/lib/poll-history-data";
+import type { PollHistorySeason } from "@/features/rankings/poll-history-queries";
 
 const { mockPush } = vi.hoisted(() => ({
   mockPush: vi.fn(),
@@ -39,13 +39,13 @@ vi.mock("@redshirt-sports/ui/components/select", () => ({
   SelectItem: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
-vi.mock("@/components/rankings/team-page-link", () => ({
+vi.mock("@/features/rankings/components/team-page-link", () => ({
   TeamPageLink: ({ children, slug }: { children: ReactNode; slug: string }) => (
     <a href={`/college/teams/${slug}`}>{children}</a>
   ),
 }));
 
-import { RankingsHistoryWeekMatrix } from "@/components/rankings/rankings-history-week-matrix";
+import { RankingsHistoryWeekMatrix } from "@/features/rankings/components/rankings-history-week-matrix";
 
 const activeSeason: PollHistorySeason = {
   year: 2025,

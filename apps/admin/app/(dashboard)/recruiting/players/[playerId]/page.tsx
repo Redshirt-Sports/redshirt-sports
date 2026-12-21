@@ -1,8 +1,18 @@
+import { Suspense } from "react";
+
 import {
   PlayerDeskPage,
-  type PlayerParams,
-} from "@/components/portal/player-desk-page";
+  PlayerDeskPageSkeleton,
+} from "@/features/portal/components/player-desk-page";
 
-export default function RecruitPage({ params }: { params: PlayerParams }) {
-  return <PlayerDeskPage kind="high_school" params={params} />;
+export default function Page({
+  params,
+}: PageProps<"/recruiting/players/[playerId]">) {
+  return (
+    <Suspense fallback={<PlayerDeskPageSkeleton />}>
+      {params.then(({ playerId }) => (
+        <PlayerDeskPage kind="high_school" playerId={playerId} />
+      ))}
+    </Suspense>
+  );
 }

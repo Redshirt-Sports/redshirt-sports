@@ -95,12 +95,6 @@ const pathSql = sql.raw(pathText);
 const destinationSql = sql.raw(destinationText);
 const supersededSql = sql.raw(supersededText);
 
-/** `p` = players. Search engines see a player once they have committed somewhere. */
-const indexableSql = sql.raw(`exists (
-  select 1 from public.recruitments ir
-  join public.player_sports ips on ips.id = ir.player_sport_id
-  where ips.player_id = p.id and ir.status in ('committed', 'signed', 'enrolled'))`);
-
 /** `p` = players. The whole profile page, matching `publishedPlayerDocSchema`. */
 const playerDocSql = sql.raw(`jsonb_strip_nulls(jsonb_build_object(
   'v', 1, 'id', p.id, 'slug', p.slug,
@@ -186,7 +180,7 @@ const wirePlayersInsert = (scope: ReturnType<typeof sql>) => sql`
   insert into public.published_wire_players
     (recruitment_id, player_id, sport_id, kind, cycle_year, status,
      last_at, last_event_id, first_name, last_name, position,
-     class_at_entry, is_grad_transfer,
+     class_at_entry, eligibility_years, is_grad_transfer,
      origin_school_id, origin_school_name, origin_division_id, origin_subdivision_id,
      destination_school_id, destination_school_name, destination_division_id,
      destination_subdivision_id, search_text, rows, push_id)
@@ -194,6 +188,7 @@ const wirePlayersInsert = (scope: ReturnType<typeof sql>) => sql`
          l.row ->> 'status', l.occurred_at, l.event_id,
          l.row ->> 'firstName', l.row ->> 'lastName', l.row ->> 'position',
          l.row ->> 'classAtEntry',
+         (l.row ->> 'eligibilityYears')::smallint,
          coalesce((l.row ->> 'isGradTransfer')::boolean, false),
          l.row -> 'origin' ->> 'schoolId', l.row -> 'origin' ->> 'schoolName',
          l.row -> 'origin' ->> 'divisionId', l.row -> 'origin' ->> 'subdivisionId',
@@ -332,6 +327,7 @@ export async function pushPortal({
                    'position', ps.position, 'heightIn', ps.height_in,
                    'weightLb', ps.weight_lb,
                    'classAtEntry', r.class_at_entry,
+                   'eligibilityYears', r.eligibility_years,
                    'isGradTransfer', r.is_grad_transfer,
                    'recruitmentId', r.id, 'status', r.status,
                    'path', ${pathSql},
@@ -370,9 +366,8 @@ export async function pushPortal({
 
     await tx.execute(sql`
       insert into public.published_players
-        (player_id, slug, indexable, redirect_to_player_id, doc, push_id, published_at)
+        (player_id, slug, redirect_to_player_id, doc, push_id, published_at)
       select p.id, p.slug,
-             case when p.merged_into_id is null then ${indexableSql} else false end,
              p.merged_into_id,
              case when p.merged_into_id is null then ${playerDocSql}
                   else jsonb_build_object('v', 1, 'redirectToPlayerId', p.merged_into_id)
@@ -382,7 +377,6 @@ export async function pushPortal({
       where ${inBatch("p.id")} and p.hidden_at is null
       on conflict (player_id) do update set
         slug = excluded.slug,
-        indexable = excluded.indexable,
         redirect_to_player_id = excluded.redirect_to_player_id,
         doc = excluded.doc,
         push_id = excluded.push_id,

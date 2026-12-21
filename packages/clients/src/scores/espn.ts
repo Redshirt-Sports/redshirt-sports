@@ -166,8 +166,7 @@ export function parseEspnScoreboard(
 }
 
 export type EspnScoreboardQuery =
-  | { seasonYear: number; seasonType: number; week: number }
-  | { date: string };
+  { seasonYear: number; seasonType: number; week: number } | { date: string };
 
 export function espnScoreboardUrl(input: {
   espnLeague: string;

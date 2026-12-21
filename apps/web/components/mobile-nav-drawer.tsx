@@ -19,7 +19,7 @@ import { rankingsMenuSports } from "@/components/chrome/rankings-menu-panel";
 import { sportMenuLabel } from "@/components/chrome/sport-mega-panel";
 import { Logo } from "@/components/logo";
 import type { NavbarItem, NavbarItems } from "@/components/navbar";
-import { pollLatestPath } from "@/lib/rankings/poll-paths";
+import { pollLatestPath } from "@/features/rankings/poll-paths";
 import {
   navPollLabel,
   sportHubPath,

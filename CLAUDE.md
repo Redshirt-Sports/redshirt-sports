@@ -138,12 +138,14 @@ Some entities exist in both systems (e.g., sports, schools) where Sanity is the 
 
 **Key Directories**:
 
-- `components/` - React components specific to web app
-- `server/` - Server-side utilities (rate limiting, database helpers)
-- `utils/` - Shared utilities (Redis, ESPN client, ballot processing)
-- `actions/` - Server actions (e.g., complete-onboarding)
+- `features/<feature>/` - One folder per product area (articles, rankings, voting, ratings, bowls, brackets, portal, teams, people, search, home, about, contact, legal, onboarding). Each holds its `components/`, its reads in `*-queries.ts` (starting with `import "server-only"`), its server actions in `*-actions.ts` (`"use server"`), and its plain helpers
+- `components/` - Shared chrome and building blocks used across features (navbar, footer, ads, JSON-LD, Sanity image, rich text)
+- `lib/` - Shared helpers: Sanity fetch and draft-mode wrappers, SEO, RSS, base URL
+- `server/`, `utils/` - Rate limiting and Redis
 - `types/` - TypeScript type definitions
 - `hooks/` - React hooks
+
+Pages compose and never fetch. A page renders static chrome and `<Suspense>`, resolves its `params` with `params.then(...)` (or `draftAwareParamsPage` for Sanity content, which keeps published pages in the static shell), and hands plain values (`slug`, `sport`, `perspective`) to an async feature component that does the reads. Page tests render that component with `renderable` from `__tests__/helpers/server-component.ts`.
 
 **Environment Variables**:
 
@@ -160,6 +162,21 @@ Internal dashboard for managing ballots and development tools. Shares UI compone
 - **Tailwind CSS v4** - All apps use Tailwind for styling
 - **ui-sdk** (`@ui-sdk/react`) - Unstyled behaviors (focus, keyboard, ARIA, popups) under the components in `packages/ui`. Before changing a component, read `node_modules/@ui-sdk/react/docs/llms.txt` (resolve it from `packages/ui`) and the page for that component
 - Design tokens live once, in `packages/ui/src/styles/globals.css`, written with `light-dark()`. It opens with `@layer ui-sdk;` so app styles win over ui-sdk's behavior CSS. `apps/web/app/styles/redshirt.css` and `apps/admin/app/admin.css` import it and add only app-specific fonts, type scale and utilities
+
+### Accessibility
+
+Everything we ship must work with a screen reader, a keyboard alone, 200% zoom, and both themes. The bar is WCAG 2.2 AA, and a change that misses it isn't done.
+
+- **Lint**: every recommended Biome `a11y` rule is on. Fix what it flags; never turn a rule off in `biome.json`. A `biome-ignore` needs a reason that says why the code is accessible anyway
+- **Component tests**: for a new page or interactive component, assert `expect(await accessibilityIssues(document.body)).toEqual([])` (`apps/web/__tests__/helpers/axe.ts`). These run in CI
+- **Browser checks**: `pnpm test:a11y` in `apps/web` runs axe over every kind of page in light and dark (`BASE_URL=http://localhost:3000` points it at a running server). It isn't in CI, so run it after UI changes, and add each new route to `apps/web/e2e/accessibility.spec.ts`
+- Axe can't judge meaning, so read new UI in the accessibility tree too. What it won't catch, and we've had to fix:
+  - An `aria-label` replaces the element's text. Include what's shown (`School: Montana`, not `School`), or drop the label and add `sr-only` text
+  - `aria-label` does nothing on a plain `div` or `span`. Use `sr-only` text, with the visual shorthand `aria-hidden`
+  - Spell out symbols and codes: "Montana to Idaho" for an arrow, "Redshirt Junior" for `R-Jr`
+  - Put content with nothing focusable in it in `ScrollRegion` (`packages/ui`) if it scrolls, so a keyboard can scroll it
+  - Links inside a sentence are underlined; color alone isn't enough
+  - Don't set `list-none` on a list: VoiceOver stops announcing it. The base styles already hide markers safely
 
 ### Testing
 

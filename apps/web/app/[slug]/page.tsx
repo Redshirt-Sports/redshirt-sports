@@ -1,5 +1,4 @@
 import {
-  type DynamicFetchOptions,
   getDynamicFetchOptions,
   sanityFetchMetadata,
   sanityFetchStaticParams,
@@ -13,23 +12,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { toPlainText } from "next-sanity";
 
-import { ArticlePageContent } from "@/components/article/article-page-content";
-import ArticleLoadingSkeleton from "@/components/article-loading-skeleton";
-import { buildLogoUrl, PostPageJsonLd } from "@/components/json-ld";
-import { LiveAdSlot } from "@/components/live-ad-slot";
-import { RankingsWidgetSlot } from "@/components/rankings-widget-slot";
-import { DirectionalPageTransition } from "@/components/view-transitions/directional-page-transition";
-import { getArticleTagNames } from "@/lib/article-seo";
+import { getArticleTagNames } from "@/features/articles/article-seo";
+import ArticleLoadingSkeleton from "@/features/articles/components/article-loading-skeleton";
+import { ArticlePage } from "@/features/articles/components/article-page";
 import { WORDS_PER_MINUTE } from "@/lib/constants";
 import { draftAwareParamsPage } from "@/lib/draft-cache";
-import {
-  fetchGlobalSeoSettings,
-  getPageMetadata,
-} from "@/lib/global-seo-settings";
-import { articleListParams, getCachedArticleLists } from "@/lib/post-lists";
-import { sanityFetchPage } from "@/lib/sanity-fetch";
+import { getPageMetadata } from "@/lib/global-seo-settings";
 import { getCollegeSportSection } from "@/lib/sport-section";
-import { validateSport } from "@/lib/vote-ballot";
 
 /**
  * Pre-render only the newest posts at build time. Pre-rendering thousands of
@@ -96,69 +85,9 @@ export default async function PostPage({
   return draftAwareParamsPage(
     params,
     <ArticleLoadingSkeleton />,
-    renderPostPage,
+    async ({ slug }, options) => <ArticlePage slug={slug} {...options} />,
     {
       prerenderPublished: true,
     },
-  );
-}
-
-async function renderPostPage(
-  { slug }: { slug: string },
-  { perspective, stega }: DynamicFetchOptions,
-) {
-  const [{ data }, settings] = await Promise.all([
-    sanityFetchPage({
-      query: queryPostSlugData,
-      params: { slug },
-      perspective,
-      stega,
-    }) as Promise<{ data: QueryPostSlugDataResult | null }>,
-    fetchGlobalSeoSettings(perspective),
-  ]);
-
-  if (!data) {
-    notFound();
-  }
-
-  const plainText = toPlainText(data.body);
-  const wordCount = plainText.split(/\s+/).filter(Boolean).length;
-  const readingTimeMinutes = Math.ceil(wordCount / WORDS_PER_MINUTE);
-
-  const sportSlug = data.sport?.slug;
-  const lists = await getCachedArticleLists({
-    params: articleListParams(data),
-    perspective,
-    stega,
-  });
-
-  return (
-    <DirectionalPageTransition>
-      <PostPageJsonLd
-        article={data}
-        publisher={{
-          siteBrand: settings?.siteBrand,
-          logo: buildLogoUrl(settings?.logo),
-        }}
-      />
-      <ArticlePageContent
-        post={{ ...data, ...lists }}
-        slug={slug}
-        readingTimeMinutes={readingTimeMinutes}
-        adSlot={
-          <LiveAdSlot
-            placement="article-sidebar"
-            sportSlugs={sportSlug ? [sportSlug] : []}
-            fetchOptions={{ perspective, stega }}
-            className="w-full max-w-[300px]"
-          />
-        }
-        rankings={
-          sportSlug ? (
-            <RankingsWidgetSlot sport={validateSport(sportSlug)} />
-          ) : null
-        }
-      />
-    </DirectionalPageTransition>
   );
 }

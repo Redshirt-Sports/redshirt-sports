@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { ContactEmailLink } from "@/components/contact-email-link";
+import { ContactEmailLink } from "@/features/contact/components/contact-email-link";
 
 const mockCapture = vi.fn();
 

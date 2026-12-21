@@ -6,8 +6,12 @@ import {
   playerDoc,
   playerSport,
   recruitment,
-} from "../helpers/portal-player";
-import { fakeWirePage, wireData, wireRow } from "../helpers/portal-wire";
+} from "@/__tests__/helpers/portal-player";
+import {
+  fakeWirePage,
+  wireData,
+  wireRow,
+} from "@/__tests__/helpers/portal-wire";
 
 const {
   mockPublic,
@@ -30,8 +34,10 @@ const {
 vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://redshirtsports.com/",
 }));
-vi.mock("@/lib/portal-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/portal-data")>()),
+vi.mock("@/features/portal/portal-queries", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/portal/portal-queries")
+  >()),
   portalIsPublic: mockPublic,
   recruitingIsPublic: mockRecruiting,
   getCachedPortalPlayer: mockPlayer,
@@ -99,8 +105,9 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+import { accessibilityIssues } from "@/__tests__/helpers/axe";
 import PlayerPage, { generateMetadata } from "@/app/players/[slugId]/page";
-import { PlayerProfileSkeleton } from "@/components/portal/player-profile";
+import { PlayerProfileSkeleton } from "@/features/portal/components/player-profile";
 
 const params = (slugId: string) => ({ params: Promise.resolve({ slugId }) });
 
@@ -109,7 +116,7 @@ async function content(slugId: string) {
   const suspense = PlayerPage(params(slugId)) as ReactElement<{
     children: ReactElement;
   }>;
-  const child = suspense.props.children as ReactElement<object>;
+  const child = (await suspense.props.children) as ReactElement<object>;
   const Component = child.type as (props: object) => Promise<ReactElement>;
   return Component(child.props);
 }
@@ -189,17 +196,12 @@ describe("player profile page", () => {
     expect(await generateMetadata(params("jalen-brooks-100000"))).toEqual({});
   });
 
-  it("titles and canonicalizes the page; noindex until they commit", async () => {
+  it("titles and canonicalizes the page, open to search", async () => {
     expect(await generateMetadata(params("jalen-brooks-100000"))).toEqual({
       title: "Jalen Brooks College Football Transfer Portal Profile",
       description: expect.stringContaining("committed to Boise State"),
       slug: "/players/jalen-brooks-100000",
-      noIndex: false,
     });
-    mockPlayer.mockResolvedValueOnce(player(playerData({ indexable: false })));
-    expect(await generateMetadata(params("jalen-brooks-100000"))).toMatchObject(
-      { noIndex: true },
-    );
   });
 
   it("shows the header: name, position, facts, and the move", async () => {
@@ -217,6 +219,16 @@ describe("player profile page", () => {
       "R-Jr",
     );
     expect(within(facts).getByText(`6'3" / 215`)).toBeInTheDocument();
+    // Years left, as reported: an (i) by the name says no one checked it.
+    expect(within(facts).getByTitle("2 yrs left")).toHaveTextContent("2 yrs");
+    fireEvent.click(
+      within(facts).getByRole("button", {
+        name: "Where eligibility comes from",
+      }),
+    );
+    expect(
+      await screen.findByText(/Not verified with the NCAA/),
+    ).toBeInTheDocument();
     // No number on file: the cell is left out, not shown as a dash.
     expect(within(facts).queryByText("Number")).toBeNull();
     expect(facts).not.toHaveTextContent("—");
@@ -259,15 +271,17 @@ describe("player profile page", () => {
       "football",
       2026,
       "transfer",
-      { position: "QB" },
+      { position: ["QB"] },
       12,
     );
   });
 
   it("shows journey, offers, and the sidebar, without repeating the move card", async () => {
     const { container } = render(await content("jalen-brooks-100000"));
+    expect(await accessibilityIssues(document.body)).toEqual([]);
     expect(screen.queryByRole("heading", { name: "Portal status" })).toBeNull();
-    expect(screen.queryByText("Eligibility")).toBeNull();
+    // Eligibility is a header fact, not a status card of its own.
+    expect(screen.getAllByText("Eligibility")).toHaveLength(1);
     expect(screen.queryByText("Days in portal")).toBeNull();
     // No level or conference anywhere.
     expect(screen.queryByText("FCS")).toBeNull();
@@ -1164,7 +1178,7 @@ describe("player profile page", () => {
         "football",
         2027,
         "high_school",
-        { position: "QB" },
+        { position: ["QB"] },
         12,
       );
       expect(mockCycles).toHaveBeenCalledWith("football", "high_school");

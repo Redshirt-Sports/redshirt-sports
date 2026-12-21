@@ -1,4 +1,4 @@
-import "./styles/redshirt.css";
+import "@/app/styles/redshirt.css";
 
 import {
   PUBLISHED_FETCH_OPTIONS,

@@ -6,12 +6,14 @@ const { mockPublic, mockAddress, mockAuthProxy } = vi.hoisted(() => ({
   mockAuthProxy: vi.fn(),
 }));
 
-vi.mock("@/lib/portal-data", () => ({ portalIsPublic: mockPublic }));
+vi.mock("@/features/portal/portal-queries", () => ({
+  portalIsPublic: mockPublic,
+}));
 vi.mock("@redshirt-sports/db/queries", () => ({
   getPublishedPlayerAddress: mockAddress,
 }));
 // One address per test file would hide repeat lookups, so don't cache here.
-vi.mock("@/lib/player-address-cache", () => ({
+vi.mock("@/features/portal/player-address-cache", () => ({
   createPlayerAddressCache:
     (load: (id: number) => Promise<unknown>) => (id: number) =>
       load(id),
@@ -151,8 +153,9 @@ describe("proxy routing", () => {
     expect(mockAuthProxy).toHaveBeenCalledWith(vote, event);
   });
 
-  it("runs on player profiles, fantasy and the auth paths only", () => {
+  it("runs on top-level paths, player profiles, fantasy and the auth paths only", () => {
     expect(config.matcher).toEqual([
+      "/:slug",
       "/players/:slugId",
       "/admin/:path*",
       "/vote/:path*",

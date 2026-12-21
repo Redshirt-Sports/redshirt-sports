@@ -1,15 +1,15 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import VoterBallotBreakdown from "@/components/rankings/voter-ballot-breakdown";
-import VoterBreakdownDesktop from "@/components/rankings/voter-ballot-breakdown/desktop";
+import VoterBallotBreakdown from "@/features/rankings/components/voter-ballot-breakdown";
+import VoterBreakdownDesktop from "@/features/rankings/components/voter-ballot-breakdown/desktop";
 import {
   BallotMatchBadge,
   BallotMatchHeader,
-} from "@/components/rankings/voter-ballot-breakdown/match-badge";
-import VoterBreakdownMobile from "@/components/rankings/voter-ballot-breakdown/mobile";
-import { SyncedScroll } from "@/components/rankings/voter-ballot-breakdown/synced-scroll";
-import { TeamLogo } from "@/components/rankings/voter-ballot-breakdown/team-logo";
+} from "@/features/rankings/components/voter-ballot-breakdown/match-badge";
+import VoterBreakdownMobile from "@/features/rankings/components/voter-ballot-breakdown/mobile";
+import { SyncedScroll } from "@/features/rankings/components/voter-ballot-breakdown/synced-scroll";
+import { TeamLogo } from "@/features/rankings/components/voter-ballot-breakdown/team-logo";
 
 const { mockUseIsMobile } = vi.hoisted(() => ({
   mockUseIsMobile: vi.fn(),
@@ -22,16 +22,16 @@ vi.mock("@/hooks/use-is-mobile", () => ({
 vi.mock("@/components/sanity-image", () => ({
   __esModule: true,
   default: ({
-    image,
+    alt,
     width,
     height,
   }: {
-    image?: { alt?: string };
+    alt?: string;
     width?: number;
     height?: number;
   }) => (
     <img
-      alt={image?.alt ?? "team"}
+      alt={alt}
       data-width={width}
       data-height={height}
       data-testid="team-logo"
@@ -255,7 +255,7 @@ describe("VoterBreakdownMobile", () => {
     );
 
     expect(screen.getByText("Voter 1")).toBeInTheDocument();
-    expect(screen.getByLabelText("Rank 1: Alabama")).toBeInTheDocument();
+    expect(screen.getByAltText("Alabama")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Next" }));
     expect(onNext).toHaveBeenCalled();
@@ -282,8 +282,8 @@ describe("VoterBreakdownMobile", () => {
       />,
     );
 
-    expect(screen.getByLabelText("Rank 2")).toBeInTheDocument();
-    expect(screen.queryByLabelText(/Rank 2:/)).not.toBeInTheDocument();
+    const ballot = screen.getByRole("region", { name: /ballot$/ });
+    expect(ballot).toHaveTextContent(/^Rank 1Rank 2Rank 3/);
   });
 
   it("falls back to team name when shortName is missing", () => {
@@ -316,7 +316,7 @@ describe("VoterBreakdownMobile", () => {
       />,
     );
 
-    expect(screen.getByLabelText("Rank 1: Full Team Name")).toBeInTheDocument();
+    expect(screen.getByAltText("Full Team Name")).toBeInTheDocument();
   });
 });
 
@@ -336,10 +336,10 @@ describe("SyncedScroll", () => {
   it("syncs scroll position across grouped scrollers", () => {
     render(
       <>
-        <SyncedScroll group="ballot-group">
+        <SyncedScroll aria-label="Ballot" group="ballot-group">
           <div style={{ width: 1000 }}>Left</div>
         </SyncedScroll>
-        <SyncedScroll group="ballot-group">
+        <SyncedScroll aria-label="Ballot" group="ballot-group">
           <div style={{ width: 1000 }}>Right</div>
         </SyncedScroll>
       </>,
@@ -379,10 +379,10 @@ describe("SyncedScroll", () => {
   it("ignores programmatic scroll updates to avoid sync loops", () => {
     render(
       <>
-        <SyncedScroll group="loop-group">
+        <SyncedScroll aria-label="Ballot" group="loop-group">
           <div style={{ width: 1000 }}>Left</div>
         </SyncedScroll>
-        <SyncedScroll group="loop-group">
+        <SyncedScroll aria-label="Ballot" group="loop-group">
           <div style={{ width: 1000 }}>Right</div>
         </SyncedScroll>
       </>,
@@ -431,7 +431,7 @@ describe("SyncedScroll", () => {
     vi.stubGlobal("ResizeObserver", MockResizeObserver);
 
     render(
-      <SyncedScroll group="resize-group">
+      <SyncedScroll aria-label="Ballot" group="resize-group">
         <div style={{ width: 1000 }}>Scroller</div>
       </SyncedScroll>,
     );
@@ -475,7 +475,7 @@ describe("SyncedScroll", () => {
     vi.stubGlobal("ResizeObserver", MockResizeObserver);
 
     render(
-      <SyncedScroll group="resize-zero-group">
+      <SyncedScroll aria-label="Ballot" group="resize-zero-group">
         <div style={{ width: 1000 }}>Scroller</div>
       </SyncedScroll>,
     );
@@ -501,10 +501,10 @@ describe("SyncedScroll", () => {
   it("skips syncing when there is no horizontal overflow", () => {
     render(
       <>
-        <SyncedScroll group="no-overflow">
+        <SyncedScroll aria-label="Ballot" group="no-overflow">
           <div>Left</div>
         </SyncedScroll>
-        <SyncedScroll group="no-overflow">
+        <SyncedScroll aria-label="Ballot" group="no-overflow">
           <div>Right</div>
         </SyncedScroll>
       </>,
@@ -538,10 +538,10 @@ describe("SyncedScroll", () => {
   it("skips syncing when the target offset is already aligned", () => {
     render(
       <>
-        <SyncedScroll group="aligned-group">
+        <SyncedScroll aria-label="Ballot" group="aligned-group">
           <div style={{ width: 1000 }}>Left</div>
         </SyncedScroll>
-        <SyncedScroll group="aligned-group">
+        <SyncedScroll aria-label="Ballot" group="aligned-group">
           <div style={{ width: 1000 }}>Right</div>
         </SyncedScroll>
       </>,
@@ -577,10 +577,10 @@ describe("SyncedScroll", () => {
     const cancelSpy = vi.spyOn(window, "cancelAnimationFrame");
     render(
       <>
-        <SyncedScroll group="raf-group">
+        <SyncedScroll aria-label="Ballot" group="raf-group">
           <div style={{ width: 1000 }}>Left</div>
         </SyncedScroll>
-        <SyncedScroll group="raf-group">
+        <SyncedScroll aria-label="Ballot" group="raf-group">
           <div style={{ width: 1000 }}>Right</div>
         </SyncedScroll>
       </>,

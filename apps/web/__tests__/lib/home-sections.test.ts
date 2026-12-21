@@ -3,7 +3,7 @@ import {
   HOME_COVERAGE_SECTIONS,
   type HomeCoveragePost,
   postMatchesHomeSection,
-} from "@/lib/home-sections";
+} from "@/features/home/home-sections";
 
 function post(
   id: string,

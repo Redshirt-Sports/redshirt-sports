@@ -1,7 +1,7 @@
 import type React from "react";
 
+import BreadCrumbs from "@/components/breadcrumbs";
 import type { BreadcrumbProps } from "@/types";
-import BreadCrumbs from "./breadcrumbs";
 
 type PageHeaderProps = {
   title: string;

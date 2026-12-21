@@ -20,7 +20,6 @@ import {
 
 const pageColumns = {
   slug: publishedPlayersTable.slug,
-  indexable: publishedPlayersTable.indexable,
   redirectToPlayerId: publishedPlayersTable.redirectToPlayerId,
   doc: publishedPlayersTable.doc,
   publishedAt: publishedPlayersTable.publishedAt,
@@ -80,7 +79,6 @@ export async function getPublishedPlayer(
     kind: "player",
     data: {
       doc: parsed.data,
-      indexable: row.indexable,
       publishedAt: row.publishedAt.toISOString(),
       schools,
       levels: levelDictionary(levels),
@@ -91,7 +89,7 @@ export async function getPublishedPlayer(
 }
 
 /**
- * Players search engines may list, newest first: committed somewhere and not
+ * Players search engines may list, newest first: every published player not
  * merged away. Ids and slugs only, for the sitemap and static params.
  */
 export async function listIndexablePlayers(limit?: number) {
@@ -104,12 +102,7 @@ export async function listIndexablePlayers(limit?: number) {
       hasTransfer: sql<boolean>`jsonb_path_exists(${publishedPlayersTable.doc}, '$.sports[*].recruitments[*] ? (@.kind == "transfer")')`,
     })
     .from(publishedPlayersTable)
-    .where(
-      and(
-        eq(publishedPlayersTable.indexable, true),
-        isNull(publishedPlayersTable.redirectToPlayerId),
-      ),
-    )
+    .where(isNull(publishedPlayersTable.redirectToPlayerId))
     .orderBy(
       desc(publishedPlayersTable.publishedAt),
       desc(publishedPlayersTable.playerId),

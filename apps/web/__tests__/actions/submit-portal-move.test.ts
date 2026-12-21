@@ -16,7 +16,9 @@ const {
   mockLookup: vi.fn(),
 }));
 
-vi.mock("@/lib/portal-data", () => ({ portalIsPublic: mockPublic }));
+vi.mock("@/features/portal/portal-queries", () => ({
+  portalIsPublic: mockPublic,
+}));
 vi.mock("botid/server", () => ({ checkBotId: mockBotId }));
 vi.mock("@/server/ratelimit", () => ({
   portalSubmissionRatelimit: { limit: mockLimit },
@@ -28,7 +30,7 @@ vi.mock("@redshirt-sports/db/queries", () => ({
 vi.mock("@sentry/nextjs", () => ({ captureException: mockCapture }));
 vi.mock("next/headers", () => ({ headers: mockHeaders }));
 
-import { submitPortalMove } from "@/actions/submit-portal-move";
+import { submitPortalMove } from "@/features/portal/portal-actions";
 
 const valid = {
   submitterRole: "coach",

@@ -1,6 +1,9 @@
 import { act, render, screen } from "@testing-library/react";
 
-import { LIVE_POLL_MS, LiveMatchup } from "@/components/fantasy/live-matchup";
+import {
+  LIVE_POLL_MS,
+  LiveMatchup,
+} from "@/features/fantasy/components/live-matchup";
 
 const player = (athleteId: string, points: number | null) => ({
   athleteId,

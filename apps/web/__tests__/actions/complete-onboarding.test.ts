@@ -13,7 +13,7 @@ vi.mock("@redshirt-sports/analytics/server", () => ({
   analytics: { capture: mockCapture },
 }));
 
-import { completeOnboarding } from "@/actions/complete-onboarding";
+import { completeOnboarding } from "@/features/onboarding/onboarding-actions";
 
 const notOnboarded = vi.fn().mockResolvedValue({ publicMetadata: {} });
 

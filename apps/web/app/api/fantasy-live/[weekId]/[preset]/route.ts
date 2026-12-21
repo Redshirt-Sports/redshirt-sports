@@ -1,6 +1,6 @@
 import { SCORING_PRESETS } from "@redshirt-sports/fantasy/scoring";
 
-import { cachedLivePoints } from "@/lib/fantasy-live";
+import { cachedLivePoints } from "@/features/fantasy/fantasy-live-queries";
 
 const UUID = /^[0-9a-f-]{36}$/i;
 

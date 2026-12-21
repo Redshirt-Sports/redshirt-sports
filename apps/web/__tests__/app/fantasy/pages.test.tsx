@@ -41,7 +41,7 @@ vi.mock("@redshirt-sports/db/fantasy", () => ({
   currentOrNextWeek: mocks.currentOrNextWeek,
   getLineup: mocks.getLineup,
 }));
-vi.mock("@/components/fantasy/forms", () => ({
+vi.mock("@/features/fantasy/components/forms", () => ({
   CreateLeagueForm: () => <form data-testid="create" />,
   JoinLeagueForm: () => <form data-testid="join" />,
   LockLeagueForm: ({ disabled }: { disabled: boolean }) => (
@@ -68,15 +68,15 @@ import { DEFAULT_LEAGUE_SETTINGS } from "@redshirt-sports/fantasy/league";
 import { render, screen, within } from "@testing-library/react";
 import { Suspense } from "react";
 
-import LineupPage, {
-  Lineup,
-  LineupSkeleton,
-} from "@/app/fantasy/leagues/[leagueId]/lineup/page";
-import LeaguePage, {
-  League,
-  LeagueSkeleton,
-} from "@/app/fantasy/leagues/[leagueId]/page";
-import FantasyPage, { MyLeagues, MyLeaguesSkeleton } from "@/app/fantasy/page";
+import LineupPage from "@/app/fantasy/leagues/[leagueId]/lineup/page";
+import LeaguePage from "@/app/fantasy/leagues/[leagueId]/page";
+import FantasyPage from "@/app/fantasy/page";
+import { League, LeagueSkeleton } from "@/features/fantasy/components/league";
+import { Lineup, LineupSkeleton } from "@/features/fantasy/components/lineup";
+import {
+  MyLeagues,
+  MyLeaguesSkeleton,
+} from "@/features/fantasy/components/my-leagues";
 
 const LEAGUE_ID = "503936c6-a25f-49d9-ad66-4cec901ecf4a";
 const params = Promise.resolve({ leagueId: LEAGUE_ID });
@@ -151,27 +151,34 @@ describe("fantasy home", () => {
 });
 
 describe("league page", () => {
-  it("wraps the league in a placeholder", () => {
-    const page = LeaguePage({ params }) as ReactElement<{
-      children: ReactElement<{ children: ReactElement }>;
+  it("wraps the league in a placeholder", async () => {
+    const page = LeaguePage({
+      params,
+      searchParams: Promise.resolve({}),
+    }) as ReactElement<{
+      children: ReactElement<{ children: Promise<ReactElement> }>;
     }>;
     const suspense = page.props.children;
     expect(suspense.type).toBe(Suspense);
-    expect(suspense.props.children.type).toBe(League);
+    const league = await suspense.props.children;
+    expect(league.type).toBe(League);
+    expect(league.props).toEqual({ leagueId: LEAGUE_ID });
     render(<LeagueSkeleton />);
   });
 
   it("is not found for bad ids and non-members", async () => {
-    await expect(
-      League({ params: Promise.resolve({ leagueId: "nope" }) }),
-    ).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(League({ leagueId: "nope" })).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
     mocks.getLeagueForMember.mockResolvedValueOnce(null);
-    await expect(League({ params })).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(League({ leagueId: LEAGUE_ID })).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
   });
 
   it("shows the invite code and the lock to the commissioner while signing up", async () => {
     mocks.getLeagueForMember.mockResolvedValueOnce(league());
-    render(await League({ params }));
+    render(await League({ leagueId: LEAGUE_ID }));
     expect(screen.getByText("ABCD2345")).toBeInTheDocument();
     expect(screen.getByTestId("lock")).toHaveAttribute("data-disabled", "true");
     expect(screen.getByRole("heading", { name: "Teams" })).toBeInTheDocument();
@@ -193,7 +200,7 @@ describe("league page", () => {
         settings: { ...DEFAULT_LEAGUE_SETTINGS, playoffTeams: 0 },
       }),
     );
-    render(await League({ params }));
+    render(await League({ leagueId: LEAGUE_ID }));
     expect(screen.getByText("ABCD2345")).toBeInTheDocument();
     expect(screen.queryByTestId("lock")).toBeNull();
     expect(
@@ -239,7 +246,7 @@ describe("league page", () => {
         isFinal: false,
       },
     ]);
-    render(await League({ params }));
+    render(await League({ leagueId: LEAGUE_ID }));
     expect(screen.getByRole("link", { name: "Lineup" })).toHaveAttribute(
       "href",
       `/fantasy/leagues/${LEAGUE_ID}/lineup`,
@@ -275,7 +282,7 @@ describe("league page while drafting", () => {
       league({ status: "drafting", firstWeek: 1, lastRegularWeek: 2 }),
     );
     mocks.getLeagueSchedule.mockResolvedValueOnce([]);
-    render(await League({ params }));
+    render(await League({ leagueId: LEAGUE_ID }));
     expect(
       screen.getByRole("link", { name: "Go to the draft room" }),
     ).toHaveAttribute("href", `/fantasy/leagues/${LEAGUE_ID}/draft`);
@@ -291,28 +298,38 @@ const week = (number: number) => ({
   firstKickoffAt: null,
 });
 
-const lineupProps = (week?: string) => ({
-  params,
-  searchParams: Promise.resolve(week ? { week } : {}),
-});
+const lineupProps = (week?: string) => ({ leagueId: LEAGUE_ID, week });
 
 describe("lineup page", () => {
-  it("wraps the lineup in a placeholder", () => {
-    const props = lineupProps();
-    const page = LineupPage(props) as ReactElement<{
-      children: ReactElement<{ children: ReactElement }>;
+  it("wraps the lineup in a placeholder", async () => {
+    const page = LineupPage({
+      params,
+      searchParams: Promise.resolve({ week: "2" }),
+    }) as ReactElement<{
+      children: ReactElement<{ children: Promise<ReactElement> }>;
     }>;
-    expect(page.props.children.props.children.type).toBe(Lineup);
+    const lineup = await page.props.children.props.children;
+    expect(lineup.type).toBe(Lineup);
+    expect(lineup.props).toEqual({ leagueId: LEAGUE_ID, week: "2" });
+
+    // A repeated ?week= is no week at all.
+    const repeated = LineupPage({
+      params,
+      searchParams: Promise.resolve({ week: ["2", "3"] }),
+    }) as ReactElement<{
+      children: ReactElement<{ children: Promise<ReactElement> }>;
+    }>;
+    expect((await repeated.props.children.props.children).props).toEqual({
+      leagueId: LEAGUE_ID,
+      week: undefined,
+    });
     render(<LineupSkeleton />);
   });
 
   it("is not found for bad ids and non-members", async () => {
-    await expect(
-      Lineup({
-        params: Promise.resolve({ leagueId: "nope" }),
-        searchParams: Promise.resolve({}),
-      }),
-    ).rejects.toThrow("NEXT_NOT_FOUND");
+    await expect(Lineup({ leagueId: "nope" })).rejects.toThrow(
+      "NEXT_NOT_FOUND",
+    );
     mocks.getLeagueForMember.mockResolvedValueOnce(null);
     await expect(Lineup(lineupProps())).rejects.toThrow("NEXT_NOT_FOUND");
   });

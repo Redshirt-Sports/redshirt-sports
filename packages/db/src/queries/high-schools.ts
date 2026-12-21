@@ -1,6 +1,17 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 
 import { primaryDb as db } from "../client";
+import { highSchoolNamesMatch } from "../portal/name-match";
 import { highSchoolsTable, playersTable } from "../schema";
 import {
   type DbTransaction,
@@ -166,8 +177,13 @@ export async function resolveHighSchool(
   return raced ?? null;
 }
 
-/** Lock every active player at a school, lowest id first so two writes can't deadlock. */
-async function lockSchoolPlayers(tx: DbTransaction, highSchoolId: number) {
+/** Lock every active player at these schools, lowest id first so two writes can't deadlock. */
+async function lockSchoolPlayers(
+  tx: DbTransaction,
+  highSchoolIds: number | readonly number[],
+) {
+  const ids =
+    typeof highSchoolIds === "number" ? [highSchoolIds] : [...highSchoolIds];
   const players = await tx
     .select({
       id: playersTable.id,
@@ -176,7 +192,7 @@ async function lockSchoolPlayers(tx: DbTransaction, highSchoolId: number) {
     .from(playersTable)
     .where(
       and(
-        eq(playersTable.highSchoolId, highSchoolId),
+        inArray(playersTable.highSchoolId, ids),
         isNull(playersTable.mergedIntoId),
       ),
     )
@@ -273,25 +289,44 @@ export async function mergeHighSchools(input: {
   intoId: number;
   actorUserId?: string | null;
 }) {
-  if (input.fromId === input.intoId) {
+  const merged = await mergeHighSchoolGroup({
+    fromIds: [input.fromId],
+    intoId: input.intoId,
+    actorUserId: input.actorUserId,
+  });
+  return { id: merged.id, name: merged.name, moved: merged.moved };
+}
+
+/**
+ * Fold several duplicates into the school to keep in one transaction: every
+ * player at any of them moves over and takes the kept school's name, and the
+ * duplicates come off the list. All or nothing.
+ */
+export async function mergeHighSchoolGroup(input: {
+  fromIds: number[];
+  intoId: number;
+  actorUserId?: string | null;
+}) {
+  const fromIds = [...new Set(input.fromIds)];
+  if (fromIds.length === 0 || fromIds.includes(input.intoId)) {
     throw new PortalWriteError(
       "high_school_merge_same",
       "Pick a different school to keep.",
     );
   }
   return db.transaction(async (tx) => {
-    const players = await lockSchoolPlayers(tx, input.fromId);
+    const players = await lockSchoolPlayers(tx, fromIds);
     const [into] = await tx
       .select({ id: highSchoolsTable.id, name: highSchoolsTable.name })
       .from(highSchoolsTable)
       .where(eq(highSchoolsTable.id, input.intoId))
       .for("update");
-    const [from] = await tx
+    const from = await tx
       .select({ id: highSchoolsTable.id })
       .from(highSchoolsTable)
-      .where(eq(highSchoolsTable.id, input.fromId))
+      .where(inArray(highSchoolsTable.id, fromIds))
       .for("update");
-    if (!into || !from) {
+    if (!into || from.length !== fromIds.length) {
       throw new PortalWriteError(
         "high_school_not_found",
         "One of those high schools isn't on the list any more.",
@@ -299,11 +334,261 @@ export async function mergeHighSchools(input: {
     }
     // They now carry the kept school's town on the push.
     await relinkPlayers(tx, players, into, input.actorUserId, true);
+    // Merged-away players keep the link but are never published.
     await tx
       .update(playersTable)
       .set({ highSchoolId: into.id, highSchoolName: into.name })
-      .where(eq(playersTable.highSchoolId, from.id));
-    await tx.delete(highSchoolsTable).where(eq(highSchoolsTable.id, from.id));
-    return { id: into.id, name: into.name, moved: players.length };
+      .where(inArray(playersTable.highSchoolId, fromIds));
+    await tx
+      .delete(highSchoolsTable)
+      .where(inArray(highSchoolsTable.id, fromIds));
+    return {
+      id: into.id,
+      name: into.name,
+      moved: players.length,
+      removed: fromIds.length,
+    };
   });
+}
+
+// ---------- The High schools page ----------
+
+export const HIGH_SCHOOL_SORTS = ["name", "players", "newest"] as const;
+export type HighSchoolSort = (typeof HIGH_SCHOOL_SORTS)[number];
+
+export const HIGH_SCHOOL_PLAYER_FILTERS = ["with", "without"] as const;
+export type HighSchoolPlayerFilter =
+  (typeof HIGH_SCHOOL_PLAYER_FILTERS)[number];
+
+export interface HighSchoolPageFilters {
+  /** Matches the name anywhere or the city from its start. */
+  query?: string;
+  /** Two-letter state, or "none" for schools with no state. */
+  state?: string | null;
+  /** Only schools that have active players, or only those with none. */
+  players?: HighSchoolPlayerFilter | null;
+  sort?: HighSchoolSort;
+  /** 1-based. */
+  page?: number;
+  pageSize?: number;
+}
+
+const stripLike = (text: string) =>
+  text.trim().replaceAll("%", "").replaceAll("_", "");
+
+/** Active (not merged-away) players per school, for joining onto the list. */
+const schoolCounts = () =>
+  db
+    .select({
+      highSchoolId: playersTable.highSchoolId,
+      players: sql<number>`count(*)::int`.as("players"),
+    })
+    .from(playersTable)
+    .where(
+      and(
+        isNotNull(playersTable.highSchoolId),
+        isNull(playersTable.mergedIntoId),
+      ),
+    )
+    .groupBy(playersTable.highSchoolId)
+    .as("school_counts");
+
+/**
+ * One page of the list, filtered and sorted, with how many schools match in
+ * all. Each school says how many active players link to it.
+ */
+export async function listHighSchoolsPage(filters: HighSchoolPageFilters = {}) {
+  const pageSize = Math.min(Math.max(filters.pageSize ?? 50, 1), 200);
+  const page = Math.max(filters.page ?? 1, 1);
+  const needle = stripLike(filters.query ?? "");
+  const counts = schoolCounts();
+  const players = sql<number>`coalesce(${counts.players}, 0)`.mapWith(Number);
+
+  const where: SQL[] = [];
+  if (needle) {
+    where.push(
+      sql`(${highSchoolsTable.name} ilike ${`%${needle}%`} or ${highSchoolsTable.city} ilike ${`${needle}%`})`,
+    );
+  }
+  if (filters.state === "none") {
+    where.push(isNull(highSchoolsTable.state));
+  } else if (filters.state) {
+    where.push(eq(highSchoolsTable.state, filters.state.toUpperCase()));
+  }
+  if (filters.players === "with") where.push(sql`${counts.players} > 0`);
+  if (filters.players === "without") where.push(isNull(counts.players));
+  const condition = where.length > 0 ? and(...where) : undefined;
+
+  const order: SQL[] = [];
+  if (filters.sort === "players") order.push(desc(players));
+  if (filters.sort === "newest") order.push(desc(highSchoolsTable.createdAt));
+  if (needle && filters.sort !== "players" && filters.sort !== "newest") {
+    order.push(sql`(${highSchoolsTable.name} ilike ${`${needle}%`}) desc`);
+  }
+  order.push(asc(highSchoolsTable.name), asc(highSchoolsTable.id));
+
+  const [schools, [total]] = await Promise.all([
+    db
+      .select({
+        id: highSchoolsTable.id,
+        name: highSchoolsTable.name,
+        city: highSchoolsTable.city,
+        state: highSchoolsTable.state,
+        players,
+      })
+      .from(highSchoolsTable)
+      .leftJoin(counts, eq(counts.highSchoolId, highSchoolsTable.id))
+      .where(condition)
+      .orderBy(...order)
+      .limit(pageSize)
+      .offset((page - 1) * pageSize),
+    db
+      .select({ count: sql<number>`count(*)::int`.mapWith(Number) })
+      .from(highSchoolsTable)
+      .leftJoin(counts, eq(counts.highSchoolId, highSchoolsTable.id))
+      .where(condition),
+  ]);
+  return { schools, total: total?.count ?? 0, page, pageSize };
+}
+
+/** The states on the list, for the state filter, with how many schools each has. */
+export function listHighSchoolStates() {
+  return db
+    .select({
+      state: highSchoolsTable.state,
+      schools: sql<number>`count(*)::int`.mapWith(Number),
+    })
+    .from(highSchoolsTable)
+    .groupBy(highSchoolsTable.state)
+    .orderBy(sql`${highSchoolsTable.state} asc nulls last`);
+}
+
+/** One school by id, for naming a filter. Null when it's gone. */
+export async function getHighSchool(id: number) {
+  const [school] = await db
+    .select({
+      id: highSchoolsTable.id,
+      name: highSchoolsTable.name,
+      city: highSchoolsTable.city,
+      state: highSchoolsTable.state,
+    })
+    .from(highSchoolsTable)
+    .where(eq(highSchoolsTable.id, id));
+  return school ?? null;
+}
+
+// ---------- Duplicates ----------
+
+/**
+ * Name similarity for a pair to be judged at all. Loose on purpose:
+ * `highSchoolNamesMatch` makes the call word by word.
+ */
+const SCHOOL_PAIR_PREFILTER = 0.4;
+
+export interface HighSchoolDuplicateSchool {
+  id: number;
+  name: string;
+  city: string | null;
+  state: string | null;
+  players: number;
+}
+
+export interface HighSchoolDuplicateGroup {
+  /** Most players first: the likeliest school to keep. */
+  schools: HighSchoolDuplicateSchool[];
+  /** "same" when every name has the same telling words; "similar" when one is a typo apart. */
+  match: "same" | "similar";
+}
+
+/**
+ * Schools that look like the same school entered twice, in the same state
+ * and city (a blank state or city matches any). The names must have the same
+ * telling words, or differ by one word a typo apart (`highSchoolNamesMatch`):
+ * "Brophy College Prep" and "Brophy College Preparatory" match, "McKinney"
+ * and "McKinney Boyd" don't. Pairs are joined into groups, so a school
+ * entered three ways is one group.
+ */
+export async function listHighSchoolDuplicates(
+  input: { limit?: number } = {},
+): Promise<HighSchoolDuplicateGroup[]> {
+  // The trigram index finds names worth judging; the words decide.
+  const candidates = await db.execute<{
+    a: number;
+    b: number;
+    a_name: string;
+    b_name: string;
+  }>(sql`
+    select a.id as a, b.id as b, a.name as a_name, b.name as b_name
+    from public.high_schools a
+    join public.high_schools b
+      on b.name operator(extensions.%) a.name and b.id > a.id
+    where extensions.similarity(a.name, b.name) >= ${SCHOOL_PAIR_PREFILTER}
+      and (a.state is null or b.state is null or lower(a.state) = lower(b.state))
+      and (a.city is null or b.city is null or lower(a.city) = lower(b.city))
+    limit 5000
+  `);
+  const pairs = candidates.filter(
+    (pair) => highSchoolNamesMatch(pair.a_name, pair.b_name) !== null,
+  );
+  if (pairs.length === 0) return [];
+
+  // Join the pairs into groups.
+  const parent = new Map<number, number>();
+  const find = (id: number): number => {
+    const up = parent.get(id) ?? id;
+    if (up === id) return id;
+    const root = find(up);
+    parent.set(id, root);
+    return root;
+  };
+  const ids = new Set<number>();
+  for (const pair of pairs) {
+    // bigint ids come back as strings from a raw query.
+    const a = Number(pair.a);
+    const b = Number(pair.b);
+    ids.add(a);
+    ids.add(b);
+    parent.set(find(a), find(b));
+  }
+
+  const counts = schoolCounts();
+  const rows = await db
+    .select({
+      id: highSchoolsTable.id,
+      name: highSchoolsTable.name,
+      city: highSchoolsTable.city,
+      state: highSchoolsTable.state,
+      players: sql<number>`coalesce(${counts.players}, 0)`.mapWith(Number),
+    })
+    .from(highSchoolsTable)
+    .leftJoin(counts, eq(counts.highSchoolId, highSchoolsTable.id))
+    .where(inArray(highSchoolsTable.id, [...ids]));
+
+  const groups = new Map<number, HighSchoolDuplicateSchool[]>();
+  for (const row of rows) {
+    const root = find(row.id);
+    groups.set(root, [...(groups.get(root) ?? []), row]);
+  }
+  return [...groups.values()]
+    .filter((schools) => schools.length > 1)
+    .map((schools) => {
+      const sorted = [...schools].sort(
+        (a, b) =>
+          b.players - a.players || a.name.localeCompare(b.name) || a.id - b.id,
+      );
+      const first = sorted[0]!.name;
+      const allSame = sorted.every(
+        (school) => highSchoolNamesMatch(first, school.name) === "same",
+      );
+      return {
+        schools: sorted,
+        match: allSame ? ("same" as const) : ("similar" as const),
+      };
+    })
+    .sort(
+      (a, b) =>
+        (a.match === "same" ? 0 : 1) - (b.match === "same" ? 0 : 1) ||
+        a.schools[0]!.name.localeCompare(b.schools[0]!.name),
+    )
+    .slice(0, input.limit ?? 200);
 }

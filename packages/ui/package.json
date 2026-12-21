@@ -13,17 +13,17 @@
     "check:types": "tsc --noEmit"
   },
   "dependencies": {
-    "@ui-sdk/core": "0.1.0-beta.19",
-    "@ui-sdk/react": "0.1.0-beta.19",
+    "@ui-sdk/core": "0.1.0-beta.25",
+    "@ui-sdk/react": "0.1.0-beta.25",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
     "lucide-react": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-hook-form": "^7.92.0",
+    "react-hook-form": "^7.94.0",
     "recharts": "^3.11.3",
-    "tailwind-merge": "^3.7.1"
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
     "@redshirt-sports/typescript-config": "workspace:*",
@@ -37,7 +37,7 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "happy-dom": "^21.0.4",
-    "postcss": "^8.5.34",
+    "postcss": "^8.5.35",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",

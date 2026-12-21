@@ -6,7 +6,7 @@ vi.mock("@/components/sanity-image", () => ({
 
 import { render, screen } from "@testing-library/react";
 
-import { SchoolLogo } from "@/components/fantasy/school-logo";
+import { SchoolLogo } from "@/features/fantasy/components/school-logo";
 
 describe("school logo", () => {
   it("shows the logo, with its dark-mode version when there is one", () => {

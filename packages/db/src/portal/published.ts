@@ -159,6 +159,8 @@ export const publishedWireRowSchema = publishedSchoolSchema.extend({
   heightIn: z.number().optional(),
   weightLb: z.number().optional(),
   classAtEntry: z.enum(PLAYER_CLASS_CODES).optional(),
+  /** Years of eligibility left, as reported; not verified. */
+  eligibilityYears: z.number().optional(),
   isGradTransfer: z.boolean(),
   recruitmentId: z.number(),
   /** Where the recruitment stands now, for the one-row-per-player view. */

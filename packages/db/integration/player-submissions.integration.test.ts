@@ -7,6 +7,7 @@ import { submissionPayloadSchema } from "../src/portal/submission";
 import { addPlayerFilm } from "../src/queries/player-film";
 import {
   countNewPlayerSubmissions,
+  countPlayerSubmissionsByStatus,
   createPlayerSubmission,
   getPlayerSubmission,
   listPlayerSubmissions,
@@ -73,15 +74,15 @@ describe("player submissions", () => {
       ids.push((await submit(`s${n}@example.test`)).id);
     }
     const first = await listPlayerSubmissions({ status: "new" });
-    expect(first.hasMore).toBe(true);
+    expect(first.total).toBe(SUBMISSIONS_PAGE_SIZE + 2);
     expect(first.submissions).toHaveLength(SUBMISSIONS_PAGE_SIZE);
     expect(first.submissions[0]!.id).toBe(ids.at(-1));
-    const rest = await listPlayerSubmissions({
-      status: "new",
-      beforeId: first.submissions.at(-1)!.id,
-    });
-    expect(rest.hasMore).toBe(false);
+    const rest = await listPlayerSubmissions({ status: "new", page: 2 });
+    expect(rest.page).toBe(2);
     expect(rest.submissions.map((row) => row.id)).toEqual([ids[1], ids[0]]);
+    expect(await countPlayerSubmissionsByStatus()).toEqual({
+      new: SUBMISSIONS_PAGE_SIZE + 2,
+    });
     expect(
       (await listPlayerSubmissions({ status: "spam" })).submissions,
     ).toEqual([]);

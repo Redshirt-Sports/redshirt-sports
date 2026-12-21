@@ -1,6 +1,3 @@
-"use client";
-
-import { Button } from "@redshirt-sports/ui/components/button";
 import {
   Card,
   CardContent,
@@ -8,121 +5,67 @@ import {
   CardHeader,
   CardTitle,
 } from "@redshirt-sports/ui/components/card";
-import { useActionState } from "react";
 
+import { PageHeader } from "@/components/page-header";
 import {
-  fetchAndLoadAllSeasons,
-  fetchAndLoadConferences,
-  fetchAndLoadDivisions,
-  fetchAndLoadSchools,
-  fetchAndLoadSports,
-  fetchAndLoadSubdivisions,
-  type LoaderResult,
-} from "@/actions/data-loaders";
+  LoaderButton,
+  type LoaderName,
+} from "@/features/data-loaders/components/loader-button";
 
-type LoaderState = {
-  success: boolean;
-  message: string | null;
-  error: string | null;
-};
-
-const initialLoaderState: LoaderState = {
-  success: false,
-  message: null,
-  error: null,
-};
-
-interface LoaderActionProps {
-  loader: () => Promise<LoaderResult>;
-}
-
-function LoaderAction({ loader }: LoaderActionProps) {
-  const [state, runAction, isPending] = useActionState(
-    async (
-      _prevState: LoaderState,
-      _formData: FormData,
-    ): Promise<LoaderState> => {
-      const result = await loader();
-      if (!result.ok) {
-        return { success: false, message: null, error: result.error };
-      }
-      return { success: true, message: result.message, error: null };
-    },
-    initialLoaderState,
-  );
-
-  return (
-    <form action={runAction} className="w-full">
-      <Button type="submit" disabled={isPending}>
-        Run
-      </Button>
-      {isPending ? <span className="ml-2 text-sm">Loading...</span> : null}
-      {state.error ? (
-        <span className="text-destructive mt-2 block text-sm">
-          {state.error}
-        </span>
-      ) : null}
-      {state.success && state.message ? (
-        <span className="mt-2 block text-sm text-green-600">
-          {state.message}
-        </span>
-      ) : null}
-    </form>
-  );
-}
-
-const configuredLoaders = [
+const LOADERS: { label: string; description: string; name: LoaderName }[] = [
   {
     label: "Sports",
     description:
       "This loader will pull sports from Sanity and load them. It should be the first loader run on a fresh db.",
-    loader: fetchAndLoadSports,
+    name: "sports",
   },
   {
     label: "Seasons, Season Types, and Weeks",
     description:
       "This loader will fetch season info along with season types and weeks for the three sports currently supported (football, mens basketball, and womens basketball) and insert it into the db. Season info going back to 2023 will be loaded.",
-    loader: fetchAndLoadAllSeasons,
+    name: "seasons",
   },
   {
     label: "Divisions",
     description:
       "This loader will fetch and load division info (D1, D2, NAIA, etc). It should be run before conferences or subdivisions.",
-    loader: fetchAndLoadDivisions,
+    name: "divisions",
   },
   {
     label: "Conferences",
     description:
       "This loader will fetch and load conference info (MVFC, UAC, etc). This should be run before schools in order for school conference affiliations to be created.",
-    loader: fetchAndLoadConferences,
+    name: "conferences",
   },
   {
     label: "Subdivisions",
     description:
       "This loader will fetch subdivisions (FCS, FBS, etc) for the sports that support it. It should run before schools.",
-    loader: fetchAndLoadSubdivisions,
+    name: "subdivisions",
   },
   {
     label: "Schools",
     description:
       "Fetch schools from Sanity and upsert them (safe to re-run). Replaces conference affiliations from each school's Sanity data.",
-    loader: fetchAndLoadSchools,
+    name: "schools",
   },
 ];
 
-export default function Development() {
+export default function Page() {
   return (
-    <div className="p-8">
-      <h2 className="mb-6 text-2xl font-bold">Data Loaders</h2>
+    <div className="flex flex-col gap-6 p-6">
+      <PageHeader title="Data loaders">
+        Load sports, seasons and schools into the database, in the order listed.
+      </PageHeader>
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {configuredLoaders.map((loaderConfig) => (
-          <Card key={loaderConfig.label}>
+        {LOADERS.map((loader) => (
+          <Card key={loader.name}>
             <CardHeader>
-              <CardTitle>{loaderConfig.label}</CardTitle>
-              <CardDescription>{loaderConfig.description}</CardDescription>
+              <CardTitle>{loader.label}</CardTitle>
+              <CardDescription>{loader.description}</CardDescription>
             </CardHeader>
             <CardContent>
-              <LoaderAction loader={loaderConfig.loader} />
+              <LoaderButton name={loader.name} label={loader.label} />
             </CardContent>
           </Card>
         ))}

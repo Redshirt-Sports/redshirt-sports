@@ -1,13 +1,13 @@
 import { PORTAL_SPORT_SLUGS } from "@redshirt-sports/db/portal";
 import type { MetadataRoute } from "next";
 
-import { getBaseUrl } from "@/lib/get-base-url";
 import {
   getCachedPortalCycles,
   portalIsPublic,
   portalWirePath,
   recruitingIsPublic,
-} from "@/lib/portal-data";
+} from "@/features/portal/portal-queries";
+import { getBaseUrl } from "@/lib/get-base-url";
 
 /**
  * The portal hub, then each sport's tracker: the current cycle at its bare

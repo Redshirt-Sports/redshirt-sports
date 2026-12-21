@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 
-import { fakeWirePage, wireRow } from "../../helpers/portal-wire";
+import { fakeWirePage, wireRow } from "@/__tests__/helpers/portal-wire";
 
 const { mockPublic, mockCycles, mockWire, mockGetPageMetadata } = vi.hoisted(
   () => ({
@@ -12,8 +12,10 @@ const { mockPublic, mockCycles, mockWire, mockGetPageMetadata } = vi.hoisted(
   }),
 );
 
-vi.mock("@/lib/portal-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/portal-data")>()),
+vi.mock("@/features/portal/portal-queries", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/portal/portal-queries")
+  >()),
   portalIsPublic: mockPublic,
   getCachedPortalCycles: mockCycles,
   getPortalWirePage: mockWire,
@@ -21,7 +23,7 @@ vi.mock("@/lib/portal-data", async (importOriginal) => ({
 vi.mock("@/lib/global-seo-settings", () => ({
   getPageMetadata: mockGetPageMetadata,
 }));
-vi.mock("@/components/portal/wire-view", () => ({
+vi.mock("@/features/portal/components/wire-view", () => ({
   WireView: (props: {
     jsonUrl: string;
     initial: { rows: unknown[]; counts: unknown; total: number };
@@ -42,7 +44,7 @@ vi.mock("@/components/json-ld", () => ({
     </script>
   ),
 }));
-vi.mock("@/components/portal/wire-scope", () => ({
+vi.mock("@/features/portal/components/wire-scope", () => ({
   WireScope: (props: {
     year: number;
     years: number[];
@@ -89,16 +91,21 @@ import Loading from "@/app/college/[sport]/transfer-portal/loading";
 import TransferPortalPage, {
   generateMetadata,
 } from "@/app/college/[sport]/transfer-portal/page";
-import { portalSportLabel } from "@/components/portal/wire-page";
+import { portalSportLabel } from "@/features/portal/components/wire-page";
 
 /** The async content a page wraps in Suspense, rendered to an element. */
 async function content(page: ReactElement) {
-  const suspense = page as ReactElement<{ children: ReactElement }>;
-  const child = suspense.props.children as ReactElement<object>;
-  const Component = child.type as (props: object) => Promise<ReactElement>;
-  const inner = await Component(child.props);
-  const Wire = inner.type as (props: object) => Promise<ReactElement>;
-  return Wire(inner.props as object);
+  const suspense = page as ReactElement<{ children: Promise<ReactElement> }>;
+  // Unwrap the async components down to the rendered tracker.
+  let element = await suspense.props.children;
+  while (typeof element.type === "function") {
+    const next = (element.type as (props: object) => unknown)(
+      element.props as object,
+    );
+    if (!(next instanceof Promise)) break;
+    element = await next;
+  }
+  return element;
 }
 
 const rows = [

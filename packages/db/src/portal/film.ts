@@ -13,8 +13,7 @@ const HOSTS: [host: string, site: FilmSite][] = [
 ];
 
 export type ParsedFilmUrl =
-  | { ok: true; url: string; site: FilmSite }
-  | { ok: false; error: string };
+  { ok: true; url: string; site: FilmSite } | { ok: false; error: string };
 
 /**
  * A film link an editor or submitter pasted: https, on a site we link to, with

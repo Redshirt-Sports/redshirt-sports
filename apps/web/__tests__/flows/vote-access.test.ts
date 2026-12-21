@@ -1,4 +1,4 @@
-import { userCanVoteOnPoll } from "@/lib/require-poll-voter";
+import { userCanVoteOnPoll } from "@/features/voting/require-poll-voter";
 
 /**
  * Vote page access gating composition:
@@ -26,8 +26,7 @@ vi.mock("@redshirt-sports/db/queries", () => ({
 }));
 
 type VoteAccessDecision =
-  | { action: "show-form" }
-  | { action: "redirect"; to: string };
+  { action: "show-form" } | { action: "redirect"; to: string };
 
 async function resolveVoteAccess({
   userId,

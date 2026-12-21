@@ -22,6 +22,7 @@ import {
   WIRE_PAGE_SIZE,
   type WireConference,
   type WireCounts,
+  type WireEligibilityCounts,
   type WireLevel,
   type WireQuery,
   type WireSchool,
@@ -229,11 +230,16 @@ function wireConditions(
     eq(players.kind, kind),
     eq(players.cycleYear, cycleYear),
   ];
-  if (query.position) conditions.push(eq(players.position, query.position));
+  if (query.position.length) {
+    conditions.push(inArray(players.position, query.position));
+  }
   if (query.playerClass) {
     conditions.push(eq(players.classAtEntry, query.playerClass));
   }
   if (query.gradTransfer) conditions.push(eq(players.isGradTransfer, true));
+  if (query.eligibility.length) {
+    conditions.push(inArray(players.eligibilityYears, query.eligibility));
+  }
   if (query.level) {
     const ids = levelIdsBySlug(query.level);
     conditions.push(
@@ -307,6 +313,30 @@ async function wireCounts(conditions: SQL[]): Promise<WireCounts> {
 }
 
 /**
+ * Players per year left, fewest first, under `conditions` (every filter but
+ * eligibility). At most eight rows back: 0 to 6, and unknown.
+ */
+async function wireEligibilityCounts(
+  conditions: SQL[],
+): Promise<WireEligibilityCounts> {
+  const rows = await db
+    .select({
+      years: players.eligibilityYears,
+      count: sql<number>`count(*)::int`,
+    })
+    .from(players)
+    .where(and(...conditions))
+    .groupBy(players.eligibilityYears)
+    .orderBy(players.eligibilityYears);
+  const counts: WireEligibilityCounts = { years: [], unknown: 0 };
+  for (const { years, count } of rows) {
+    if (years === null) counts.unknown = Number(count);
+    else counts.years.push({ years, players: Number(count) });
+  }
+  return counts;
+}
+
+/**
  * Levels any player this cycle was at, so the division filter offers them
  * whatever page is showing.
  */
@@ -341,9 +371,22 @@ export async function getPublishedWirePage(
   if (!sport) return null;
 
   const conditions = wireConditions(sport.id, kind, cycleYear, query);
-  const [counts, namedLevels] = await Promise.all([
+  const statusCondition = query.status
+    ? [eq(players.statusTab, query.status)]
+    : [];
+  const [counts, namedLevels, eligibility] = await Promise.all([
     wireCounts(conditions),
     cycleLevelIds(sport.id, kind, cycleYear),
+    // Eligibility is a transfer's: every recruit has all of theirs.
+    kind === "transfer"
+      ? wireEligibilityCounts([
+          ...wireConditions(sport.id, kind, cycleYear, {
+            ...query,
+            eligibility: [],
+          }),
+          ...statusCondition,
+        ])
+      : null,
   ]);
   const total = query.status ? counts[query.status] : counts.all;
   const pages = Math.max(1, Math.ceil(total / pageSize));
@@ -355,12 +398,7 @@ export async function getPublishedWirePage(
       : await db
           .select({ rows: players.rows })
           .from(players)
-          .where(
-            and(
-              ...conditions,
-              ...(query.status ? [eq(players.statusTab, query.status)] : []),
-            ),
-          )
+          .where(and(...conditions, ...statusCondition))
           .orderBy(...SORTS[query.sort])
           .limit(pageSize)
           .offset((page - 1) * pageSize);
@@ -392,6 +430,7 @@ export async function getPublishedWirePage(
     levels: levelDictionary(levels),
     conferences,
     counts,
+    eligibility,
     total,
     page,
     pageSize,

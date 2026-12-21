@@ -1,6 +1,13 @@
 import type { PortalWireData } from "@redshirt-sports/db/portal";
 
 import {
+  playerData,
+  playerDoc,
+  playerSport,
+  recruitment,
+} from "@/__tests__/helpers/portal-player";
+import { wireData, wireRow } from "@/__tests__/helpers/portal-wire";
+import {
   formatSchoolCount,
   highSchoolStop,
   journeyStops,
@@ -8,14 +15,7 @@ import {
   positionPlural,
   profileInterest,
   sideLists,
-} from "@/components/portal/player-format";
-import {
-  playerData,
-  playerDoc,
-  playerSport,
-  recruitment,
-} from "../../helpers/portal-player";
-import { wireData, wireRow } from "../../helpers/portal-wire";
+} from "@/features/portal/components/player-format";
 
 const data = playerData();
 

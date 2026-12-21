@@ -51,11 +51,6 @@
     "rules": {
       "preset": "recommended",
       "a11y": {
-        "noSvgWithoutTitle": "off",
-        "useKeyWithClickEvents": "off",
-        "noStaticElementInteractions": "off",
-        "useSemanticElements": "off",
-        "useAriaPropsSupportedByRole": "off",
         "noLabelWithoutControl": {
           "level": "error",
           "options": { "inputComponents": ["Radio", "Checkbox"] }

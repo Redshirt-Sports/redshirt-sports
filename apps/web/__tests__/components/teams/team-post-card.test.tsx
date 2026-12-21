@@ -6,7 +6,7 @@ import {
   TeamNewsItem,
   TeamRelativeDate,
   TeamSportCategory,
-} from "@/components/teams/team-post-card";
+} from "@/features/teams/components/team-post-card";
 
 vi.mock("next/link", () => ({
   __esModule: true,

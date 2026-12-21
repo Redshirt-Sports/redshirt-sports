@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { SearchAnalytics } from "@/components/search/search-analytics";
+import { SearchAnalytics } from "@/features/search/components/search-analytics";
 
 const { mockCapture } = vi.hoisted(() => ({ mockCapture: vi.fn() }));
 

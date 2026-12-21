@@ -8,7 +8,9 @@ const { mockLimit, mockLoad } = vi.hoisted(() => ({
 vi.mock("@/server/ratelimit", () => ({
   rankingsApiRatelimit: { limit: mockLimit },
 }));
-vi.mock("@/lib/ratings/data", () => ({ loadRatingsSeasonRuns: mockLoad }));
+vi.mock("@/features/ratings/ratings-queries", () => ({
+  loadRatingsSeasonRuns: mockLoad,
+}));
 
 import { GET } from "@/app/api/ratings/[sport]/[pool]/[year]/route";
 

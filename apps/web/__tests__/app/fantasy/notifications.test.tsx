@@ -42,30 +42,31 @@ vi.mock("@redshirt-sports/db/fantasy", () => ({
   listLeaguesForUser: vi.fn(),
 }));
 vi.mock("@sentry/nextjs", () => ({ captureException: mocks.capture }));
-vi.mock("@/components/fantasy/actions", () => ({
+vi.mock("@/features/fantasy/components/actions", () => ({
   ActionForm: ({ label, disabled }: { label: string; disabled?: boolean }) => (
     <button type="submit" disabled={disabled}>
       {label}
     </button>
   ),
 }));
-vi.mock("@/components/fantasy/forms", () => ({
+vi.mock("@/features/fantasy/components/forms", () => ({
   CreateLeagueForm: () => null,
   JoinLeagueForm: () => null,
 }));
 
 import { render, screen } from "@testing-library/react";
 
-import { markNotificationsReadAction } from "@/actions/fantasy-notifications";
-import NotificationsPage, {
+import NotificationsPage from "@/app/fantasy/notifications/page";
+import {
   Notifications,
   NotificationsSkeleton,
-} from "@/app/fantasy/notifications/page";
+} from "@/features/fantasy/components/notifications";
 import {
   NotificationsLink,
   NotificationsLinkSkeleton,
-} from "@/app/fantasy/page";
-import { IDLE } from "@/lib/fantasy";
+} from "@/features/fantasy/components/notifications-link";
+import { IDLE } from "@/features/fantasy/fantasy-format";
+import { markNotificationsReadAction } from "@/features/fantasy/fantasy-notifications-actions";
 
 const notice = (overrides: Record<string, unknown> = {}) => ({
   id: "n1",

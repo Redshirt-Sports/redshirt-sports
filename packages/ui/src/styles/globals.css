@@ -140,6 +140,14 @@
     @apply border-border outline-ring/50;
   }
 
+  /* An empty marker, not `none`: with `none`, VoiceOver in Safari stops
+     announcing the list and how many items it has. */
+  ol,
+  ul,
+  menu {
+    list-style-type: "";
+  }
+
   html {
     -webkit-tap-highlight-color: transparent;
   }

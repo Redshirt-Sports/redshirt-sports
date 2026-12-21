@@ -2,8 +2,8 @@ import { render, screen } from "@testing-library/react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { ArchivePublishedTime } from "@/components/news/archive-published-time";
 import { RelativeTime } from "@/components/relative-time";
+import { ArchivePublishedTime } from "@/features/articles/components/archive-published-time";
 
 describe("RelativeTime", () => {
   afterEach(() => {

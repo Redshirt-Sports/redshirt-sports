@@ -1,4 +1,4 @@
-import { clearSlot, moveTeam, placeTeam } from "@/lib/ballot-order";
+import { clearSlot, moveTeam, placeTeam } from "@/features/voting/ballot-order";
 
 // Five slots stand in for 25; the rules don't depend on the length.
 const full = ["a", "b", "c", "d", "e"];

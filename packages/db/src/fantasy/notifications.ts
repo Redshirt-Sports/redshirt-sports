@@ -9,11 +9,7 @@ import {
 import type { Db, Tx } from "./shared";
 
 export type NotificationKind =
-  | "trade_offer"
-  | "trade_answer"
-  | "waiver"
-  | "week_result"
-  | "draft";
+  "trade_offer" | "trade_answer" | "waiver" | "week_result" | "draft";
 
 export type NewNotification = {
   /** The team whose manager is told. */

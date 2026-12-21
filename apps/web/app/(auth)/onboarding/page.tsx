@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import Onboarding from "@/components/forms/onboarding";
+import Onboarding from "@/features/voting/components/onboarding";
 import { noIndexRobots } from "@/lib/seo";
 
 export const metadata: Metadata = {

@@ -46,17 +46,17 @@ describe("formatTime", () => {
 describe("DateTimePicker", () => {
   it("shows the day and time of a wall-clock value", () => {
     render(<DateTimePicker value="2026-11-28T14:00" onChange={() => {}} />);
-    expect(screen.getByRole("button", { name: "Date" })).toHaveTextContent(
-      "Sat, Nov 28",
-    );
+    expect(
+      screen.getByRole("button", { name: "Date: Sat, Nov 28" }),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Time")).toHaveValue("2:00 PM");
   });
 
   it("keeps the time disabled until a day is picked", () => {
     render(<DateTimePicker value={null} onChange={() => {}} />);
-    expect(screen.getByRole("button", { name: "Date" })).toHaveTextContent(
-      "Pick a date",
-    );
+    expect(
+      screen.getByRole("button", { name: "Date: Pick a date" }),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText("Time")).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Clear date" })).toBeNull();
   });
@@ -66,7 +66,9 @@ describe("DateTimePicker", () => {
     const { rerender } = render(
       <DateTimePicker value={null} onChange={onChange} defaultTime="14:00" />,
     );
-    await userEvent.click(screen.getByRole("button", { name: "Date" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Date: Pick a date" }),
+    );
     await userEvent.click(
       screen.getAllByRole("gridcell", { name: /\b15, \d{4}$/ })[0]!,
     );
@@ -120,10 +122,12 @@ describe("DatePicker", () => {
     const { rerender } = render(
       <DatePicker value={null} onChange={onChange} label="Posted" />,
     );
-    expect(screen.getByRole("button", { name: "Posted" })).toHaveTextContent(
-      "Pick a date",
+    expect(
+      screen.getByRole("button", { name: "Posted: Pick a date" }),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Posted: Pick a date" }),
     );
-    await userEvent.click(screen.getByRole("button", { name: "Posted" }));
     await userEvent.click(
       screen.getAllByRole("gridcell", { name: /\b15, \d{4}$/ })[0]!,
     );
@@ -134,9 +138,9 @@ describe("DatePicker", () => {
     rerender(
       <DatePicker value="2026-11-28" onChange={onChange} label="Posted" />,
     );
-    expect(screen.getByRole("button", { name: "Posted" })).toHaveTextContent(
-      "Sat, Nov 28",
-    );
+    expect(
+      screen.getByRole("button", { name: "Posted: Sat, Nov 28" }),
+    ).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Clear posted" }));
     expect(onChange).toHaveBeenLastCalledWith(null);
   });

@@ -1,4 +1,7 @@
-import type { SearchEntities, SearchTeam } from "@/lib/search/search-entities";
+import type {
+  SearchEntities,
+  SearchTeam,
+} from "@/features/search/search-queries";
 
 export function team(overrides: Partial<SearchTeam> = {}): SearchTeam {
   return {

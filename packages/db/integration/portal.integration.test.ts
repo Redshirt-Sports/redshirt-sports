@@ -202,7 +202,9 @@ describe("one window: enter, commit, re-enter, commit, enroll", () => {
     const all = await db.select().from(recruitmentsTable);
     expect(all).toHaveLength(1);
     const stored = all[0]!;
-    expect(stored.closedAt).toEqual(day(14));
+    // Enrolling has no reported day: the move is filed at the last live move
+    // (the day-9 commit), whatever date was sent.
+    expect(stored.closedAt).toEqual(day(9));
     expect(stored.destinationSchoolId).toBe(school.boiseState);
     expect(stored.enteredAt).toEqual(day(2));
     expect(stored.classAtEntry).toBe("RS-SO");

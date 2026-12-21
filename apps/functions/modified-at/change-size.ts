@@ -30,8 +30,7 @@ export function countChangedWords(before: string, after: string): number {
 }
 
 export type ModifiedAtDecision =
-  | { update: true; reason: string }
-  | { update: false; reason: string };
+  { update: true; reason: string } | { update: false; reason: string };
 
 /** Whether a published edit counts as a substantive update to the story. */
 export function decideModifiedAt({

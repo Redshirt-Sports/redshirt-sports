@@ -10,13 +10,13 @@ import {
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import type { NewsArchiveSearchParams } from "@/features/articles/news-archive";
+import { conferenceNewsMetaDescription } from "@/features/articles/news-archive/meta-descriptions";
+import { conferenceNewsArchivePageFallback } from "@/features/articles/news-archive/page-loading";
+import { renderNewsArchiveFromFilters } from "@/features/articles/news-archive/render-from-filters";
 import type { DivisionDisplayMeta } from "@/lib/division-display-meta";
 import { draftAwareParamsPage } from "@/lib/draft-cache";
 import { getPageMetadata } from "@/lib/global-seo-settings";
-import type { NewsArchiveSearchParams } from "@/lib/news-archive";
-import { conferenceNewsMetaDescription } from "@/lib/news-archive/meta-descriptions";
-import { conferenceNewsArchivePageFallback } from "@/lib/news-archive/page-loading";
-import { renderNewsArchiveFromFilters } from "@/lib/news-archive/render-from-filters";
 import { validatePageIndex } from "@/utils/validate-page-index";
 
 export async function generateMetadata({

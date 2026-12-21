@@ -23,7 +23,7 @@ vi.mock("@/components/youtube-embed", () => ({
   ),
 }));
 
-vi.mock("@/components/bowls/bowl-embed", () => ({
+vi.mock("@/features/bowls/components/bowl-embed", () => ({
   BowlEmbed: ({
     projectionId,
     caption,
@@ -37,7 +37,7 @@ vi.mock("@/components/bowls/bowl-embed", () => ({
   ),
 }));
 
-vi.mock("@/components/bracket/bracket-embed", () => ({
+vi.mock("@/features/brackets/components/bracket-embed", () => ({
   BracketEmbed: ({
     editionId,
     caption,
