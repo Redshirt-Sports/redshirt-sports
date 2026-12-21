@@ -109,6 +109,9 @@ describe("article proxy", () => {
 
     mockAuthProxy.mockResolvedValueOnce("auth");
     expect(await proxy(request("/onboarding"), event)).toBe("auth");
+    // Fantasy is signed-in only, so Clerk has to see it.
+    mockAuthProxy.mockResolvedValueOnce("auth");
+    expect(await proxy(request("/fantasy"), event)).toBe("auth");
     expect(mockFetch).not.toHaveBeenCalled();
   });
 });

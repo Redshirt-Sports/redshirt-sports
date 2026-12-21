@@ -332,9 +332,26 @@ async function restoreForeignKeys(target: postgres.Sql, keys: ForeignKey[]) {
   }
 }
 
+/**
+ * Migration 0045 split `users_table` into `users`, `voters` and
+ * `staff_roles`. The copy keeps production's shape until local migrations
+ * run, so this works on either.
+ */
+async function hasSplitUsers(target: postgres.Sql) {
+  const [row] = await target<{ split: boolean }[]>`
+    select to_regclass('public.voters') is not null as split
+  `;
+  return row?.split === true;
+}
+
 /** Point every reference to one user at another id. */
 async function rekeyUser(target: postgres.Sql, from: string, to: string) {
-  const [existing] = await target`select 1 from users_table where id = ${from}`;
+  const split = await hasSplitUsers(target);
+  const users = split ? "users" : "users_table";
+  const [existing] = await target.unsafe(
+    `select 1 from ${users} where id = $1`,
+    [from],
+  );
   if (!existing) {
     throw new Error(`--as-voter: no user ${from} in the copied data.`);
   }
@@ -342,21 +359,30 @@ async function rekeyUser(target: postgres.Sql, from: string, to: string) {
     select c.conrelid::regclass::text as table, a.attname as column
     from pg_constraint c
     join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
-    where c.contype = 'f' and c.confrelid = 'public.users_table'::regclass
+    where c.contype = 'f' and c.confrelid = ${`public.${users}`}::regclass
   `;
   await target.begin(async (tx) => {
-    await tx`
-      insert into users_table
-      select ${to}, "firstName", "lastName", organization, "organizationRole", "isAdmin", "isVoter"
-      from users_table where id = ${from}
-    `;
+    if (split) {
+      // voters and staff_roles follow through the foreign key loop below.
+      await tx`
+        insert into users (id, first_name, last_name, created_at)
+        select ${to}, first_name, last_name, created_at
+        from users where id = ${from}
+      `;
+    } else {
+      await tx`
+        insert into users_table
+        select ${to}, "firstName", "lastName", organization, "organizationRole", "isAdmin", "isVoter"
+        from users_table where id = ${from}
+      `;
+    }
     for (const { table, column } of columns) {
       await tx.unsafe(
         `update ${table} set "${column}" = $1 where "${column}" = $2`,
         [to, from],
       );
     }
-    await tx`delete from users_table where id = ${from}`;
+    await tx.unsafe(`delete from ${users} where id = $1`, [from]);
   });
 }
 
@@ -638,14 +664,38 @@ async function main() {
       }
 
       if (hasFlag("--scrub-users")) {
-        const scrubbed = await target`
-          update users_table
-          set "firstName" = 'User',
-              "lastName" = right(id, 6),
-              organization = null,
-              "organizationRole" = null
-          where not "isVoter" and not "isAdmin"
-        `;
+        const scrubbed = (await hasSplitUsers(target))
+          ? await target.begin(async (tx) => {
+              const people = await tx`
+                update users u
+                set first_name = 'User', last_name = right(u.id, 6)
+                where not exists (
+                    select 1 from voters v where v.user_id = u.id and v.active
+                  )
+                  and not exists (
+                    select 1 from staff_roles s
+                    where s.user_id = u.id and s.role = 'admin'
+                  )
+              `;
+              await tx`
+                update voters v
+                set organization = null, organization_role = null
+                where not v.active
+                  and not exists (
+                    select 1 from staff_roles s
+                    where s.user_id = v.user_id and s.role = 'admin'
+                  )
+              `;
+              return people;
+            })
+          : await target`
+              update users_table
+              set "firstName" = 'User',
+                  "lastName" = right(id, 6),
+                  organization = null,
+                  "organizationRole" = null
+              where not "isVoter" and not "isAdmin"
+            `;
         log(`Scrubbed ${scrubbed.count} non-voter users.`);
       }
 
