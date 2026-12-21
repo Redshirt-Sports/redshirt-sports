@@ -1,4 +1,9 @@
 import {
+  fakeWirePage,
+  wireData,
+  wireRow,
+} from "@/__tests__/helpers/portal-wire";
+import {
   activeFilterCount,
   appendWirePage,
   chainCaption,
@@ -23,8 +28,7 @@ import {
   statusTabs,
   yearCount,
   yearsLeft,
-} from "@/components/portal/wire-format";
-import { fakeWirePage, wireData, wireRow } from "../../helpers/portal-wire";
+} from "@/features/portal/components/wire-format";
 
 describe("wire formatting", () => {
   it("formats dates in one zone, sizes, classes, and years left", () => {

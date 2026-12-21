@@ -7,8 +7,10 @@ const { mockPublic, mockRecruiting, mockGetWire, mockSchools, mockLimit } =
     mockLimit: vi.fn(),
   }));
 
-vi.mock("@/lib/portal-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/portal-data")>()),
+vi.mock("@/features/portal/portal-queries", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/portal/portal-queries")
+  >()),
   portalIsPublic: mockPublic,
   recruitingIsPublic: mockRecruiting,
   getPortalWirePage: mockGetWire,
@@ -25,7 +27,7 @@ import {
   OPTIONS,
 } from "@/app/api/v1/college/[sport]/transfer-portal/[year]/route";
 import { GET as schoolsGET } from "@/app/api/v1/college/[sport]/transfer-portal/[year]/schools/route";
-import { EMPTY_FILTERS } from "@/components/portal/wire-format";
+import { EMPTY_FILTERS } from "@/features/portal/components/wire-format";
 
 const call = (sport: string, year: string, search = "") =>
   GET(

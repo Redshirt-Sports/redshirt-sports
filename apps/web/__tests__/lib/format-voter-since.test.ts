@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatVoterSince } from "@/lib/format-voter-since";
+import { formatVoterSince } from "@/features/rankings/format-voter-since";
 
 describe("formatVoterSince", () => {
   it("returns em dash when date is missing", () => {

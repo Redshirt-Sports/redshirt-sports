@@ -18,11 +18,11 @@ const data = vi.hoisted(() => ({
 const mockGetPageMetadata = vi.hoisted(() => vi.fn((input: unknown) => input));
 const mockValidationReport = vi.hoisted(() => vi.fn());
 
-vi.mock("@/lib/ratings/data", () => data);
+vi.mock("@/features/ratings/ratings-queries", () => data);
 vi.mock("@/lib/global-seo-settings", () => ({
   getPageMetadata: mockGetPageMetadata,
 }));
-vi.mock("@/lib/ratings/validation", () => ({
+vi.mock("@/features/ratings/validation", () => ({
   validationReport: mockValidationReport,
 }));
 vi.mock("next/link", () => ({
@@ -40,17 +40,17 @@ vi.mock("next/link", () => ({
     </a>
   ),
 }));
-vi.mock("@/components/ratings/ratings-week-view", () => ({
+vi.mock("@/features/ratings/components/ratings-week-view", () => ({
   RatingsWeekView: ({ sort, basePath }: { sort: string; basePath: string }) => (
     <div data-testid="week-view" data-sort={sort} data-base={basePath} />
   ),
 }));
-vi.mock("@/components/ratings/ratings-week-picker", () => ({
+vi.mock("@/features/ratings/components/ratings-week-picker", () => ({
   RatingsWeekPicker: ({ suffix }: { suffix: string }) => (
     <div data-testid="picker" data-suffix={suffix} />
   ),
 }));
-vi.mock("@/components/ratings/team-sheet", () => ({
+vi.mock("@/features/ratings/components/team-sheet", () => ({
   TeamSheet: ({
     row,
     opponentHref,
@@ -81,12 +81,12 @@ vi.mock("@/components/json-ld", () => ({
     </script>
   ),
 }));
-vi.mock("@/components/ratings/ratings-methodology", () => ({
+vi.mock("@/features/ratings/components/ratings-methodology", () => ({
   RatingsMethodology: ({ pools }: { pools: Array<{ label: string }> }) => (
     <div data-testid="method">{pools.map((pool) => pool.label).join(",")}</div>
   ),
 }));
-vi.mock("@/components/ratings/ratings-accuracy", () => ({
+vi.mock("@/features/ratings/components/ratings-accuracy", () => ({
   RatingsAccuracy: ({
     poolName,
     summary,

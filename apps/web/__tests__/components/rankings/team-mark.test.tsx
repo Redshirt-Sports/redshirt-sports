@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 
-import { TeamMark } from "@/components/rankings/team-mark";
 import { DARK_LOGO_EDGE } from "@/components/sanity-image";
+import { TeamMark } from "@/features/rankings/components/team-mark";
 
 vi.mock("@redshirt-sports/sanity/image", async (importOriginal) => {
   const actual =

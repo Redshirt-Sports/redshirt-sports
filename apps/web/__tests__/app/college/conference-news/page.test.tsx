@@ -54,7 +54,7 @@ vi.mock("@/components/live-ad-slot", () => ({
   ),
 }));
 
-vi.mock("@/components/rankings-widget-slot", () => ({
+vi.mock("@/features/rankings/components/rankings-widget-slot", () => ({
   RankingsWidgetSlot: ({ sport = "football" }: { sport?: string }) => (
     <div data-testid="rankings-widget-slot" data-sport={sport} />
   ),
@@ -113,12 +113,12 @@ vi.mock("@/components/pagination-controls", () => ({
   default: () => <nav data-testid="pagination" />,
 }));
 
-vi.mock("@/lib/news-archive/cached-nav-chrome", () => ({
+vi.mock("@/features/articles/news-archive/cached-nav-chrome", () => ({
   FolderConferencePickerSlot: () => <div data-testid="picker" />,
   FolderNewsFiltersBelowHeaderSlot: () => <div data-testid="filters" />,
 }));
 
-vi.mock("@/lib/news-archive/cached-sidebar", () => ({
+vi.mock("@/features/articles/news-archive/cached-sidebar", () => ({
   NewsArchiveSidebarSlot: () => <aside data-testid="sidebar" />,
 }));
 

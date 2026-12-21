@@ -98,7 +98,7 @@ vi.mock("@redshirt-sports/ui/components/select", () => ({
   ),
 }));
 
-import { RankingsFilters } from "@/components/rankings/filters";
+import { RankingsFilters } from "@/features/rankings/components/filters";
 
 describe("RankingsFilters", () => {
   beforeEach(() => {

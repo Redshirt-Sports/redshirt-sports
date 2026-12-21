@@ -9,7 +9,7 @@ vi.mock("@/components/sanity-image", () => ({
 import {
   conferenceOf,
   EligibleTeams,
-} from "@/components/ballot/eligible-teams";
+} from "@/features/voting/components/eligible-teams";
 
 const schools = [
   {

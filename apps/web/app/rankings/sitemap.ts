@@ -13,10 +13,10 @@ import {
 import type { MetadataRoute } from "next";
 import { cacheLife, cacheTag } from "next/cache";
 
+import { pollLatestPath } from "@/features/rankings/poll-paths";
+import { RANKINGS_CACHE_LIFE } from "@/features/rankings/rankings-queries";
+import { SPORT_SLUG_MAP } from "@/features/rankings/vote-ballot";
 import { getBaseUrl } from "@/lib/get-base-url";
-import { pollLatestPath } from "@/lib/rankings/poll-paths";
-import { RANKINGS_CACHE_LIFE } from "@/lib/rankings-data";
-import { SPORT_SLUG_MAP } from "@/lib/vote-ballot";
 
 async function fetchPublishedWeeksForSitemap() {
   "use cache: remote";

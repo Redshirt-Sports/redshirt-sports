@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import { TeamPageLink } from "@/components/rankings/team-page-link";
+import { TeamPageLink } from "@/features/rankings/components/team-page-link";
 
 vi.mock("next/link", () => ({
   __esModule: true,

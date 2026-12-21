@@ -1,6 +1,6 @@
 import type { SanityImageAsset } from "@redshirt-sports/sanity/types";
 
-import type { Ballot } from "./common";
+import type { Ballot } from "@/types/common";
 
 export type VoteWithExtraData = {
   name: string;

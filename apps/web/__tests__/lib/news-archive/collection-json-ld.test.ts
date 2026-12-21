@@ -1,10 +1,10 @@
-import type { HomePost } from "@/components/home/home-page-content";
 import {
   buildCollegeNewsCollectionJsonLd,
   buildConferenceNewsCollectionJsonLd,
   buildDivisionNewsCollectionJsonLd,
   buildSportNewsCollectionJsonLd,
-} from "@/lib/news-archive/collection-json-ld";
+} from "@/features/articles/news-archive/collection-json-ld";
+import type { HomePost } from "@/features/home/components/home-page-content";
 
 function post(slug: string): HomePost {
   return { _id: slug, title: slug, slug };

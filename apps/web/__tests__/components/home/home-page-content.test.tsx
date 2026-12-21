@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 
-import { HomePageContent } from "@/components/home/home-page-content";
+import { HomePageContent } from "@/features/home/components/home-page-content";
 
 vi.mock("@/components/sanity-image", () => ({
   default: () => null,

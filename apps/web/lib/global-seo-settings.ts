@@ -1,3 +1,5 @@
+import "server-only";
+
 import { sanityFetchMetadata } from "@redshirt-sports/sanity/live";
 import { queryGlobalSeoSettings } from "@redshirt-sports/sanity/queries";
 import type { Metadata } from "next";

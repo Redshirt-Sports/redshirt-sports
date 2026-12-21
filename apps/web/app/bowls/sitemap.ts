@@ -6,7 +6,7 @@ import {
   bowlEditionPath,
   getBowlAuthors,
   getCachedAllPublishedBowls,
-} from "@/lib/bowl-data";
+} from "@/features/bowls/bowls-queries";
 import { getBaseUrl } from "@/lib/get-base-url";
 
 type Entry = MetadataRoute.Sitemap[number];

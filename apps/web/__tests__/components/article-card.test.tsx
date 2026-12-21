@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import ArticleCard from "@/components/article-card";
+import ArticleCard from "@/features/articles/components/article-card";
 
 vi.mock("@/components/format-date", () => ({
   __esModule: true,

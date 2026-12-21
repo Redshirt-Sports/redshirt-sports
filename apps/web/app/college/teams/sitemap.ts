@@ -13,8 +13,8 @@ import type {
 } from "@redshirt-sports/sanity/types";
 import type { MetadataRoute } from "next";
 
+import { getCachedRankedSchoolSanityIds } from "@/features/rankings/rankings-queries";
 import { getBaseUrl } from "@/lib/get-base-url";
-import { getCachedRankedSchoolSanityIds } from "@/lib/rankings-data";
 
 const baseUrl = getBaseUrl();
 

@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import {
   socialHandle,
   TeamConnectWidget,
-} from "@/components/teams/team-connect-widget";
+} from "@/features/teams/components/team-connect-widget";
 
 vi.mock("next/link", () => ({
   __esModule: true,

@@ -5,7 +5,7 @@ import {
   ArticleFaq,
   ArticleFooterNotes,
   ArticleKeyTakeaways,
-} from "@/components/article/article-standards";
+} from "@/features/articles/components/article-standards";
 
 vi.mock("@/components/json-ld", () => ({
   JsonLdScript: ({ data, id }: { data: unknown; id: string }) => (

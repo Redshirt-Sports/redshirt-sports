@@ -5,8 +5,8 @@ import type { ReactNode } from "react";
 import {
   LazyPollRankSparkline,
   LazyRatingsTrendChart,
-} from "@/components/teams/lazy-team-charts";
-import { PollRankSparkline } from "@/components/teams/team-charts";
+} from "@/features/teams/components/lazy-team-charts";
+import { PollRankSparkline } from "@/features/teams/components/team-charts";
 
 vi.mock("recharts", () => ({
   CartesianGrid: () => null,

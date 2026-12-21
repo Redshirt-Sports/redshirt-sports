@@ -13,7 +13,7 @@ vi.mock("next/cache", () => ({
   cacheLife: vi.fn(),
 }));
 
-vi.mock("@/lib/rankings-data", () => ({
+vi.mock("@/features/rankings/rankings-queries", () => ({
   getCachedWeeksThatHaveVotes: mockGetCachedWeeksThatHaveVotes,
   getCachedFinalRankingsForLegacyWeeksInYear:
     mockGetCachedFinalRankingsForLegacyWeeksInYear,
@@ -26,7 +26,7 @@ vi.mock("@/lib/rankings-data", () => ({
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { getCachedPollHistoryForDivision } from "@/lib/poll-history-data";
+import { getCachedPollHistoryForDivision } from "@/features/rankings/poll-history-queries";
 
 function rankingsForWeek(week: number) {
   return {

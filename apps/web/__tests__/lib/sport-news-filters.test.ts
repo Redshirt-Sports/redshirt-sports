@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildSportNewsFilterOptions,
   getDivisionConferences,
-} from "@/lib/sport-news-filters";
+} from "@/features/articles/sport-news-filters";
 
 describe("buildSportNewsFilterOptions", () => {
   it("returns empty options when groupings are missing", () => {

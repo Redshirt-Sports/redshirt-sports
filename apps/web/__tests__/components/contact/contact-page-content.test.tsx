@@ -8,15 +8,15 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-vi.mock("@/components/contact/contact-form", () => ({
+vi.mock("@/features/contact/components/contact-form", () => ({
   ContactForm: () => <div data-testid="contact-form" />,
 }));
 
-vi.mock("@/components/contact/site-social-buttons", () => ({
+vi.mock("@/features/contact/components/site-social-buttons", () => ({
   SiteSocialButtons: () => <div data-testid="social-buttons" />,
 }));
 
-import { ContactPageContent } from "@/components/contact/contact-page-content";
+import { ContactPageContent } from "@/features/contact/components/contact-page-content";
 
 describe("ContactPageContent", () => {
   it("renders social section when links are provided", () => {

@@ -1,15 +1,15 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import type { TrackerKind } from "@/components/portal/wire-format";
-import { WireView } from "@/components/portal/wire-view";
-import { accessibilityIssues } from "../../helpers/axe";
+import { accessibilityIssues } from "@/__tests__/helpers/axe";
 import {
   fakeTrackerFetch,
   fakeWirePage,
   wireData,
   wireRow,
-} from "../../helpers/portal-wire";
+} from "@/__tests__/helpers/portal-wire";
+import type { TrackerKind } from "@/features/portal/components/wire-format";
+import { WireView } from "@/features/portal/components/wire-view";
 
 const scope = {
   kind: "transfer" as const,

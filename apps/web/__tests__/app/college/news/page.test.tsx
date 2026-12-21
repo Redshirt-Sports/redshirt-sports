@@ -48,7 +48,7 @@ vi.mock("@/components/live-ad-slot", () => ({
   ),
 }));
 
-vi.mock("@/components/rankings-widget-slot", () => ({
+vi.mock("@/features/rankings/components/rankings-widget-slot", () => ({
   RankingsWidgetSlot: ({ sport = "football" }: { sport?: string }) => (
     <div data-testid="rankings-widget-slot" data-sport={sport} />
   ),

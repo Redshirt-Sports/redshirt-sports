@@ -1,5 +1,4 @@
 import {
-  type DynamicFetchOptions,
   getDynamicFetchOptions,
   sanityFetchMetadata,
   sanityFetchStaticParams,
@@ -18,21 +17,16 @@ import type {
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { TeamPageJsonLd } from "@/components/json-ld";
-import { LiveAdSlot } from "@/components/live-ad-slot";
-import { TeamPageContent } from "@/components/teams/team-page-content";
-import { TeamPageSkeleton } from "@/components/teams/team-page-skeleton";
-import { DirectionalPageTransition } from "@/components/view-transitions/directional-page-transition";
-import { draftAwareParamsPage } from "@/lib/draft-cache";
-import { getPageMetadata } from "@/lib/global-seo-settings";
-import { getCachedSchoolPosts } from "@/lib/post-lists";
+import { getCachedSchoolPosts } from "@/features/articles/articles-queries";
 import {
   getCachedRankedSchoolSanityIds,
   getCachedSchoolRankingHistory,
-} from "@/lib/rankings-data";
-import { getCachedTeamRatings } from "@/lib/ratings/data";
-import { sanityFetchPage } from "@/lib/sanity-fetch";
-import { isTeamPageEligible } from "@/lib/team-page-eligibility";
+} from "@/features/rankings/rankings-queries";
+import { TeamPage } from "@/features/teams/components/team-page";
+import { TeamPageSkeleton } from "@/features/teams/components/team-page-skeleton";
+import { isTeamPageEligible } from "@/features/teams/team-page-eligibility";
+import { draftAwareParamsPage } from "@/lib/draft-cache";
+import { getPageMetadata } from "@/lib/global-seo-settings";
 
 function defaultTeamPageTitle({
   name,
@@ -150,76 +144,9 @@ export default async function SchoolTeamPage({
   return draftAwareParamsPage(
     params,
     <TeamPageSkeleton />,
-    renderSchoolTeamPage,
+    async ({ slug }, options) => <TeamPage slug={slug} {...options} />,
     {
       prerenderPublished: true,
     },
-  );
-}
-
-async function renderSchoolTeamPage(
-  { slug }: { slug: string },
-  { perspective, stega }: DynamicFetchOptions,
-) {
-  const { data: school } = (await sanityFetchPage({
-    query: schoolBySlugQuery,
-    params: { slug },
-    perspective,
-    stega,
-  })) as { data: SchoolBySlugQueryResult | null };
-
-  if (!school) {
-    notFound();
-  }
-
-  const [newsData, rankingHistory, ratings] = await Promise.all([
-    getCachedSchoolPosts({
-      schoolId: school._id,
-      from: 0,
-      to: TEAM_PAGE_NEWS_FETCH_SIZE,
-      perspective,
-      stega,
-    }),
-    getCachedSchoolRankingHistory(school._id),
-    getCachedTeamRatings(school._id),
-  ]);
-
-  if (
-    !isTeamPageEligible({
-      postCount: newsData?.totalPosts ?? 0,
-      hasRankings: rankingHistory.polls.length > 0,
-    })
-  ) {
-    notFound();
-  }
-
-  const posts = newsData?.posts ?? [];
-  const sportSlugs = [
-    ...new Set(
-      (school.conferenceAffiliations ?? [])
-        .map((affiliation) => affiliation.sport?.slug)
-        .filter((slug): slug is string => Boolean(slug)),
-    ),
-  ];
-  return (
-    <DirectionalPageTransition>
-      <div className="min-h-screen bg-background">
-        <TeamPageJsonLd school={school} />
-        <TeamPageContent
-          school={school}
-          posts={posts}
-          rankingHistory={rankingHistory}
-          ratings={ratings}
-          adSlot={
-            <LiveAdSlot
-              placement="team-sidebar"
-              sportSlugs={sportSlugs}
-              fetchOptions={{ perspective, stega }}
-              className="w-full max-w-[300px]"
-            />
-          }
-        />
-      </div>
-    </DirectionalPageTransition>
   );
 }

@@ -10,8 +10,7 @@ import type {
 import Link from "next/link";
 import type { CSSProperties } from "react";
 
-import { fetchGlobalSeoSettings } from "@/lib/global-seo-settings";
-import { CopyrightYear } from "./copyright-year";
+import { CopyrightYear } from "@/components/copyright-year";
 import {
   BlueSkyIcon,
   Facebook,
@@ -19,8 +18,9 @@ import {
   ThreadsIcon,
   Twitter,
   YouTubeIcon,
-} from "./icons";
-import { Logo } from "./logo";
+} from "@/components/icons";
+import { Logo } from "@/components/logo";
+import { fetchGlobalSeoSettings } from "@/lib/global-seo-settings";
 
 interface SocialLinksProps {
   data: NonNullable<NonNullable<QueryGlobalSeoSettingsResult>["socialLinks"]>;

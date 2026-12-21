@@ -4,7 +4,7 @@ import {
   rankingsHistoryMetaDescription,
   rankingsVotersMetaDescription,
   sportRankingsHubMetaDescription,
-} from "@/lib/rankings/meta-descriptions";
+} from "@/features/rankings/meta-descriptions";
 
 describe("rankings meta descriptions", () => {
   it("builds hub, voters, history, and ballot copy", () => {

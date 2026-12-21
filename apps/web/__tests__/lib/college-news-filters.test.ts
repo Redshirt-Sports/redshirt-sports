@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildCollegeNewsFilterOptions } from "@/lib/college-news-filters";
+import { buildCollegeNewsFilterOptions } from "@/features/articles/college-news-filters";
 
 describe("buildCollegeNewsFilterOptions", () => {
   it("returns empty options without navigation", () => {

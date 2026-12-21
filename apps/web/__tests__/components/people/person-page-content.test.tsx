@@ -19,13 +19,13 @@ vi.mock("@/components/pagination-controls", () => ({
   default: () => <nav data-testid="pagination" />,
 }));
 
-vi.mock("@/components/news/archive-published-time", () => ({
+vi.mock("@/features/articles/components/archive-published-time", () => ({
   ArchivePublishedTime: ({ dateString }: { dateString: string }) => (
     <time>{dateString}</time>
   ),
 }));
 
-import { PersonPageContent } from "@/components/people/person-page-content";
+import { PersonPageContent } from "@/features/people/components/person-page-content";
 
 const author = {
   name: "Jane Author",

@@ -9,12 +9,12 @@ import {
   NextResponse,
 } from "next/server";
 
-import { createArticleSlugCache } from "@/lib/article-slug-cache";
+import { createArticleSlugCache } from "@/features/articles/article-slug-cache";
 import {
   createPlayerAddressCache,
   type PlayerAddress,
-} from "@/lib/player-address-cache";
-import { portalIsPublic } from "@/lib/portal-data";
+} from "@/features/portal/player-address-cache";
+import { portalIsPublic } from "@/features/portal/portal-queries";
 
 function isOnboardingRoute(req: NextRequest) {
   const { pathname } = req.nextUrl;

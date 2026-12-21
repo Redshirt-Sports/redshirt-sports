@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { rankingsTabActiveFromPath } from "@/lib/rankings-tab-active";
+import { rankingsTabActiveFromPath } from "@/features/rankings/rankings-tab-active";
 
 describe("rankingsTabActiveFromPath", () => {
   it("detects active tab from pathname", () => {

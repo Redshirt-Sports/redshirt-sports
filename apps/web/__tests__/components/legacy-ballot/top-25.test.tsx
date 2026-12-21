@@ -34,27 +34,30 @@ vi.mock("@redshirt-sports/ui/components/toast", () => ({
   },
 }));
 
-vi.mock("@/components/legacy-ballot/virtualized-combobox", () => ({
-  VirtualizedCombobox: ({
-    value,
-    onChange,
-  }: {
-    value?: string;
-    onChange: (v: string) => void;
-  }) => (
-    <input
-      aria-label="team-select"
-      value={value ?? ""}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  ),
-}));
+vi.mock(
+  "@/features/voting/components/legacy-ballot/virtualized-combobox",
+  () => ({
+    VirtualizedCombobox: ({
+      value,
+      onChange,
+    }: {
+      value?: string;
+      onChange: (v: string) => void;
+    }) => (
+      <input
+        aria-label="team-select"
+        value={value ?? ""}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    ),
+  }),
+);
 
 import Top25, {
   EditTop25,
   formSchema,
   type Top25FormRef,
-} from "@/components/legacy-ballot/top-25";
+} from "@/features/voting/components/legacy-ballot/top-25";
 
 function makeSchools(count: number) {
   return Array.from({ length: count }, (_, i) => ({

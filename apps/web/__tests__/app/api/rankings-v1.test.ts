@@ -14,7 +14,7 @@ vi.mock("@redshirt-sports/db/queries", () => ({
   getPollBySportSlugAndPollSlug: mockGetPollBySportSlugAndPollSlug,
 }));
 
-vi.mock("@/lib/rankings-data", () => ({
+vi.mock("@/features/rankings/rankings-queries", () => ({
   getCachedFinalRankings: mockGetCachedFinalRankings,
   getCachedLatestFinalRankings: mockGetCachedLatestFinalRankings,
 }));
@@ -35,7 +35,7 @@ import {
   GET as getLatest,
   OPTIONS as optionsLatest,
 } from "@/app/api/v1/college/[sport]/rankings/[division]/route";
-import { handleRankingsApiGet } from "@/lib/rankings-api-route";
+import { handleRankingsApiGet } from "@/features/rankings/rankings-api-route";
 
 const sampleRankings = {
   id: "poll:week",
