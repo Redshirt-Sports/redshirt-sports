@@ -44,7 +44,7 @@ vi.mock("@redshirt-sports/ui/components/select", async () => {
   };
 });
 
-import { BracketEditionPicker } from "@/components/bracket/bracket-edition-picker";
+import { BracketEditionPicker } from "@/features/brackets/components/bracket-edition-picker";
 
 const base = "/college/football/playoffs/fcs";
 

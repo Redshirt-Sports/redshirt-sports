@@ -4,7 +4,7 @@ import type {
   PublishedRecruitment,
 } from "@redshirt-sports/db/portal";
 
-import { wireData } from "./portal-wire";
+import { wireData } from "@/__tests__/helpers/portal-wire";
 
 type PlayerSport = PublishedPlayerDoc["sports"][number];
 
@@ -19,6 +19,7 @@ export function recruitment(
     statusAt: "2026-01-05T17:00:00.000Z",
     enteredAt: "2026-01-02T17:00:00.000Z",
     classAtEntry: "RS-JR",
+    eligibilityYears: 2,
     isGradTransfer: false,
     origin: {
       schoolId: "montana",
@@ -85,11 +86,11 @@ export function playerData(
   const { schools, levels, conferences } = wireData([]);
   return {
     doc: playerDoc(),
-    indexable: true,
     publishedAt: "2026-01-06T00:00:00.000Z",
     schools,
     levels,
     conferences,
+    mergedIds: [],
     ...overrides,
   };
 }

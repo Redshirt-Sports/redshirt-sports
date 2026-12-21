@@ -1,4 +1,4 @@
-import { makeFeedPost } from "../../helpers/rss-feed-post";
+import { makeFeedPost } from "@/__tests__/helpers/rss-feed-post";
 
 const { mockSanityFetchMetadata, mockCreateRssResponse } = vi.hoisted(() => ({
   mockSanityFetchMetadata: vi.fn(),
@@ -84,6 +84,7 @@ describe("GET /api/rss/[sport]/feed.xml", () => {
         "The latest college Football news, analysis, and features from Redshirt Sports.",
       pagePath: "/college/football/news",
       posts,
+      perspective: "published",
     });
   });
 

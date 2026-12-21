@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { latestPollPageTitle } from "@/lib/rankings/page-titles";
+import { latestPollPageTitle } from "@/features/rankings/page-titles";
 
 describe("latestPollPageTitle", () => {
   it("includes the season and week", () => {

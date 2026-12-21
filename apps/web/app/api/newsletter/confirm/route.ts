@@ -1,11 +1,18 @@
 import { listPolls } from "@redshirt-sports/db/queries";
 import * as Sentry from "@sentry/nextjs";
 
-import type { NewsletterConfig } from "@/lib/newsletter/config";
-import { newsletterConfig } from "@/lib/newsletter/config";
-import type { ConfirmStatus } from "@/lib/newsletter/signup";
-import { type Subscription, verifyConfirmToken } from "@/lib/newsletter/token";
-import { DIGEST_TOPIC, ensureTopics, pollTopic } from "@/lib/newsletter/topics";
+import type { NewsletterConfig } from "@/features/newsletter/config";
+import { newsletterConfig } from "@/features/newsletter/config";
+import type { ConfirmStatus } from "@/features/newsletter/signup";
+import {
+  type Subscription,
+  verifyConfirmToken,
+} from "@/features/newsletter/token";
+import {
+  DIGEST_TOPIC,
+  ensureTopics,
+  pollTopic,
+} from "@/features/newsletter/topics";
 
 /** Back to the signup page, which shows what happened (see `CONFIRM_MESSAGES`). */
 function redirectTo(request: Request, status: ConfirmStatus) {

@@ -10,11 +10,13 @@ import {
   type PortableTextTypeComponentProps,
 } from "next-sanity";
 
-import { BracketEmbed } from "@/components/bracket/bracket-embed";
-import CustomImage, { IMAGE_SIZES } from "@/components/sanity-image";
+import { PortableTable } from "@/components/portable-table";
+import CustomImage from "@/components/sanity-image";
 import { ReactTweet as Tweet } from "@/components/tweet";
-import { PortableTable } from "./portable-table";
-import { YouTubeEmbedComponent } from "./youtube-embed";
+import { YouTubeEmbedComponent } from "@/components/youtube-embed";
+import { BowlEmbed } from "@/features/bowls/components/bowl-embed";
+import { BracketEmbed } from "@/features/brackets/components/bracket-embed";
+import { IMAGE_SIZES } from "@/lib/image-sizes";
 
 type TwitterEmbedValue = {
   _type: "twitter";
@@ -24,6 +26,12 @@ type TwitterEmbedValue = {
 type BracketEmbedValue = {
   _type: "bracketEmbed";
   editionId: string;
+  caption?: string;
+};
+
+type BowlProjectionEmbedValue = {
+  _type: "bowlProjectionEmbed";
+  projectionId: string;
   caption?: string;
 };
 
@@ -259,6 +267,11 @@ export const richTextComponents: Partial<PortableTextReactComponents> = {
       value,
     }: PortableTextTypeComponentProps<BracketEmbedValue>) => (
       <BracketEmbed editionId={value.editionId} caption={value.caption} />
+    ),
+    bowlProjectionEmbed: ({
+      value,
+    }: PortableTextTypeComponentProps<BowlProjectionEmbedValue>) => (
+      <BowlEmbed projectionId={value.projectionId} caption={value.caption} />
     ),
     youtubeEmbed: ({
       value,

@@ -20,7 +20,6 @@ import {
 
 const pageColumns = {
   slug: publishedPlayersTable.slug,
-  indexable: publishedPlayersTable.indexable,
   redirectToPlayerId: publishedPlayersTable.redirectToPlayerId,
   doc: publishedPlayersTable.doc,
   publishedAt: publishedPlayersTable.publishedAt,
@@ -64,26 +63,33 @@ export async function getPublishedPlayer(
   }
   const refs = playerReferences(parsed.data);
   const levelIds = [...refs.levels];
-  const [schools, levels, conferences] = await Promise.all([
+  const [schools, levels, conferences, merged] = await Promise.all([
     schoolDictionary([...refs.schools]),
     levelIds.length === 0 ? [] : levelsById(levelIds),
     conferenceDictionary([...refs.conferences]),
+    // Merges re-point earlier merges at the survivor, so every absorbed id
+    // redirects here directly. Reads `published_players_redirect_to_player_id_index`.
+    db
+      .select({ id: publishedPlayersTable.playerId })
+      .from(publishedPlayersTable)
+      .where(eq(publishedPlayersTable.redirectToPlayerId, playerId))
+      .orderBy(publishedPlayersTable.playerId),
   ]);
   return {
     kind: "player",
     data: {
       doc: parsed.data,
-      indexable: row.indexable,
       publishedAt: row.publishedAt.toISOString(),
       schools,
       levels: levelDictionary(levels),
       conferences,
+      mergedIds: merged.map((row) => row.id),
     },
   };
 }
 
 /**
- * Players search engines may list, newest first: committed somewhere and not
+ * Players search engines may list, newest first: every published player not
  * merged away. Ids and slugs only, for the sitemap and static params.
  */
 export async function listIndexablePlayers(limit?: number) {
@@ -92,14 +98,11 @@ export async function listIndexablePlayers(limit?: number) {
       id: publishedPlayersTable.playerId,
       slug: publishedPlayersTable.slug,
       publishedAt: publishedPlayersTable.publishedAt,
+      /** False for a player who is only a high school recruit. */
+      hasTransfer: sql<boolean>`jsonb_path_exists(${publishedPlayersTable.doc}, '$.sports[*].recruitments[*] ? (@.kind == "transfer")')`,
     })
     .from(publishedPlayersTable)
-    .where(
-      and(
-        eq(publishedPlayersTable.indexable, true),
-        isNull(publishedPlayersTable.redirectToPlayerId),
-      ),
-    )
+    .where(isNull(publishedPlayersTable.redirectToPlayerId))
     .orderBy(
       desc(publishedPlayersTable.publishedAt),
       desc(publishedPlayersTable.playerId),
@@ -174,7 +177,3 @@ export async function searchPublishedPlayers(term: string, limit = 10) {
     .orderBy(desc(similarity), publishedPlayersTable.playerId)
     .limit(limit);
 }
-
-export type PublishedPlayerMatch = Awaited<
-  ReturnType<typeof searchPublishedPlayers>
->[number];

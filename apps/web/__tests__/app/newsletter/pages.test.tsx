@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 const { mockFetchPage } = vi.hoisted(() => ({ mockFetchPage: vi.fn() }));
 
 vi.mock("@/lib/sanity-fetch", () => ({ sanityFetchPage: mockFetchPage }));
-vi.mock("@/lib/newsletter/topics", () => ({
+vi.mock("@/features/newsletter/newsletter-queries", () => ({
   getCachedPollOptions: async () => [
     { id: "poll-fcs", label: "Football: FCS Top 25" },
   ],
@@ -15,6 +15,7 @@ vi.mock("@/lib/draft-cache", () => ({
   ) => render({ perspective: "published", stega: false }),
 }));
 
+import { renderable } from "@/__tests__/helpers/server-component";
 import NewsletterPage from "@/app/newsletter/page";
 
 const posts = [
@@ -28,7 +29,7 @@ const posts = [
 ];
 
 async function renderPage() {
-  render(await NewsletterPage());
+  render(await renderable(await NewsletterPage()));
 }
 
 describe("/newsletter", () => {

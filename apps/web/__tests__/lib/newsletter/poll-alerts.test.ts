@@ -15,20 +15,20 @@ vi.mock("@redshirt-sports/db/queries", () => ({
   getFinalRankingsForWeekAndYear: mockRankings,
   getWeeksThatHaveVotes: mockWeeks,
 }));
-vi.mock("@/lib/newsletter/broadcast", () => ({
+vi.mock("@/features/newsletter/broadcast", () => ({
   broadcastOnce: mockBroadcast,
   RESEND_UNSUBSCRIBE_URL: "{{{RESEND_UNSUBSCRIBE_URL}}}",
 }));
-vi.mock("@/lib/newsletter/email-logos", () => ({
+vi.mock("@/features/newsletter/email-logos", () => ({
   emailLogos: async () => ({ onLight: null, onDark: null }),
 }));
 
-import type { NewsletterConfig } from "@/lib/newsletter/config";
+import type { NewsletterConfig } from "@/features/newsletter/config";
 import {
   othersReceivingVotes,
   sendPollAlerts,
   toAlertTeams,
-} from "@/lib/newsletter/poll-alerts";
+} from "@/features/newsletter/poll-alerts";
 
 const NOW = new Date("2026-11-16T15:10:00.000Z");
 const config = {} as NewsletterConfig;

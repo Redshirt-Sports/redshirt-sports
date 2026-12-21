@@ -16,7 +16,7 @@ vi.mock("@/lib/sanity-fetch", () => ({
   sanityFetchPage: mockSanityFetchPage,
 }));
 
-vi.mock("@/lib/rankings-widget-data", () => ({
+vi.mock("@/features/rankings/rankings-widget-queries", () => ({
   getCachedRankingsWidgetPolls: vi.fn().mockResolvedValue([]),
 }));
 
@@ -24,18 +24,18 @@ vi.mock("@/components/json-ld", () => ({
   JsonLdScript: () => <script data-testid="json-ld" />,
 }));
 
-vi.mock("@/lib/news-archive/cached-nav-chrome", () => ({
+vi.mock("@/features/articles/news-archive/cached-nav-chrome", () => ({
   CollegeNewsFiltersSlot: () => <div data-testid="college-filters" />,
   SportNewsFiltersSlot: () => <div data-testid="sport-filters" />,
   FolderConferencePickerSlot: () => <div data-testid="picker" />,
   FolderNewsFiltersBelowHeaderSlot: () => <div data-testid="sport-filters" />,
 }));
 
-vi.mock("@/lib/news-archive/cached-sidebar", () => ({
+vi.mock("@/features/articles/news-archive/cached-sidebar", () => ({
   NewsArchiveSidebarSlot: () => <aside data-testid="sidebar" />,
 }));
 
-vi.mock("@/components/news/news-archive-header", () => ({
+vi.mock("@/features/articles/components/news-archive-header", () => ({
   NewsArchiveHeader: ({
     title,
     children,
@@ -50,7 +50,7 @@ vi.mock("@/components/news/news-archive-header", () => ({
   ),
 }));
 
-vi.mock("@/components/news/news-archive-river", () => ({
+vi.mock("@/features/articles/components/news-archive-river", () => ({
   NewsArchiveRiver: () => <div data-testid="river" />,
 }));
 
@@ -59,7 +59,7 @@ vi.mock("@/components/pagination-controls", () => ({
   default: () => <nav data-testid="pagination" />,
 }));
 
-import { cachedRenderNewsArchivePage } from "@/lib/news-archive/cached-render";
+import { cachedRenderNewsArchivePage } from "@/features/articles/news-archive/cached-render";
 
 describe("cachedRenderNewsArchivePage", () => {
   beforeEach(() => {

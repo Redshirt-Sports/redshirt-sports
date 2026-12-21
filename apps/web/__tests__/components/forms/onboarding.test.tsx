@@ -2,7 +2,7 @@ import { toast } from "@redshirt-sports/ui/components/toast";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import Onboarding from "@/components/forms/onboarding";
+import Onboarding from "@/features/voting/components/onboarding";
 
 const { mockPush, mockReload, mockCompleteOnboarding, mockSearchParams } =
   vi.hoisted(() => ({
@@ -25,7 +25,7 @@ vi.mock("@redshirt-sports/auth/client", () => ({
   }),
 }));
 
-vi.mock("@/actions/complete-onboarding", () => ({
+vi.mock("@/features/onboarding/onboarding-actions", () => ({
   completeOnboarding: mockCompleteOnboarding,
 }));
 

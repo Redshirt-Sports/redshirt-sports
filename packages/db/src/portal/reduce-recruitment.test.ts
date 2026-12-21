@@ -35,6 +35,43 @@ describe("reduceRecruitment", () => {
     });
   });
 
+  it("a staged player is announced, with no entry date, until they enter", () => {
+    const announced = reduceRecruitment([event("announced", 1)]);
+    expect(announced).toMatchObject({
+      status: "announced",
+      statusAt: day(1),
+      enteredAt: null,
+      closedAt: null,
+    });
+
+    const entered = reduceRecruitment([
+      event("announced", 1),
+      event("entered", 4),
+      event("committed", 6, "idaho"),
+    ]);
+    expect(entered).toMatchObject({
+      status: "committed",
+      enteredAt: day(4),
+      destination: { schoolId: "idaho", schoolName: null },
+    });
+  });
+
+  it("a staged player who never enters withdraws without an entry date", () => {
+    expect(
+      reduceRecruitment([event("announced", 1), event("withdrew", 3)]),
+    ).toMatchObject({ status: "withdrawn", enteredAt: null, closedAt: day(3) });
+  });
+
+  it("undoing the entry puts a staged player back to announced", () => {
+    const entry = event("entered", 4);
+    expect(
+      reduceRecruitment([
+        event("announced", 1),
+        { ...entry, voidedAt: day(5) },
+      ]),
+    ).toMatchObject({ status: "announced", statusAt: day(1), enteredAt: null });
+  });
+
   it("enter, commit, re-enter, commit, enroll in one window is one recruitment", () => {
     const first = event("committed", 5, "sac-state");
     const events = [
@@ -159,6 +196,48 @@ describe("reduceRecruitment", () => {
     expect(state.status).toBe("entered");
   });
 
+  it("matches a hand-typed name to the linked school with that name", () => {
+    const osu = { schoolNames: ["The Ohio State University", "Ohio State"] };
+    expect(() =>
+      reduceRecruitment([
+        event("entered", 1),
+        event("offered", 2, "osu", osu),
+        event("offered", 3, null, { schoolName: " ohio state " }),
+      ]),
+    ).toThrow("already offered");
+
+    const state = reduceRecruitment([
+      event("entered", 1),
+      event("committed", 2, "osu", osu),
+      event("enrolled", 3, null, { schoolName: "Ohio State" }),
+    ]);
+    expect(state.status).toBe("enrolled");
+    // The linked school wins over the free-text copy of it.
+    expect(state.destination).toEqual({ schoolId: "osu", schoolName: null });
+    expect(state.offers).toEqual([]);
+  });
+
+  it("keeps a linked school and a different hand-typed one apart", () => {
+    const state = reduceRecruitment([
+      event("entered", 1),
+      event("offered", 2, "osu", { schoolNames: ["Ohio State", null] }),
+      event("offered", 3, null, { schoolName: "Ohio" }),
+      event("offered", 4, null, { schoolName: "" }),
+    ]);
+    expect(state.offers.map((offer) => offer.schoolId)).toEqual([
+      "osu",
+      null,
+      null,
+    ]);
+    expect(() =>
+      reduceRecruitment([
+        event("entered", 1),
+        event("committed", 2, "osu"),
+        event("enrolled", 3, null, { schoolName: "Ohio State" }),
+      ]),
+    ).toThrow("different school");
+  });
+
   it("ignores voided events", () => {
     const state = reduceRecruitment([
       event("entered", 2),
@@ -225,6 +304,19 @@ describe("reduceRecruitment", () => {
         event("enrolled", 9, "boise-state"),
         event("offered", 10, "idaho"),
       ],
+    ],
+    [
+      "an offer while only announced",
+      [event("announced", 1), event("offered", 3, "idaho")],
+    ],
+    [
+      "committing while only announced",
+      [event("announced", 1), event("committed", 3, "idaho")],
+    ],
+    ["announcing after entering", [event("entered", 2), event("announced", 3)]],
+    [
+      "entering twice after announcing",
+      [event("announced", 1), event("entered", 2), event("entered", 3)],
     ],
     [
       "the same school offering twice",

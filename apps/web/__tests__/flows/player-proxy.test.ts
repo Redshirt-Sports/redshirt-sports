@@ -6,12 +6,14 @@ const { mockPublic, mockAddress, mockAuthProxy } = vi.hoisted(() => ({
   mockAuthProxy: vi.fn(),
 }));
 
-vi.mock("@/lib/portal-data", () => ({ portalIsPublic: mockPublic }));
+vi.mock("@/features/portal/portal-queries", () => ({
+  portalIsPublic: mockPublic,
+}));
 vi.mock("@redshirt-sports/db/queries", () => ({
   getPublishedPlayerAddress: mockAddress,
 }));
 // One address per test file would hide repeat lookups, so don't cache here.
-vi.mock("@/lib/player-address-cache", () => ({
+vi.mock("@/features/portal/player-address-cache", () => ({
   createPlayerAddressCache:
     (load: (id: number) => Promise<unknown>) => (id: number) =>
       load(id),
@@ -82,11 +84,37 @@ describe("player proxy", () => {
     for (const path of [
       "/players/sitemap.xml",
       "/players/darnell-okafor-100007/anything",
+      "/players/darnell-okafor-100007/schools/extra",
       "/players/",
     ]) {
       expect(passedThrough(await handlePlayerProxy(request(path)))).toBe(true);
     }
     expect(mockAddress).not.toHaveBeenCalled();
+  });
+
+  it("checks the schools and visits pages like the profile, keeping the page on a 301", async () => {
+    const ok = await handlePlayerProxy(
+      request("/players/darnell-okafor-100007/visits"),
+    );
+    expect(passedThrough(ok)).toBe(true);
+    const form = await handlePlayerProxy(
+      request("/players/old-name-100007/film"),
+    );
+    expect(form.headers.get("location")).toBe(
+      "https://redshirtsports.com/players/darnell-okafor-100007/film",
+    );
+    const moved = await handlePlayerProxy(
+      request("/players/old-name-100007/schools"),
+    );
+    expect(moved.status).toBe(301);
+    expect(moved.headers.get("location")).toBe(
+      "https://redshirtsports.com/players/darnell-okafor-100007/schools",
+    );
+    mockAddress.mockResolvedValueOnce(null);
+    const gone = await handlePlayerProxy(
+      request("/players/darnell-okafor-100007/schools"),
+    );
+    expect(gone.status).toBe(404);
   });
 
   it("stays out of the way while the portal is hidden", async () => {
@@ -125,8 +153,9 @@ describe("proxy routing", () => {
     expect(mockAuthProxy).toHaveBeenCalledWith(vote, event);
   });
 
-  it("runs on player profiles and the auth paths only", () => {
+  it("runs on top-level paths, player profiles and the auth paths only", () => {
     expect(config.matcher).toEqual([
+      "/:slug",
       "/players/:slugId",
       "/admin/:path*",
       "/vote/:path*",

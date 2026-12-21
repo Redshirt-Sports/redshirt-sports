@@ -2,8 +2,8 @@ import type { QueryGlobalSeoSettingsResult } from "@redshirt-sports/sanity/types
 import Image from "next/image";
 import Link from "next/link";
 
+import CustomImage from "@/components/sanity-image";
 import type { Maybe } from "@/types";
-import CustomImage from "./sanity-image";
 
 const LOGO_URL =
   "https://cdn.sanity.io/images/s6kuy1ts/production/68c438f68264717e93c7ba1e85f1d0c4b58b33c2-1200x621.svg";

@@ -8,9 +8,9 @@ const { mockSet, mockDel, mockCapture } = vi.hoisted(() => ({
 vi.mock("@/utils/redis", () => ({ default: { set: mockSet, del: mockDel } }));
 vi.mock("@sentry/nextjs", () => ({ captureMessage: mockCapture }));
 
-import { broadcastOnce } from "@/lib/newsletter/broadcast";
-import type { NewsletterConfig } from "@/lib/newsletter/config";
-import { DIGEST_TOPIC } from "@/lib/newsletter/topics";
+import { broadcastOnce } from "@/features/newsletter/broadcast";
+import type { NewsletterConfig } from "@/features/newsletter/config";
+import { DIGEST_TOPIC } from "@/features/newsletter/topics";
 
 const content = {
   name: "Issue",

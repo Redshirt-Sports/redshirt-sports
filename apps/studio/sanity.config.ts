@@ -163,6 +163,7 @@ export default defineConfig({
             "collection",
             "legal",
             "redirect",
+            "searchShortcut",
             "advertisement",
             "tag",
             "sport",
@@ -170,6 +171,7 @@ export default defineConfig({
             "classification",
             "sportSubgrouping",
             "conference",
+            "bowl",
           ];
           return creatable.filter(
             (option) => !adminOnly.includes(option.templateId),

@@ -6,12 +6,12 @@ import { sportInfoBySlug } from "@redshirt-sports/sanity/queries";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import type { NewsArchiveSearchParams } from "@/features/articles/news-archive";
+import { sportNewsMetaDescription } from "@/features/articles/news-archive/meta-descriptions";
+import { sportNewsArchivePageFallback } from "@/features/articles/news-archive/page-loading";
+import { renderNewsArchiveFromFilters } from "@/features/articles/news-archive/render-from-filters";
 import { draftAwareParamsPage } from "@/lib/draft-cache";
 import { getPageMetadata } from "@/lib/global-seo-settings";
-import type { NewsArchiveSearchParams } from "@/lib/news-archive";
-import { sportNewsMetaDescription } from "@/lib/news-archive/meta-descriptions";
-import { sportNewsArchivePageFallback } from "@/lib/news-archive/page-loading";
-import { renderNewsArchiveFromFilters } from "@/lib/news-archive/render-from-filters";
 import { getSportFeed } from "@/lib/rss-feed-links";
 import { sportNavLabel } from "@/lib/sport-nav";
 

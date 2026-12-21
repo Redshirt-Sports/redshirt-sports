@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 const { mockPush } = vi.hoisted(() => ({ mockPush: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mockPush }) }));
 
-import { WireScope } from "@/components/portal/wire-scope";
+import { WireScope } from "@/features/portal/components/wire-scope";
 
 const sports = [
   { slug: "football", label: "Football" },
@@ -18,6 +18,7 @@ describe("WireScope", () => {
     const user = userEvent.setup();
     render(
       <WireScope
+        kind="transfer"
         sport="football"
         sports={sports}
         year={2026}
@@ -44,6 +45,7 @@ describe("WireScope", () => {
     const user = userEvent.setup();
     render(
       <WireScope
+        kind="transfer"
         sport="football"
         sports={sports}
         year={2025}
@@ -64,6 +66,7 @@ describe("WireScope", () => {
   it("names an unknown sport by its slug", () => {
     render(
       <WireScope
+        kind="transfer"
         sport="lacrosse"
         sports={sports}
         year={2026}

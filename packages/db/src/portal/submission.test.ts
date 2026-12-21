@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { submissionPayloadSchema, submitterSchema } from "./submission";
+import {
+  filmSubmissionSchema,
+  moveSubmissionRules,
+  submissionPayloadSchema,
+  submitterSchema,
+} from "./submission";
 
 const base = {
   playerFirstName: " Test ",
@@ -17,6 +22,14 @@ const issues = (input: unknown) =>
   );
 
 describe("submission payload", () => {
+  it("reads a stored version 1 row, which has no type, as a move", () => {
+    expect(submissionPayloadSchema.parse({ ...base, v: 1 })).toMatchObject({
+      v: 1,
+      type: "move",
+      move: "entered",
+    });
+  });
+
   it("trims, versions, and drops blank optional fields", () => {
     expect(
       submissionPayloadSchema.parse({
@@ -27,7 +40,8 @@ describe("submission payload", () => {
         note: "  ",
       }),
     ).toEqual({
-      v: 1,
+      v: 3,
+      type: "move",
       playerFirstName: "Test",
       playerLastName: "Player",
       sportSlug: "football",
@@ -64,8 +78,8 @@ describe("submission payload", () => {
         ...base,
         move: "committed",
         destinationSchool: "Boise State",
-      }).destinationSchool,
-    ).toBe("Boise State");
+      }),
+    ).toMatchObject({ type: "move", destinationSchool: "Boise State" });
   });
 
   it("checks the date and the link", () => {
@@ -107,6 +121,100 @@ describe("submission payload", () => {
   });
 });
 
+describe("version 3 details", () => {
+  const full = {
+    ...base,
+    type: "move",
+    move: "committed",
+    playerSuffix: "Jr.",
+    position: "QB",
+    classYear: "RS-SO",
+    eligibilityYears: "2",
+    isGradTransfer: false,
+    heightIn: "74",
+    weightLb: "205",
+    jerseyNumber: "7",
+    espnUrl:
+      "https://www.espn.com/college-football/player/_/id/4567/test-player",
+    currentSchoolId: "school-montana",
+    destinationSchoolId: "school-vmi",
+    destinationSchool: "VMI",
+    highSchoolId: "12",
+    highSchool: "Bishop Gorman",
+    hometownCity: "Las Vegas",
+    hometownState: "NV",
+    hsGradYear: "2023",
+    filmUrl: "https://www.hudl.com/video/3/123/abc",
+  };
+
+  it("turns typed numbers into numbers", () => {
+    expect(submissionPayloadSchema.parse(full)).toMatchObject({
+      v: 3,
+      eligibilityYears: 2,
+      heightIn: 74,
+      weightLb: 205,
+      jerseyNumber: 7,
+      highSchoolId: 12,
+      hsGradYear: 2023,
+      classYear: "RS-SO",
+    });
+  });
+
+  it("refuses out-of-range numbers, other sites' links, and odd ids", () => {
+    expect(
+      issues({
+        ...full,
+        eligibilityYears: "9",
+        heightIn: "6'2",
+        weightLb: "2000",
+        classYear: "PHD",
+        espnUrl: "https://evil.example/college-football/player/_/id/1",
+        filmUrl: "https://evil.example/video",
+        currentSchoolId: "'; drop table schools; --",
+        highSchoolId: "-4",
+      }),
+    ).toEqual({
+      eligibilityYears: "Use a number from 0 to 6.",
+      heightIn: "Pick a height.",
+      weightLb: "Use pounds, from 80 to 500.",
+      classYear: "Pick a class.",
+      espnUrl: expect.stringContaining("ESPN profile link"),
+      filmUrl: expect.any(String),
+      currentSchoolId: "Pick the school again.",
+      highSchoolId: "Pick the high school again.",
+    });
+  });
+
+  it("wants a position for the sport, but reads old free-text ones", () => {
+    expect(issues({ ...full, position: "Point guard" })).toEqual({
+      position: "Pick a position for the sport.",
+    });
+    expect(
+      submissionPayloadSchema.parse({ ...base, v: 2, position: "Point guard" }),
+    ).toMatchObject({ position: "Point guard" });
+  });
+
+  it("drops fields it doesn't know", () => {
+    expect(
+      submissionPayloadSchema.parse({
+        ...full,
+        matchedPlayerId: 9,
+        status: "accepted",
+      }),
+    ).not.toHaveProperty("matchedPlayerId");
+  });
+
+  it("runs the cross-field rules on a half-filled form", () => {
+    expect(moveSubmissionRules({ move: "committed" })).toEqual([
+      {
+        path: "destinationSchool",
+        message: "Which school did they commit to?",
+      },
+    ]);
+    expect(moveSubmissionRules({ move: "announced" })).toEqual([]);
+  });
+});
+
 describe("submitter", () => {
   it("normalizes the email and requires a role and name", () => {
     expect(
@@ -130,5 +238,57 @@ describe("submitter", () => {
       "Your name is required.",
       "Enter a valid email address.",
     ]);
+  });
+});
+
+describe("film submission", () => {
+  const film = {
+    type: "film",
+    playerId: 100003,
+    playerName: "Tyler Danielson",
+    sportSlug: "football",
+    url: " https://www.hudl.com/video/3/1/senior ",
+    title: " Senior highlights ",
+    kind: "highlights",
+    postedOn: "",
+    note: "",
+  };
+
+  it("trims, versions, and keeps it apart from moves", () => {
+    expect(submissionPayloadSchema.parse(film)).toEqual({
+      v: 2,
+      type: "film",
+      playerId: 100003,
+      playerName: "Tyler Danielson",
+      sportSlug: "football",
+      url: "https://www.hudl.com/video/3/1/senior",
+      title: "Senior highlights",
+      kind: "highlights",
+    });
+  });
+
+  it("refuses links off the film sites, blank titles, odd kinds, and future dates", () => {
+    const filmIssues = (input: object) =>
+      Object.fromEntries(
+        (
+          filmSubmissionSchema.safeParse({ ...film, ...input }).error?.issues ??
+          []
+        ).map((issue) => [issue.path[0], issue.message]),
+      );
+    expect(filmIssues({ url: "https://example.org/v/1" })).toEqual({
+      url: "Film must be on Hudl, YouTube, X, Instagram, MaxPreps, or Vimeo.",
+    });
+    expect(filmIssues({ url: "" })).toEqual({
+      url: "The film link is required.",
+    });
+    expect(filmIssues({ title: " " })).toEqual({
+      title: "A title is required.",
+    });
+    expect(filmIssues({ kind: "trailer" })).toEqual({
+      kind: "Pick what kind of film it is.",
+    });
+    expect(filmIssues({ postedOn: "2999-01-01" })).toEqual({
+      postedOn: "That date is in the future.",
+    });
   });
 });

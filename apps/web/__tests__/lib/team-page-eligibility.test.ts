@@ -1,6 +1,6 @@
 import { MIN_TEAM_PAGE_POSTS } from "@redshirt-sports/sanity/queries";
 
-import { isTeamPageEligible } from "@/lib/team-page-eligibility";
+import { isTeamPageEligible } from "@/features/teams/team-page-eligibility";
 
 describe("isTeamPageEligible", () => {
   it("allows schools with at least one post", () => {

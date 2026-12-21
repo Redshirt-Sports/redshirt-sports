@@ -18,13 +18,13 @@ import {
   warning,
 } from "./types";
 
-export const HEADING_STYLES = ["h2", "h3", "h4"] as const;
 /** Embeds an article can carry. Three in a row with no words is a link dump. */
 const EMBED_TYPES = new Set([
   "twitter",
   "youtubeEmbed",
   "socialEmbed",
   "bracketEmbed",
+  "bowlProjectionEmbed",
 ]);
 
 const headingLevel = (style: string | undefined): number | null => {
@@ -38,7 +38,7 @@ export function blockText(block: TextBlock): string {
     .join("");
 }
 
-export const countWords = (text: string): number =>
+const countWords = (text: string): number =>
   text.trim() ? text.trim().split(/\s+/).length : 0;
 
 const isHeading = (block: BodyBlock): block is TextBlock =>

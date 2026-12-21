@@ -70,6 +70,16 @@ export const school = defineType({
       type: "string",
       group: GROUP.MAIN_CONTENT,
     }),
+    defineField({
+      name: "aliases",
+      title: "Also known as",
+      description:
+        "Other names fans search for, e.g. ETSU, Bucs, East Tennessee. Site search finds the school by these.",
+      type: "array",
+      of: [{ type: "string" }],
+      options: { layout: "tags" },
+      group: GROUP.MAIN_CONTENT,
+    }),
     documentSlugField("school", {
       group: GROUP.MAIN_CONTENT,
       title: "Team URL",
@@ -100,6 +110,24 @@ export const school = defineType({
           title: "Caption",
           type: "string",
           validation: (rule) => rule.required(),
+        }),
+      ],
+    }),
+    defineField({
+      name: "imageDarkMode",
+      title: "Image for dark mode",
+      type: "image",
+      options: {
+        hotspot: true,
+      },
+      description:
+        "Only if the logo is hard to see on a dark background (a black or navy mark): a light version the site shows in dark mode. Leave empty and the site uses the logo above.",
+      group: GROUP.MAIN_CONTENT,
+      fields: [
+        defineField({
+          name: "caption",
+          title: "Caption",
+          type: "string",
         }),
       ],
     }),

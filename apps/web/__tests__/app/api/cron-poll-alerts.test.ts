@@ -3,8 +3,12 @@ const { mockConfig, mockSend } = vi.hoisted(() => ({
   mockSend: vi.fn(),
 }));
 
-vi.mock("@/lib/newsletter/config", () => ({ newsletterConfig: mockConfig }));
-vi.mock("@/lib/newsletter/poll-alerts", () => ({ sendPollAlerts: mockSend }));
+vi.mock("@/features/newsletter/config", () => ({
+  newsletterConfig: mockConfig,
+}));
+vi.mock("@/features/newsletter/poll-alerts", () => ({
+  sendPollAlerts: mockSend,
+}));
 
 import { GET } from "@/app/api/cron/poll-alerts/route";
 

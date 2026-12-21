@@ -31,7 +31,7 @@ import {
   loadBracketPage,
   loadLatestBracketPage,
   parseProjectionWeek,
-} from "@/lib/bracket-data";
+} from "@/features/brackets/brackets-queries";
 
 const week7 = bracketEdition();
 const week6 = bracketEdition({ id: "edition-6", weekNumber: 6 });
@@ -56,6 +56,7 @@ describe("bracket data", () => {
     db.listPublishedBracketSeasons.mockReset().mockResolvedValue([2026]);
     db.getBracketTeamStats.mockReset().mockResolvedValue({
       asOf: { pollWeek: 7, ratingsWeek: 7, ratingsPoolSize: 128 },
+      coverage: { level: "FCS", games: true },
       teams: {},
     });
     db.getPublishedBracketEditions
@@ -88,6 +89,7 @@ describe("bracket data", () => {
       getCachedBracketTeamStats("gone", "football", "fcs"),
     ).resolves.toEqual({
       asOf: { pollWeek: null, ratingsWeek: null, ratingsPoolSize: null },
+      coverage: { level: null, games: false },
       teams: {},
     });
   });

@@ -28,7 +28,7 @@ type DbExecutor = typeof db | DbTransaction;
 export const MISSED_BALLOT_LOCKOUT_LIMIT = 3;
 
 /** How many unpublished weeks ahead a voter can be excused for. */
-export const EXCUSE_AHEAD_WEEKS = 3;
+const EXCUSE_AHEAD_WEEKS = 3;
 
 function weekLabel(row: {
   seasonType: number;
@@ -173,14 +173,17 @@ export async function recordMissedBallotsForPollWeek(
 }
 
 /** Unpublish reopens ballots, so unexcused misses for that week no longer stand. */
-export async function clearUnexcusedMissesForPollWeek({
-  pollId,
-  weekId,
-}: {
-  pollId: string;
-  weekId: string;
-}) {
-  await db
+export async function clearUnexcusedMissesForPollWeek(
+  {
+    pollId,
+    weekId,
+  }: {
+    pollId: string;
+    weekId: string;
+  },
+  executor: DbExecutor = db,
+) {
+  await executor
     .delete(pollMissedBallotsTable)
     .where(
       and(
@@ -334,7 +337,7 @@ export async function reinstateLockedOutVoter({
   return updated;
 }
 
-export type MissedBallotWeek = {
+type MissedBallotWeek = {
   id: string;
   weekId: string;
   label: string;
@@ -344,15 +347,15 @@ export type MissedBallotWeek = {
   upcoming: boolean;
 };
 
-export type AttendanceWeek = { id: string; label: string };
+type AttendanceWeek = { id: string; label: string };
 
-export type AssignedVoter = {
+type AssignedVoter = {
   userId: string;
   firstName: string;
   lastName: string;
 };
 
-export type VoterAttendanceRow = {
+type VoterAttendanceRow = {
   userId: string;
   firstName: string;
   lastName: string;

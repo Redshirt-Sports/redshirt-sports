@@ -15,12 +15,21 @@ import { timedStep } from "@/lib/slow-steps";
  * checks it with `requireArea`. Admins (`isAdmin`) get all of them; staff
  * roles get only their own.
  */
-export const AREAS = ["admin", "portal", "ballots"] as const;
+const AREAS = [
+  "admin",
+  "portal",
+  "recruiting",
+  "ballots",
+  "brackets",
+  "bowls",
+] as const;
 export type Area = (typeof AREAS)[number];
 
 const ROLE_AREAS: Record<StaffRole, readonly Area[]> = {
   portal: ["portal"],
+  recruiting: ["recruiting"],
   ballots: ["ballots"],
+  postseason: ["brackets", "bowls"],
 };
 
 export function areasFor(
@@ -42,7 +51,7 @@ export interface Access {
  * claim (Clerk copies public metadata into it). Cached per request, so the
  * layout, page, and data loaders share one `auth.protect`.
  */
-export const getAccess = cache(async (): Promise<Access> => {
+const getAccess = cache(async (): Promise<Access> => {
   const { userId, sessionClaims } = await timedStep("auth: protect", () =>
     auth.protect(),
   );
@@ -63,12 +72,21 @@ export async function requireStaff(): Promise<Access> {
 }
 
 /**
- * Staff who can use this part of the admin. Anyone else gets a 404, which
- * doesn't confirm the page exists. Server Actions check this themselves:
- * hiding a nav link is never the only protection.
+ * Staff who can use this part of the admin (any of these parts, when several
+ * are passed). Anyone else gets a 404, which doesn't confirm the page exists.
+ * Server Actions check this themselves: hiding a nav link is never the only
+ * protection.
  */
-export async function requireArea(area: Area): Promise<Access> {
+export async function requireArea(
+  area: Area,
+  ...orAreas: Area[]
+): Promise<Access> {
   const access = await requireStaff();
-  if (!access.areas.has(area)) notFound();
+  if (![area, ...orAreas].some((each) => access.areas.has(each))) notFound();
   return access;
+}
+
+/** The area that works on this kind of recruitment. */
+export function deskArea(kind: "transfer" | "high_school"): Area {
+  return kind === "high_school" ? "recruiting" : "portal";
 }

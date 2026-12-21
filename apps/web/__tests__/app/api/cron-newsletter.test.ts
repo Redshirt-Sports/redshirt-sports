@@ -3,8 +3,10 @@ const { mockConfig, mockSend } = vi.hoisted(() => ({
   mockSend: vi.fn(),
 }));
 
-vi.mock("@/lib/newsletter/config", () => ({ newsletterConfig: mockConfig }));
-vi.mock("@/lib/newsletter/weekly-digest", () => ({
+vi.mock("@/features/newsletter/config", () => ({
+  newsletterConfig: mockConfig,
+}));
+vi.mock("@/features/newsletter/weekly-digest", () => ({
   sendWeeklyDigest: mockSend,
 }));
 

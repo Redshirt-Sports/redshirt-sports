@@ -2,66 +2,94 @@
 import {
   processImageData,
   SANITY_BASE_URL,
+  type SanityImageInput,
   type SanityImageProps,
 } from "@redshirt-sports/sanity/image";
-import type { ComponentProps } from "react";
+import { cn } from "@redshirt-sports/ui/lib/utils";
+import { type ComponentProps, useCallback, useState } from "react";
 import {
   SanityImage as BaseSanityImage,
   type WrapperProps,
 } from "sanity-image";
 
-export const IMAGE_SIZES = {
-  articleCard:
-    "(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw",
-  articleHero: "(max-width: 1024px) 100vw, min(1200px, 70vw)",
-  homeHero: "(max-width: 1024px) 100vw, 66vw",
-  articleInline: "(max-width: 1024px) 100vw, min(720px, 70vw)",
-  teamFeatured: "(max-width: 768px) 100vw, 50vw",
-  teamThumbnail: "180px",
-  /** "Articles you might also like" thumbnail: 6rem, 8rem from `sm`. */
-  relatedThumb: "(min-width: 640px) 128px, 96px",
-  /** School logo chips (e.g. "Schools in this article"). */
-  logoChip: "32px",
-} as const;
-
 type CustomSanityImageProps = SanityImageProps & {
   quality?: number;
   priority?: boolean;
+  /**
+   * A school logo. Without a version for dark mode it gets a thin light edge
+   * there, so a black or navy mark doesn't vanish into the background.
+   */
+  logo?: boolean;
 };
 
-type PreviewAwareImgProps = ComponentProps<"img"> & {
-  "data-alt"?: string;
-  "data-lqip"?: boolean;
+/** The light edge a school logo without a dark-mode version gets. */
+export const DARK_LOGO_EDGE = "dark:drop-shadow-[0_0_1px_rgb(255_255_255/0.9)]";
+
+type LqipImgProps = ComponentProps<"img"> & {
+  /** Blurred LQIP data URL, shown behind the image until it loads. */
+  "data-lqip-src"?: string;
 };
 
 /**
- * Element for sanity-image's `as` prop. With a `preview` (LQIP), the library
- * puts the alt text on the blurred placeholder and renders the real image
- * with `alt=""` until it loads in the browser. The server HTML that crawlers
- * get has no alt on the image that matters, and images that never load (lazy
- * images on a page Next keeps mounted but hidden for back navigation) keep
- * `alt=""` for good. The placeholder is decorative, so it gets `alt=""`; the
- * real image always carries the alt text, passed through `data-alt` because
- * the library overrides `alt` on it. `SanityImage` always sets `data-alt`.
+ * Element for sanity-image's `as` prop. The blurred preview (LQIP) is the
+ * image's own CSS background, so the real image paints as soon as the browser
+ * decodes it, before React hydrates.
+ *
+ * Don't pass sanity-image's `preview` prop instead: it renders the real image
+ * at 10x10px and `opacity: 0` until a React `onLoad` handler reveals it, so
+ * every hero image waited for the whole JS bundle to download and hydrate.
+ * That held back desktop LCP by seconds on slow connections.
+ *
+ * The background is cleared once the image loads, so a transparent logo
+ * doesn't keep a blurred blob behind it. Before hydration it stays, which
+ * only shows through transparent pixels.
  */
-function PreviewAwareImg({
-  "data-alt": dataAlt,
-  "data-lqip": isPlaceholder,
-  alt: _libraryAlt,
+function LqipImg({
+  "data-lqip-src": lqip,
+  style,
+  onLoad,
   ...props
-}: PreviewAwareImgProps) {
-  if (isPlaceholder) {
-    return <img {...props} alt="" aria-hidden="true" data-lqip />;
-  }
-  return <img {...props} alt={dataAlt} />;
+}: LqipImgProps) {
+  const [loaded, setLoaded] = useState(false);
+  // Covers images that finished loading before hydration, when onLoad has
+  // already fired and React will never see it.
+  const ref = useCallback((node: HTMLImageElement | null) => {
+    if (node?.complete && node.naturalWidth > 0) setLoaded(true);
+  }, []);
+
+  const placeholder =
+    lqip && !loaded
+      ? {
+          backgroundImage: `url("${lqip}")`,
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }
+      : undefined;
+
+  return (
+    // biome-ignore lint/a11y/useAltText: sanity-image always passes alt through props
+    <img
+      {...props}
+      ref={ref}
+      style={placeholder ? { ...placeholder, ...style } : style}
+      onLoad={(event) => {
+        setLoaded(true);
+        onLoad?.(event);
+      }}
+    />
+  );
 }
 
-function ImageWrapper(props: WrapperProps<"img">) {
+function ImageWrapper({
+  preview,
+  ...props
+}: WrapperProps<"img"> & { preview?: string }) {
   return (
     <BaseSanityImage
-      as={PreviewAwareImg}
+      as={LqipImg}
       baseUrl={SANITY_BASE_URL}
       {...props}
+      {...(preview ? { "data-lqip-src": preview } : {})}
     />
   );
 }
@@ -91,13 +119,53 @@ export function renderSize(
   };
 }
 
+/** `alt=""` is a choice (a decorative image); no alt anywhere is a mistake. */
 function warnMissingAlt(id: string, alt: string) {
   if (process.env.NODE_ENV === "development" && !alt) {
     console.warn(`[SanityImage] Missing alt text for image: ${id}`);
   }
 }
 
-export function SanityImage({
+/**
+ * A school logo's version for dark mode, nested as `image.dark` by the
+ * queries (and the Postgres copy) when the school has one.
+ */
+function darkVersion(image: SanityImageInput) {
+  if (!image || typeof image !== "object" || !("dark" in image)) return null;
+  const { dark, ...light } = image as typeof image & { dark: unknown };
+  return dark && typeof dark === "object"
+    ? { light: light as SanityImageInput, dark: dark as SanityImageInput }
+    : null;
+}
+
+function SanityImage({ logo = false, ...props }: CustomSanityImageProps) {
+  const versions = darkVersion(props.image);
+  if (!versions) {
+    return (
+      <SingleSanityImage
+        {...props}
+        className={logo ? cn(props.className, DARK_LOGO_EDGE) : props.className}
+      />
+    );
+  }
+  // Both render; CSS shows the one for the current theme.
+  return (
+    <>
+      <SingleSanityImage
+        {...props}
+        image={versions.light}
+        className={cn(props.className, "dark:hidden")}
+      />
+      <SingleSanityImage
+        {...props}
+        image={versions.dark}
+        className={cn(props.className, "hidden dark:inline-block")}
+      />
+    </>
+  );
+}
+
+function SingleSanityImage({
   image,
   quality = 75,
   priority = false,
@@ -136,7 +204,7 @@ export function SanityImage({
   }
 
   const resolvedAlt = alt ?? processedImageData.alt;
-  warnMissingAlt(processedImageData.id, resolvedAlt);
+  if (alt !== "") warnMissingAlt(processedImageData.id, resolvedAlt);
 
   const {
     width: assetWidth,
@@ -161,7 +229,6 @@ export function SanityImage({
           : {})}
       sizes={sizes}
       alt={resolvedAlt}
-      data-alt={resolvedAlt}
       queryParams={{ ...queryParams, q: quality }}
     />
   );

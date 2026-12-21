@@ -1,4 +1,13 @@
-import { and, asc, desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 
 import { primaryDb as db } from "../client";
 import {
@@ -10,7 +19,6 @@ import {
   sportsTable,
   weeksTable,
 } from "../schema";
-import type { FinalRankingWithSchool } from "../types/rankings";
 import {
   buildSchoolRankingHistory,
   type SchoolRankingHistory,
@@ -25,24 +33,32 @@ import {
   weekLookupKey,
 } from "./weeks";
 
-/** Omit Sanity LQIP `preview` from school logos in rankings projections. */
+/** A stored Sanity image (school logo), reduced to what rendering needs. */
+function logoFields(image: SQL) {
+  return sql`jsonb_build_object(
+    'id', coalesce(${image}->>'id', ${image}->'asset'->>'_ref'),
+    'alt', coalesce(${image}->>'alt', ${image}->>'caption'),
+    'width', ${image}->'width',
+    'height', ${image}->'height',
+    'hotspot', ${image}->'hotspot',
+    'crop', ${image}->'crop'
+  )`;
+}
+
+/**
+ * Omit Sanity LQIP `preview` from school logos in rankings projections.
+ * Keeps `dark`, the logo for dark mode, when the school has one.
+ */
 export const schoolLogoImage = sql<unknown>`
   CASE
     WHEN ${schoolsTable.image} IS NULL THEN NULL
     ELSE jsonb_strip_nulls(
-      jsonb_build_object(
-        'id', coalesce(
-          ${schoolsTable.image}->>'id',
-          ${schoolsTable.image}->'asset'->>'_ref'
-        ),
-        'alt', coalesce(
-          ${schoolsTable.image}->>'alt',
-          ${schoolsTable.image}->>'caption'
-        ),
-        'width', ${schoolsTable.image}->'width',
-        'height', ${schoolsTable.image}->'height',
-        'hotspot', ${schoolsTable.image}->'hotspot',
-        'crop', ${schoolsTable.image}->'crop'
+      ${logoFields(sql`${schoolsTable.image}`)} || jsonb_build_object(
+        'dark',
+        CASE
+          WHEN jsonb_typeof(${schoolsTable.image}->'dark') = 'object'
+            THEN ${logoFields(sql`${schoolsTable.image}->'dark'`)}
+        END
       )
     )
   END
@@ -66,62 +82,6 @@ type FinalRankings = {
     isTie: boolean;
   }[];
 };
-
-export async function getAllWeeklyRankings() {
-  return db.select().from(pollRankingsTable);
-}
-
-export async function getFinalRankingsForWeekAndYearFromDb({
-  year,
-  week,
-  division,
-  sport,
-}: {
-  year: number;
-  week: number;
-  division: string;
-  sport: SportParam;
-}): Promise<FinalRankingWithSchool[]> {
-  const sportId = await getSportIdBySlug(sport);
-  if (!sportId) throw new Error(`Unable to find sport by slug. Slug: ${sport}`);
-
-  const poll = await getPollBySportAndSlug({ sportId, slug: division });
-  if (!poll) throw new Error(`Poll not found: ${sport}/${division}`);
-
-  const weekId = await resolveWeekIdForLegacyWeek({
-    sportId,
-    year,
-    legacyWeek: week,
-  });
-  if (!weekId) throw new Error("Unable to find season or week for rankings");
-
-  const rankings = await db
-    .select({
-      ranking: pollRankingsTable,
-      school: schoolsTable,
-    })
-    .from(pollRankingsTable)
-    .innerJoin(schoolsTable, eq(pollRankingsTable.schoolId, schoolsTable.id))
-    .where(
-      and(
-        eq(pollRankingsTable.pollId, poll.id),
-        eq(pollRankingsTable.weekId, weekId),
-      ),
-    )
-    .orderBy(asc(pollRankingsTable.rank), asc(pollRankingsTable.points));
-
-  return rankings.map((row) => ({
-    ...row.ranking,
-    school: row.school,
-    ranking: row.ranking.rank,
-    schoolId: row.ranking.schoolId,
-    weekId: row.ranking.weekId,
-    divisionSportId: poll.divisionSportId,
-    firstPlaceVotes: row.ranking.firstPlaceVotes,
-    isTie: row.ranking.isTie,
-    points: row.ranking.points,
-  })) as unknown as FinalRankingWithSchool[];
-}
 
 export async function getFinalRankingsForWeekAndYear({
   year,
@@ -468,14 +428,18 @@ export async function arePollRankingsPublished({
   return row.length > 0;
 }
 
-export async function deletePollRankings({
-  pollId,
-  weekId,
-}: {
-  pollId: string;
-  weekId: string;
-}) {
-  const deleted = await db
+/** Pass `executor` to run inside a caller's transaction. */
+export async function deletePollRankings(
+  {
+    pollId,
+    weekId,
+  }: {
+    pollId: string;
+    weekId: string;
+  },
+  executor: Pick<typeof db, "delete"> = db,
+) {
+  const deleted = await executor
     .delete(pollRankingsTable)
     .where(
       and(

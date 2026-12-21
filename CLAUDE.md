@@ -25,10 +25,6 @@ Redshirt Sports is a college sports news website built as a Turborepo monorepo w
 - `pnpm dev` - Next.js dev server on port 3000
 - `pnpm test` - Run tests with Vitest
 - `pnpm test:watch` - Run tests in watch mode
-- `pnpm db:generate` - Generate Drizzle migrations
-- `pnpm db:migrate` - Run Drizzle migrations
-- `pnpm db:push` - Push schema changes to database
-- `pnpm db:studio` - Open Drizzle Studio
 - `pnpm check:types` - Run Next.js typegen and TypeScript check
 
 **Admin App** (`apps/admin`):
@@ -49,6 +45,14 @@ Redshirt Sports is a college sports news website built as a Turborepo monorepo w
 - Each function lives in `apps/functions/<name>/`; runtime deps go in `apps/functions/package.json`
 - From the repo root: `pnpm blueprints:plan` previews a deploy, `pnpm blueprints:deploy` applies it
 - `.sanity/blueprint.config.json` is committed and links the repo to the "production" stack. Never run `blueprints init` without `--stack-id`: it creates a second stack, and every function then runs twice
+
+**Database** (`packages/db` scripts, aliased at the repo root; the Supabase CLI folder is `supabase/` at the root, so run `supabase start` there):
+
+- `pnpm db:generate` - Generate Drizzle migrations into `supabase/migrations`
+- `pnpm db:migrate` - Run Drizzle migrations
+- `pnpm db:push` - Push schema changes to database
+- `pnpm db:studio` - Open Drizzle Studio
+- `pnpm db:sync-from-prod` - Rebuild local Postgres from production (see `docs/local-database.md`)
 
 **Packages**:
 
@@ -134,12 +138,14 @@ Some entities exist in both systems (e.g., sports, schools) where Sanity is the 
 
 **Key Directories**:
 
-- `components/` - React components specific to web app
-- `server/` - Server-side utilities (rate limiting, database helpers)
-- `utils/` - Shared utilities (Redis, ESPN client, ballot processing)
-- `actions/` - Server actions (e.g., complete-onboarding)
+- `features/<feature>/` - One folder per product area (articles, rankings, voting, ratings, bowls, brackets, portal, teams, people, search, home, about, contact, legal, onboarding). Each holds its `components/`, its reads in `*-queries.ts` (starting with `import "server-only"`), its server actions in `*-actions.ts` (`"use server"`), and its plain helpers
+- `components/` - Shared chrome and building blocks used across features (navbar, footer, ads, JSON-LD, Sanity image, rich text)
+- `lib/` - Shared helpers: Sanity fetch and draft-mode wrappers, SEO, RSS, base URL
+- `server/`, `utils/` - Rate limiting and Redis
 - `types/` - TypeScript type definitions
 - `hooks/` - React hooks
+
+Pages compose and never fetch. A page renders static chrome and `<Suspense>`, resolves its `params` with `params.then(...)` (or `draftAwareParamsPage` for Sanity content, which keeps published pages in the static shell), and hands plain values (`slug`, `sport`, `perspective`) to an async feature component that does the reads. Page tests render that component with `renderable` from `__tests__/helpers/server-component.ts`.
 
 **Environment Variables**:
 
@@ -156,6 +162,21 @@ Internal dashboard for managing ballots and development tools. Shares UI compone
 - **Tailwind CSS v4** - All apps use Tailwind for styling
 - **ui-sdk** (`@ui-sdk/react`) - Unstyled behaviors (focus, keyboard, ARIA, popups) under the components in `packages/ui`. Before changing a component, read `node_modules/@ui-sdk/react/docs/llms.txt` (resolve it from `packages/ui`) and the page for that component
 - Design tokens live once, in `packages/ui/src/styles/globals.css`, written with `light-dark()`. It opens with `@layer ui-sdk;` so app styles win over ui-sdk's behavior CSS. `apps/web/app/styles/redshirt.css` and `apps/admin/app/admin.css` import it and add only app-specific fonts, type scale and utilities
+
+### Accessibility
+
+Everything we ship must work with a screen reader, a keyboard alone, 200% zoom, and both themes. The bar is WCAG 2.2 AA, and a change that misses it isn't done.
+
+- **Lint**: every recommended Biome `a11y` rule is on. Fix what it flags; never turn a rule off in `biome.json`. A `biome-ignore` needs a reason that says why the code is accessible anyway
+- **Component tests**: for a new page or interactive component, assert `expect(await accessibilityIssues(document.body)).toEqual([])` (`apps/web/__tests__/helpers/axe.ts`). These run in CI
+- **Browser checks**: `pnpm test:a11y` in `apps/web` runs axe over every kind of page in light and dark (`BASE_URL=http://localhost:3000` points it at a running server). It isn't in CI, so run it after UI changes, and add each new route to `apps/web/e2e/accessibility.spec.ts`
+- Axe can't judge meaning, so read new UI in the accessibility tree too. What it won't catch, and we've had to fix:
+  - An `aria-label` replaces the element's text. Include what's shown (`School: Montana`, not `School`), or drop the label and add `sr-only` text
+  - `aria-label` does nothing on a plain `div` or `span`. Use `sr-only` text, with the visual shorthand `aria-hidden`
+  - Spell out symbols and codes: "Montana to Idaho" for an arrow, "Redshirt Junior" for `R-Jr`
+  - Put content with nothing focusable in it in `ScrollRegion` (`packages/ui`) if it scrolls, so a keyboard can scroll it
+  - Links inside a sentence are underlined; color alone isn't enough
+  - Don't set `list-none` on a list: VoiceOver stops announcing it. The base styles already hide markers safely
 
 ### Testing
 
@@ -189,14 +210,14 @@ ESPN and other external API clients are defined in `packages/clients/` with:
 - Editorial house rules (headline, summary, body, image, byline limits and wording) live in `apps/studio/house-rules/` as plain functions with tests. Schema validation, the Story Check pane, and migrations all call them, so change a rule there, not in a schema file
 - An article's division is a `classification` document (NCAA Division I; Studio labels it "Division"), plus an optional `sportSubgrouping` ("Subdivision": FBS, Mid-Major). Queries expose it under the key `division`, which routes and Postgres use. There is no `division` document type
 - Article formats (`storyType`: news, analysis, feature, opinion, game preview, game recap) live in `packages/sanity/src/story-types.ts`, shared by Studio and site. Beats and series (Recruiting, Transfer Portal, NIL, Bowl Projections) are tags with a `kind`, not formats
-- Players, rosters, recruiting data, and games never live in Sanity. Articles reference them as `"<provider>:<id>|<label>"` strings (`gameRef`, `playerRef`; see `packages/sanity/src/external-refs.ts`). `apps/studio/schemaTypes/__tests__/no-player-data.test.ts` fails if a player or game document type appears
+- Players, rosters, recruiting data, and games never live in Sanity. Articles reference them as `"<provider>:<id>|<label>"` strings (`gameRef`, and `playerRef.ref`; see `packages/sanity/src/external-refs.ts`). A `playerRef` also stores `key` (`"redshirt:412"`, no label), which queries match exactly with `array::intersects(players[].key, $keys)`. Never filter with `count(arr[...]) > 0` or a prefix test on array items: both scan every post `apps/studio/schemaTypes/__tests__/no-player-data.test.ts` fails if a player or game document type appears
 - Article and legal bodies have one link annotation, `link` (`linkType`: internal reference, site path, or external URL). Older link formats are legacy and converted by migration
 - A school's subdivision for a sport is its `conferenceAffiliations[].subgroupingOverride` when set, otherwise its conference's `sportSubdivisionAffiliations` entry for that sport
 - Content migrations: see `apps/studio/migrations/README.md` for how filters behave and the run order
 - All Sanity queries should use GROQ queries defined in `packages/sanity/src/queries.ts`
 - Never follow a reference (`->`) inside a query filter: it runs once per candidate document and grows with every article published. Compare `_ref` against ids from a subquery that doesn't depend on the document (see `sportIdBySlug` in `queries.ts`). `->` in projections is fine
 - Use the typed Sanity client from `packages/sanity/src/client.ts`
-- Types are auto-generated - run `pnpm type` in `apps/studio` after schema changes
+- Types are auto-generated. Run `pnpm type` in `apps/studio` after any schema change and after adding, changing, or deleting a query in `packages/sanity/src/queries.ts`, then run `pnpm biome format --write packages/sanity/src/types.ts` from the repo root (typegen output fails lint until formatted) and commit the regenerated file with the change. Deleting a query also deletes its `…Result` type, so fix or remove any code that imports it
 
 ### Shared Components
 

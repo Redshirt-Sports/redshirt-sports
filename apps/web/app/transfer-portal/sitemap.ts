@@ -1,16 +1,19 @@
 import { PORTAL_SPORT_SLUGS } from "@redshirt-sports/db/portal";
 import type { MetadataRoute } from "next";
 
-import { getBaseUrl } from "@/lib/get-base-url";
 import {
   getCachedPortalCycles,
   portalIsPublic,
   portalWirePath,
-} from "@/lib/portal-data";
+  recruitingIsPublic,
+} from "@/features/portal/portal-queries";
+import { getBaseUrl } from "@/lib/get-base-url";
 
 /**
- * The portal hub, then each sport's transfer portal tracker: the current cycle at its bare URL,
- * then every past cycle with published moves. Empty while the portal is hidden.
+ * The portal hub, then each sport's tracker: the current cycle at its bare
+ * URL, then every past cycle with published moves. A sport with no published
+ * moves yet is left out: its tracker is an empty page. The recruiting tracker
+ * joins once recruiting is public. Empty while the portal is hidden.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (!portalIsPublic()) return [];
@@ -18,20 +21,26 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const entries: MetadataRoute.Sitemap = [
     { url: `${base}/transfer-portal`, changeFrequency: "daily", priority: 0.9 },
   ];
-  for (const sport of PORTAL_SPORT_SLUGS) {
-    const { cycles, current } = await getCachedPortalCycles(sport);
-    entries.push({
-      url: `${base}${portalWirePath(sport)}`,
-      changeFrequency: "daily",
-      priority: 0.8,
-    });
-    for (const year of cycles) {
-      if (year === current) continue;
+  const kinds = recruitingIsPublic()
+    ? (["transfer", "high_school"] as const)
+    : (["transfer"] as const);
+  for (const kind of kinds) {
+    for (const sport of PORTAL_SPORT_SLUGS) {
+      const { cycles, current } = await getCachedPortalCycles(sport, kind);
+      if (cycles.length === 0) continue;
       entries.push({
-        url: `${base}${portalWirePath(sport, year)}`,
-        changeFrequency: "yearly",
-        priority: 0.5,
+        url: `${base}${portalWirePath(sport, undefined, kind)}`,
+        changeFrequency: "daily",
+        priority: 0.8,
       });
+      for (const year of cycles) {
+        if (year === current) continue;
+        entries.push({
+          url: `${base}${portalWirePath(sport, year, kind)}`,
+          changeFrequency: "yearly",
+          priority: 0.5,
+        });
+      }
     }
   }
   return entries;

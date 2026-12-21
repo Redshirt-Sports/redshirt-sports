@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 const { mockPathname } = vi.hoisted(() => ({ mockPathname: vi.fn() }));
 vi.mock("next/navigation", () => ({ usePathname: mockPathname }));
 
-import { NewsletterSignupForm } from "@/components/newsletter/newsletter-signup-form";
+import { NewsletterSignupForm } from "@/features/newsletter/components/newsletter-signup-form";
 
 function respond(body: unknown) {
   return vi

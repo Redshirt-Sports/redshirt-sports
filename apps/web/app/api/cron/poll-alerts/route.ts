@@ -1,5 +1,5 @@
-import { newsletterConfig } from "@/lib/newsletter/config";
-import { sendPollAlerts } from "@/lib/newsletter/poll-alerts";
+import { newsletterConfig } from "@/features/newsletter/config";
+import { sendPollAlerts } from "@/features/newsletter/poll-alerts";
 import { safeCompare } from "@/lib/safe-compare";
 
 export const maxDuration = 60;

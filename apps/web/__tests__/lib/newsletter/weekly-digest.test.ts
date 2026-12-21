@@ -17,11 +17,11 @@ vi.mock("@redshirt-sports/sanity/client", () => ({
     return builder;
   },
 }));
-vi.mock("@/lib/newsletter/broadcast", () => ({
+vi.mock("@/features/newsletter/broadcast", () => ({
   broadcastOnce: mockBroadcast,
   RESEND_UNSUBSCRIBE_URL: "{{{RESEND_UNSUBSCRIBE_URL}}}",
 }));
-vi.mock("@/lib/newsletter/email-logos", () => ({
+vi.mock("@/features/newsletter/email-logos", () => ({
   emailLogos: async () => ({
     onLight: null,
     onDark: {
@@ -32,12 +32,12 @@ vi.mock("@/lib/newsletter/email-logos", () => ({
   }),
 }));
 
-import type { NewsletterConfig } from "@/lib/newsletter/config";
-import { DIGEST_TOPIC } from "@/lib/newsletter/topics";
+import type { NewsletterConfig } from "@/features/newsletter/config";
+import { DIGEST_TOPIC } from "@/features/newsletter/topics";
 import {
   sendWeeklyDigest,
   toDigestArticle,
-} from "@/lib/newsletter/weekly-digest";
+} from "@/features/newsletter/weekly-digest";
 
 const NOW = new Date("2026-11-22T13:00:00.000Z");
 const config = { segmentId: "seg_123" } as unknown as NewsletterConfig;

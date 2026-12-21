@@ -1,4 +1,4 @@
-import { makeFeedPost } from "../../helpers/rss-feed-post";
+import { makeFeedPost } from "@/__tests__/helpers/rss-feed-post";
 
 const { mockSanityFetchMetadata, mockCreateRssResponse } = vi.hoisted(() => ({
   mockSanityFetchMetadata: vi.fn(),
@@ -46,6 +46,7 @@ describe("GET /api/rss/feed.xml", () => {
       description: expect.stringContaining("college football and basketball"),
       pagePath: "/college/news",
       posts,
+      perspective: "published",
     });
   });
 

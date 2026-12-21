@@ -18,9 +18,7 @@ import { type EmailLogo, PREVIEW_LOGO_ON_DARK, Wordmark } from "./logo";
 import { emailTailwind } from "./theme";
 
 export type AlertMovement =
-  | { kind: "up" | "down"; delta: number }
-  | { kind: "same" }
-  | { kind: "new" };
+  { kind: "up" | "down"; delta: number } | { kind: "same" } | { kind: "new" };
 
 export type AlertTeam = {
   id: string;

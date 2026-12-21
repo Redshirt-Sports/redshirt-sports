@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 
+import { renderable } from "@/__tests__/helpers/server-component";
+
 const { mockSanityFetchPage, mockGetDynamicFetchOptions, mockGetPageMetadata } =
   vi.hoisted(() => ({
     mockSanityFetchPage: vi.fn(),
@@ -94,7 +96,7 @@ describe("AboutPage", () => {
     });
 
     const page = await AboutPage();
-    render(page as ReactNode);
+    render(await renderable(page));
 
     expect(
       screen.getByRole("heading", { name: /Every level of college sports/i }),
@@ -113,7 +115,7 @@ describe("AboutPage", () => {
   it("renders when authors data is null", async () => {
     mockSanityFetchPage.mockResolvedValue({ data: null });
     const page = await AboutPage();
-    render(page as ReactNode);
+    render(await renderable(page));
     expect(screen.getByText("Our staff")).toBeInTheDocument();
   });
 
@@ -132,7 +134,7 @@ describe("AboutPage", () => {
     });
 
     const page = await AboutPage();
-    render(page as ReactNode);
+    render(await renderable(page));
 
     expect(screen.getByText("Jane Author")).toBeInTheDocument();
   });

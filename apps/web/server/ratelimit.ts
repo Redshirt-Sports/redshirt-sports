@@ -8,19 +8,6 @@ const redis = new Redis({
   token: env.UPSTASH_REDIS_REST_TOKEN,
 });
 
-// Create a new ratelimiter, that allows 10 requests per 10 seconds
-export const ratelimit = new Ratelimit({
-  redis,
-  limiter: Ratelimit.slidingWindow(10, "100 s"),
-  analytics: true,
-  /**
-   * Optional prefix for the keys used in redis. This is useful if you want to share a redis
-   * instance with other applications and want to avoid key collisions. The default prefix is
-   * "@upstash/ratelimit"
-   */
-  prefix: "@upstash/ratelimit",
-});
-
 /** Public rankings ingest API — 60 requests per minute per IP. */
 export const rankingsApiRatelimit = new Ratelimit({
   redis,
@@ -47,6 +34,30 @@ export const portalSubmissionRatelimit = new Ratelimit({
   limiter: Ratelimit.slidingWindow(5, "1 h"),
   analytics: true,
   prefix: "@upstash/ratelimit/portal-submission",
+});
+
+/**
+ * The school searches behind the "report a move" form's pickers: 60 a minute
+ * per IP. Read-only and small, but public, so a script can't page through
+ * every school.
+ */
+export const portalSchoolSearchRatelimit = new Ratelimit({
+  redis,
+  limiter: Ratelimit.slidingWindow(60, "60 s"),
+  analytics: true,
+  prefix: "@upstash/ratelimit/portal-school-search",
+});
+
+/**
+ * Site search's typeahead: 120 requests a minute per IP. A fast typist sends
+ * one every few hundred milliseconds; a script paging through every player
+ * hits the cap.
+ */
+export const searchRatelimit = new Ratelimit({
+  redis,
+  limiter: Ratelimit.slidingWindow(120, "60 s"),
+  analytics: true,
+  prefix: "@upstash/ratelimit/search",
 });
 
 /**

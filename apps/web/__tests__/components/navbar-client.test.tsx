@@ -1,15 +1,9 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { sportHubBlurb } from "@/components/chrome/sport-mega-panel";
-import {
-  NavbarClient,
-  NavMenuContent,
-  navItemHasPanel,
-  navItemLabel,
-} from "@/components/navbar-client";
 import {
   aboutColumn,
+  brokenFeatureColumn,
   brokenLink,
   emptyColumn,
   emptyRankingsMenu,
@@ -17,23 +11,27 @@ import {
   linksRankingsMenu,
   navItems,
   noPollsSportMenu,
+  portalColumn,
   rankingsMenu,
   shopLink,
   singleSportRankingsMenu,
   teamsLink,
-} from "../helpers/nav-fixtures";
+} from "@/__tests__/helpers/nav-fixtures";
+import { sportHubBlurb } from "@/components/chrome/sport-mega-panel";
+import {
+  headerBreakpoints,
+  NavbarClient,
+  NavMenuContent,
+  navItemHasPanel,
+  navItemLabel,
+} from "@/components/navbar-client";
 
-const { mockUseIsMobile, mockUsePathname } = vi.hoisted(() => ({
-  mockUseIsMobile: vi.fn(),
+const { mockUsePathname } = vi.hoisted(() => ({
   mockUsePathname: vi.fn(() => "/"),
 }));
 
 vi.mock("next/navigation", () => ({
   usePathname: mockUsePathname,
-}));
-
-vi.mock("@/hooks/use-is-mobile", () => ({
-  useIsMobile: mockUseIsMobile,
 }));
 
 vi.mock("next/link", () => ({
@@ -58,7 +56,7 @@ vi.mock("@/components/logo", () => ({
   Logo: ({ alt }: { alt?: string | null }) => <div>{alt}</div>,
 }));
 
-vi.mock("@/components/search-bar", () => ({
+vi.mock("@/features/search/components/search-bar", () => ({
   SearchBar: ({ placeholder }: { placeholder?: string }) => (
     <input aria-label={placeholder ?? "search"} />
   ),
@@ -96,6 +94,8 @@ describe("navItemHasPanel", () => {
     expect(navItemHasPanel(emptyRankingsMenu)).toBe(false);
     expect(navItemHasPanel(aboutColumn)).toBe(true);
     expect(navItemHasPanel(emptyColumn)).toBe(false);
+    expect(navItemHasPanel(portalColumn)).toBe(true);
+    expect(navItemHasPanel(brokenFeatureColumn)).toBe(false);
     expect(navItemHasPanel(teamsLink)).toBe(false);
   });
 });
@@ -122,16 +122,37 @@ describe("NavbarClient", () => {
     mockUsePathname.mockReturnValue("/");
   });
 
-  it("renders the responsive skeleton while mobile state is unknown", () => {
-    mockUseIsMobile.mockReturnValue(null);
-    const { container } = renderNav();
-    expect(container.querySelectorAll(".animate-pulse").length).toBeGreaterThan(
-      2,
+  it("pairs every hidden control with one shown at the same width", () => {
+    // "lg:hidden" pairs with "hidden lg:flex": same breakpoint, opposite state.
+    const shownFrom = (cls: string) => cls.match(/\b(\w+):flex\b/)?.[1];
+    const hiddenFrom = (cls: string) => cls.match(/\b(\w+):hidden\b/)?.[1];
+    expect(hiddenFrom(headerBreakpoints.menuButton)).toBe(
+      shownFrom(headerBreakpoints.desktopNav),
     );
+    expect(headerBreakpoints.desktopNav).toMatch(/^hidden /);
+    expect(hiddenFrom(headerBreakpoints.searchButton)).toBe(
+      shownFrom(headerBreakpoints.searchField),
+    );
+    expect(headerBreakpoints.searchField).toMatch(/^hidden /);
+
+    const { container } = renderNav();
+    expect(screen.getByRole("button", { name: "Open menu" })).toHaveClass(
+      headerBreakpoints.menuButton,
+    );
+    expect(
+      screen.getByRole("navigation", { name: "Site" }).parentElement,
+    ).toHaveClass(...headerBreakpoints.desktopNav.split(" "));
+    expect(screen.getByRole("button", { name: "Search" })).toHaveClass(
+      headerBreakpoints.searchButton,
+    );
+    // Rendered on the server for every width, so nothing swaps in later.
+    expect(container.querySelector(".animate-pulse")).toBeNull();
+    expect(
+      screen.getAllByRole("button", { name: "Toggle theme" }),
+    ).toHaveLength(1);
   });
 
   it("renders desktop triggers and links in editor order", () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav();
 
     const nav = screen.getByRole("navigation", { name: "Site" });
@@ -168,7 +189,6 @@ describe("NavbarClient", () => {
   }
 
   it("opens a sport menu with the hub card, polls, and division pills", async () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav();
 
     const menu = await openMenu("College Football");
@@ -191,7 +211,6 @@ describe("NavbarClient", () => {
   });
 
   it("shows only the hub card for a sport without polls or divisions", async () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav();
 
     const menu = await openMenu("WBB Hoops");
@@ -204,7 +223,6 @@ describe("NavbarClient", () => {
   });
 
   it("opens the rankings menu grouped by sport", async () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav();
 
     const menu = await openMenu("Rankings");
@@ -219,7 +237,6 @@ describe("NavbarClient", () => {
   });
 
   it("uses a narrow rankings menu for a single sport", async () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav([singleSportRankingsMenu]);
 
     const menu = await openMenu("Polls");
@@ -230,7 +247,6 @@ describe("NavbarClient", () => {
   });
 
   it("adds editor links to each sport's rankings section", async () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav([linksRankingsMenu]);
 
     const menu = await openMenu("Rankings");
@@ -279,7 +295,6 @@ describe("NavbarClient", () => {
   });
 
   it("opens a link column with descriptions and new-tab links", async () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav();
 
     const menu = await openMenu("About");
@@ -292,7 +307,6 @@ describe("NavbarClient", () => {
   });
 
   it("uses a single-column dropdown for short link columns", async () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav([
       {
         ...aboutColumn,
@@ -307,20 +321,85 @@ describe("NavbarClient", () => {
   });
 
   it("lists every link in a short column", async () => {
-    mockUseIsMobile.mockReturnValue(false);
     renderNav([{ ...aboutColumn, _key: "col-short", title: "Short" }] as never);
 
     const short = await openMenu("Short");
     expect(within(short).getAllByRole("link")).toHaveLength(2);
   });
 
+  it("opens a column with a feature card and sectioned links", async () => {
+    renderNav([portalColumn] as never);
+
+    const menu = await openMenu("Transfer Portal");
+
+    const card = within(menu).getByRole("link", { name: /All portal moves/ });
+    expect(card).toHaveAttribute("href", "/transfer-portal");
+    expect(card).toHaveTextContent("Tracker");
+    expect(card).toHaveTextContent("Every portal move, all sports.");
+
+    // Grouped by section, in the order each section first appears.
+    expect(
+      within(menu)
+        .getAllByRole("link")
+        .slice(1)
+        .map((link) => link.getAttribute("href")),
+    ).toEqual([
+      "/college/football/transfer-portal",
+      "/college/mens-basketball/transfer-portal",
+      "/transfer-portal/submit",
+    ]);
+    expect(within(menu).getAllByText("By sport")).toHaveLength(1);
+  });
+
+  it("shows only a bare feature card's title, opening in a new tab", async () => {
+    const user = userEvent.setup();
+    const bareFeature = {
+      ...portalColumn,
+      _key: "col-bare",
+      title: "Bare",
+      feature: {
+        kicker: null,
+        title: " Partner tracker ",
+        description: null,
+        linkText: null,
+        openInNewTab: true,
+        href: "https://partner.example.com",
+      },
+      links: [],
+    };
+    renderNav([bareFeature] as never);
+
+    const menu = await openMenu("Bare");
+    const card = within(menu).getByRole("link");
+    expect(card).toHaveTextContent(/^Partner tracker$/);
+    expect(card).toHaveAttribute("target", "_blank");
+
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    const sheet = await screen.findByRole("dialog");
+    expect(
+      within(sheet).getByRole("link", { name: "Partner tracker" }),
+    ).toHaveAttribute("target", "_blank");
+  });
+
+  it("lists a column's feature link first in the mobile sheet", async () => {
+    const user = userEvent.setup();
+    renderNav([portalColumn, brokenFeatureColumn] as never);
+
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    const sheet = await screen.findByRole("dialog");
+
+    expect(
+      within(sheet).getByRole("link", { name: "All portal moves" }),
+    ).toHaveAttribute("href", "/transfer-portal");
+    expect(within(sheet).queryByText("Broken Feature")).toBeNull();
+  });
+
   it("renders every item in the mobile sheet", async () => {
-    mockUseIsMobile.mockReturnValue(true);
     const user = userEvent.setup();
     renderNav();
 
     await user.click(screen.getByRole("button", { name: "Open menu" }));
-    const sheet = screen.getByRole("dialog");
+    const sheet = await screen.findByRole("dialog");
 
     expect(
       within(sheet).getByRole("link", { name: "All College Football news" }),
@@ -354,26 +433,35 @@ describe("NavbarClient", () => {
     });
   });
 
+  it("labels an untitled column with an empty heading in the mobile sheet", async () => {
+    const user = userEvent.setup();
+    renderNav([{ ...aboutColumn, _key: "col-untitled", title: null }] as never);
+
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    const sheet = await screen.findByRole("dialog");
+
+    expect(
+      within(sheet).getByRole("link", { name: "About Us" }),
+    ).toBeInTheDocument();
+  });
+
   it("omits the sport name in a single-sport mobile rankings menu", async () => {
-    mockUseIsMobile.mockReturnValue(true);
     const user = userEvent.setup();
     renderNav([singleSportRankingsMenu, shopLink]);
 
     await user.click(screen.getByRole("button", { name: "Open menu" }));
 
-    expect(screen.getByRole("link", { name: "FCS Top 25" })).toHaveAttribute(
-      "href",
-      "/college/football/rankings/fcs",
-    );
+    expect(
+      await screen.findByRole("link", { name: "FCS Top 25" }),
+    ).toHaveAttribute("href", "/college/football/rankings/fcs");
   });
 
   it("lists rankings menu links in the mobile sheet", async () => {
-    mockUseIsMobile.mockReturnValue(true);
     const user = userEvent.setup();
     renderNav([linksRankingsMenu]);
 
     await user.click(screen.getByRole("button", { name: "Open menu" }));
-    const sheet = screen.getByRole("dialog");
+    const sheet = await screen.findByRole("dialog");
 
     expect(
       within(sheet).getByRole("link", { name: "FCS Ratings & SOS" }),
@@ -391,13 +479,11 @@ describe("NavbarClient", () => {
   });
 
   it("shows the mobile search control when the menu is closed", () => {
-    mockUseIsMobile.mockReturnValue(true);
     renderNav();
     expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
   });
 
   it("uses site title when site brand is missing", () => {
-    mockUseIsMobile.mockReturnValue(false);
     render(
       <NavbarClient
         items={navItems}
@@ -408,18 +494,16 @@ describe("NavbarClient", () => {
   });
 
   it("falls back to the default brand label when settings are sparse", () => {
-    mockUseIsMobile.mockReturnValue(false);
     render(<NavbarClient items={navItems} settingsData={{} as never} />);
     expect(screen.getByText("Redshirt Sports")).toBeInTheDocument();
   });
 
   it("closes the mobile sheet when the pathname changes", async () => {
-    mockUseIsMobile.mockReturnValue(true);
     const user = userEvent.setup();
     const { rerender } = renderNav();
 
     await user.click(screen.getByRole("button", { name: "Open menu" }));
-    expect(screen.getByRole("dialog")).toHaveAttribute("data-open");
+    expect(await screen.findByRole("dialog")).toHaveAttribute("data-open");
 
     mockUsePathname.mockReturnValue("/college/football/news");
     rerender(

@@ -6,7 +6,7 @@ import {
   buildArticleBreadcrumbs,
   conferenceNewsHref,
   divisionNewsSegment,
-} from "@/lib/article-page";
+} from "@/features/articles/article-page";
 
 describe("articleTeamsInStory", () => {
   it("skips teams without slugs or labels", () => {

@@ -158,10 +158,16 @@ const logoFragment = /* groq */ `
   }
 `;
 
+// "dark": the school's logo for dark mode, when it has one. Nested in the
+// image so every logo the site shows carries it (see components/sanity-image).
 const schoolImageFragment = /* groq */ `
   image{
     ...,
-    ${imageGeometryProjection}
+    ${imageGeometryProjection},
+    "dark": ^.imageDarkMode{
+      ...,
+      ${imageGeometryProjection}
+    }
   }
 `;
 
@@ -230,12 +236,6 @@ const postSportFragment = /* groq */ `
     title
   }
 `;
-
-export const queryImageType = defineQuery(`
-  *[_type == "post" && defined(image)][0]{
-    ${postImageFragment}
-  }.image
-`);
 
 /**
  * A post's level of play. The Sanity type is `classification`; the key stays
@@ -349,6 +349,11 @@ export const queryPostSlugData = defineQuery(/* groq */ `
  * by the listed posts instead (see `@redshirt-sports/sanity/cache-tags`).
  * Every list only holds posts published before the article, so new posts
  * never change an existing article's page.
+ *
+ * The id filters use `array::intersects`, which the Content Lake answers from
+ * its index: 250 ms down to under 1 ms for an article with no sport or ids,
+ * 23 to 7 ms for the author list. Typegen can't evaluate it against a
+ * parameter, so `moreFromAuthor` is typed `never[]`; readers type it themselves.
  */
 export const queryArticleLists = defineQuery(/* groq */ `
   {
@@ -360,9 +365,9 @@ export const queryArticleLists = defineQuery(/* groq */ `
       && (!defined($publishedAt) || publishedAt < $publishedAt)
       && (
         (defined($sportId) && sport._ref == $sportId)
-        || count(conferences[@._ref in $conferenceIds]) > 0
-        || count(tags[@._ref in $tagIds]) > 0
-        || count(teams[@._ref in $teamIds]) > 0
+        || array::intersects(conferences[]._ref, $conferenceIds)
+        || array::intersects(tags[]._ref, $tagIds)
+        || array::intersects(teams[]._ref, $teamIds)
       )
     ] | order(publishedAt desc, _id desc)[0...3] {
       _id,
@@ -398,7 +403,7 @@ export const queryArticleLists = defineQuery(/* groq */ `
       && defined(publishedAt)
       && _id != $postId
       && (!defined($publishedAt) || publishedAt < $publishedAt)
-      && count(authors[@._ref in $authorIds]) > 0
+      && array::intersects(authors[]._ref, $authorIds)
     ] | order(publishedAt desc)[0...3]{
       _id,
       title,
@@ -408,6 +413,11 @@ export const queryArticleLists = defineQuery(/* groq */ `
 `);
 
 /** Newest-first post slugs for `generateStaticParams`; `$limit` caps the count. */
+/** Whether a published post has this slug; the proxy's 404 check. */
+export const queryPostSlugExists = defineQuery(/* groq */ `
+  defined(*[_type == "post" && slug.current == $slug][0]._id)
+`);
+
 export const queryPostPaths = defineQuery(/* groq */ `
   *[_type == "post" && defined(slug.current)]| order(publishedAt desc)[0...$limit]{"slug": slug.current}
 `);
@@ -534,11 +544,13 @@ export const querySportsNewsOldest = defineQuery(/* groq */ `
 /**
  * Articles on the Transfer Portal beat, every sport, for the portal hub. The
  * tag's id comes from a subquery that doesn't depend on the article, so it
- * resolves once.
+ * resolves once. `array::intersects` is answered from the index; the
+ * `count(tags[...]) > 0` form it replaced scanned every post (about 300 ms
+ * against 11 ms for page plus total).
  */
 const portalBeatFilter = /* groq */ `
   _type == "post" &&
-  count(tags[@._ref in *[_type == "tag" && slug.current == "transfer-portal"]._id]) > 0
+  array::intersects(tags[]._ref, *[_type == "tag" && slug.current == "transfer-portal"]._id)
 `;
 
 export const queryPortalNews = defineQuery(/* groq */ `
@@ -552,12 +564,17 @@ export const queryPortalNews = defineQuery(/* groq */ `
 
 /**
  * The newest articles that tag one of our transfer portal players, for the
- * player's page. `$ref` is the stored prefix, `"redshirt:<id>|"`: tags are
- * strings on the article (see external-refs.ts), so this is a plain string
- * test with no reference to follow.
+ * player's page. `$keys` are `"redshirt:<id>"` for the player and every
+ * player merged into them (see `redshirtPlayerKeys`). An exact match on
+ * `players[].key` is answered from the index; a prefix test on each tag
+ * scanned every post (about 170 ms against 3 ms on 1,065 posts).
+ *
+ * Typegen can't see through `array::intersects` with a parameter, so
+ * `QueryPlayerStoriesResult` is `never[]`; the page reads the rows as the
+ * same post cards every other list uses.
  */
 export const queryPlayerStories = defineQuery(/* groq */ `
-  *[_type == "post" && count(players[string::startsWith(@, $ref)]) > 0]
+  *[_type == "post" && array::intersects(players[].key, $keys)]
     | order(publishedAt desc, _id desc)[0...6]{
       ${homePostCardFragment}
     }
@@ -618,6 +635,7 @@ export const queryGlobalSeoSettings = defineQuery(/* groq */ `
     ${footerLogoFragment},
     ${footerLogoDarkModeFragment},
     "defaultOpenGraphImage": defaultOpenGraphImage.asset->url + "?w=1200&h=630&dpr=3&fit=max",
+    "googleFavoritesIcon": googleFavoritesIcon.asset->url,
     socialLinks{
       facebook,
       twitter,
@@ -674,6 +692,15 @@ export const queryNavbarData = defineQuery(/* groq */ `
           _key,
           name,
           description,
+          section,
+          "openInNewTab": url.openInNewTab,
+          ${customUrlHrefFragment}
+        },
+        "feature": feature{
+          kicker,
+          title,
+          description,
+          linkText,
           "openInNewTab": url.openInNewTab,
           ${customUrlHrefFragment}
         }
@@ -684,19 +711,6 @@ export const queryNavbarData = defineQuery(/* groq */ `
         ${customUrlHrefFragment}
       }
     }
-  }
-`);
-
-export const queryHomePageData = defineQuery(/* groq */ `
-  *[_type == "post"] | order(publishedAt desc)[0...3]{
-    _id,
-    _type,
-    title,
-    excerpt,
-    "slug": slug.current,
-    ${postImageFragment},
-    publishedAt,
-    ${postAuthorFragment}
   }
 `);
 
@@ -734,64 +748,6 @@ export const queryBreakingNews = defineQuery(/* groq */ `
   }
 `);
 
-export const queryLatestArticles = defineQuery(/* groq */ `
- *[_type == "post"] | order(publishedAt desc)[3..6]{
-    _id,
-    title,
-    excerpt,
-    "slug": slug.current,
-    publishedAt,
-    ${postImageFragment},
-    ${postAuthorFragment}
-  }
-`);
-
-export const queryLatestCollegeSportsArticles = defineQuery(/* groq */ `
-  *[
-    _type == "post" &&
-    (
-      classification._ref in *[_type == "classification" && name == $division]._id ||
-      sportSubgrouping._ref in *[_type == "sportSubgrouping" && name == $division]._id
-    ) &&
-    sport._ref in *[_type == "sport" && title match $sport]._id &&
-    !(_id in $articleIds)
-  ] | order(publishedAt desc)[0..4]{
-    _id,
-    title,
-    excerpt,
-    "slug": slug.current,
-    ${postImageFragment},
-    publishedAt,
-    "division": coalesce(classification, division)->{
-      "name": coalesce(shortName, name),
-      "slug": slug.current
-    },
-    conferences[]->{
-      name,
-      "slug": slug.current,
-      shortName
-    },
-    ${postAuthorFragment}
-  }
-`);
-
-/** Headlines for the Most read rail (full fields resolved after PostHog slug ranking). */
-export const queryPostsBySlugs = defineQuery(/* groq */ `
-  *[_type == "post" && slug.current in $slugs]{
-    _id,
-    title,
-    "slug": slug.current
-  }
-`);
-
-export const queryMostReadFallbackPosts = defineQuery(/* groq */ `
-  *[_type == "post"] | order(publishedAt desc)[0...5]{
-    _id,
-    title,
-    "slug": slug.current
-  }
-`);
-
 export const querySitemapData = defineQuery(/* groq */ `{
   "authors": *[_type == "author" && defined(slug.current) && archived == false] {
     "slug": slug.current,
@@ -806,7 +762,7 @@ export const querySitemapData = defineQuery(/* groq */ `{
 const sportDivisionConferenceNewsFilter = /* groq */ `
   _type == "post" &&
   sport._ref == ${sportIdBySlug} &&
-  count(conferences[@._ref in ${archiveConferenceIds}]) > 0 &&
+  array::intersects(conferences[]._ref, ${archiveConferenceIds}) &&
   ${postInSegment} &&
   ($search == "" || title match "*" + $search + "*") &&
   ${storyTypeFilter}
@@ -842,30 +798,127 @@ export const queryArticlesBySportDivisionAndConferenceOldest =
   }
 `);
 
+/*
+ * Site search. `$q` is a `text::query()` string built by the site
+ * (`toTextQuery`): words, the last a prefix. "" matches everything, which is
+ * how a format-only search ("previews") lists every story of that format.
+ *
+ * Besides the story's own text, a story matches through what it is tagged
+ * with: its teams (by name, short name, abbreviation or nickname, so "ETSU"
+ * and "Keydets" work), conferences, tags, authors, and player labels. Each
+ * id list below is a subquery that doesn't depend on the post, per the
+ * no-`->`-in-filters rule.
+ */
+/** Every name a school goes by, `aliases` being the ones editors add ("Bucs"). */
+const schoolSearchNames = /* groq */ `[name, shortName, abbreviation, nickname, aliases[]]`;
+const searchSchoolIds = /* groq */ `*[_type == "school" && ${schoolSearchNames} match text::query($q)]._id`;
+const searchConferenceIds = /* groq */ `*[_type == "conference" && [name, shortName, abbreviation] match text::query($q)]._id`;
+const searchTagIds = /* groq */ `*[_type == "tag" && name match text::query($q)]._id`;
+const searchAuthorIds = /* groq */ `*[_type == "author" && name match text::query($q)]._id`;
+
+const searchMatch = /* groq */ `(
+  [title, excerpt] match text::query($q) ||
+  pt::text(body) match text::query($q) ||
+  array::intersects(teams[]._ref, ${searchSchoolIds}) ||
+  array::intersects(conferences[]._ref, ${searchConferenceIds}) ||
+  array::intersects(tags[]._ref, ${searchTagIds}) ||
+  array::intersects(authors[]._ref, ${searchAuthorIds}) ||
+  players[].ref match text::query($q)
+)`;
+
+/** Headline and tagged team count most; a passing mention in the body least. */
+const searchScore = /* groq */ `score(
+  boost(title match text::query($q), 8),
+  boost(array::intersects(teams[]._ref, ${searchSchoolIds}), 5),
+  boost(players[].ref match text::query($q), 4),
+  boost(excerpt match text::query($q), 3),
+  boost(array::intersects(conferences[]._ref, ${searchConferenceIds}), 2),
+  boost(array::intersects(tags[]._ref, ${searchTagIds}), 2),
+  boost(array::intersects(authors[]._ref, ${searchAuthorIds}), 2),
+  boost(pt::text(body) match text::query($q), 1)
+)`;
+
+/** `$storyType` "" for every format. */
 const searchFilter = /* groq */ `
   _type == "post" &&
   defined(publishedAt) &&
-  (title match "*" + $q + "*" || excerpt match "*" + $q + "*" || pt::text(body) match "*" + $q + "*")
+  ($storyType == "" || storyType == $storyType) &&
+  ${searchMatch}
 `;
 
-/** Search results: card fields only, best match first, newest breaking ties. */
+const searchResultFields = /* groq */ `
+  _id,
+  title,
+  excerpt,
+  publishedAt,
+  storyType,
+  "slug": slug.current,
+  ${postImageFragment},
+  "authors": authors[]->{ _id, name, "slug": slug.current },
+  "sportTitle": sport->title,
+  "sportSlug": sport->slug.current,
+`;
+
+/**
+ * Best matches by score, at most 72 (six pages). The site reranks them with
+ * recency (`rankSearchResults`) and pages through them itself.
+ */
 export const searchQuery = defineQuery(/* groq */ `
 {
-  "posts": *[${searchFilter}] | score(
-    boost(title match $q, 4),
-    boost(excerpt match $q, 3),
-    boost(pt::text(body) match $q, 2),
-  ) | order(_score desc, publishedAt desc)[$from...$to]{
-    _id,
-    title,
-    excerpt,
-    publishedAt,
-    "slug": slug.current,
-    ${postImageFragment},
-    "authors": authors[]->{ _id, name, "slug": slug.current },
-    "sport": sport->title,
+  "posts": *[${searchFilter}] | ${searchScore} | order(_score desc, publishedAt desc)[0...72]{
+    _score,
+    ${searchResultFields}
   },
   "totalPosts": count(*[${searchFilter}])
+}
+`);
+
+/** Every match, newest first, one page at a time. */
+export const searchNewestQuery = defineQuery(/* groq */ `
+{
+  "posts": *[${searchFilter}] | order(publishedAt desc)[$from...$to]{
+    ${searchResultFields}
+  },
+  "totalPosts": count(*[${searchFilter}])
+}
+`);
+
+/**
+ * What search shows above stories: pages editors pinned to keywords
+ * (`searchShortcut`), teams, and writers. Team order puts an exact
+ * abbreviation or alias ("VMI", "ETSU") ahead of a school that only shares a
+ * word with the search. The site then lifts a team whose name is exactly
+ * the search (`rankTeams`).
+ */
+export const searchEntitiesQuery = defineQuery(/* groq */ `
+{
+  "shortcuts": *[_type == "searchShortcut" && defined(path) && keywords[] match text::query($q)] | order(title asc)[0...3]{
+    _id,
+    title,
+    description,
+    path,
+  },
+  "teams": *[_type == "school" && defined(slug.current) && ${schoolSearchNames} match text::query($q)] | score(
+    boost([abbreviation, aliases[]] match text::query($q), 6),
+    boost([name, shortName] match text::query($q), 4),
+    boost(nickname match text::query($q), 2)
+  ) | order(_score desc, name asc)[0...8]{
+    _id,
+    name,
+    shortName,
+    abbreviation,
+    nickname,
+    aliases,
+    "slug": slug.current,
+    ${schoolImageFragment},
+    "conference": conferenceAffiliations[0].conference->{ name, shortName },
+  },
+  "people": *[_type == "author" && archived != true && defined(slug.current) && name match text::query($q)] | order(name asc)[0...4]{
+    _id,
+    name,
+    "slug": slug.current,
+    ${authorListImageFragment},
+  },
 }
 `);
 
@@ -948,17 +1001,19 @@ const conferenceIdsInSubgrouping = /* groq */ `*[
  * their own override when set, otherwise through their conference. Matches
  * on ids instead of resolving a conference for each of 1,100+ schools.
  */
+const schoolInSportSubgrouping = /* groq */ `
+  _type == "school" &&
+  count(conferenceAffiliations[
+    sport._ref == ${sportIdBySlug} &&
+    select(
+      defined(subgroupingOverride) => subgroupingOverride._ref in ${subgroupingIdsBySlug},
+      conference._ref in ${conferenceIdsInSubgrouping}
+    )
+  ]) > 0
+`;
+
 export const schoolsBySportAndSubgroupingStringQuery = defineQuery(/* groq */ `
-  *[
-    _type == "school" &&
-    count(conferenceAffiliations[
-      sport._ref == ${sportIdBySlug} &&
-      select(
-        defined(subgroupingOverride) => subgroupingOverride._ref in ${subgroupingIdsBySlug},
-        conference._ref in ${conferenceIdsInSubgrouping}
-      )
-    ]) > 0
-  ] | order(shortName asc) {
+  *[${schoolInSportSubgrouping}] | order(shortName asc) {
     _id,
     name,
     shortName,
@@ -973,6 +1028,12 @@ export const schoolsBySportAndSubgroupingStringQuery = defineQuery(/* groq */ `
       }
     }
   }
+`);
+
+/** Ids of the schools the vote form offers, so the vote API can reject any other. */
+export const ballotSchoolIdsBySportAndSubgroupingQuery =
+  defineQuery(/* groq */ `
+  *[${schoolInSportSubgrouping}]._id
 `);
 
 const collegeNewsFilter = /* groq */ `
@@ -998,9 +1059,6 @@ export const queryCollegeNewsOldest = defineQuery(/* groq */ `
     "totalPosts": count(*[${collegeNewsFilter}])
   }
 `);
-
-/** @deprecated Use queryCollegeNews */
-export const collegeNewsQuery = queryCollegeNews;
 
 export const conferenceInfoBySlugQuery = defineQuery(/* groq */ `
   *[_type == "conference" && slug.current == $slug][0]
@@ -1181,6 +1239,50 @@ export const schoolsQuery = defineQuery(/* groq */ `
   }
   `);
 
+/**
+ * A sport's bowls that are still played, for setting up a season's bowl list
+ * in the admin app (which copies name and logo into that season).
+ */
+export const activeBowlGamesQuery = defineQuery(/* groq */ `
+  *[_type == "bowl" && sport->slug.current == $sport && retired != true]
+    | order(name asc){
+    _id,
+    name,
+    shortName,
+    "slug": slug.current,
+    stadium,
+    city,
+    logo{
+      ...,
+      ${imageGeometryProjection}
+    },
+    "tieIns": tieIns[]->{ _id, shortName, abbreviation }
+  }
+`);
+
+/** Current writers, for the byline on a bowl projection. */
+export const bylineAuthorsQuery = defineQuery(/* groq */ `
+  *[_type == "author" && archived != true && defined(slug.current)]
+    | order(name asc){
+    _id,
+    name,
+    "slug": slug.current
+  }
+`);
+
+/** Byline authors by id, for the public bowl projection pages. */
+export const authorsByIdQuery = defineQuery(/* groq */ `
+  *[_type == "author" && _id in $ids]{
+    _id,
+    name,
+    "slug": slug.current,
+    image{
+      ...,
+      ${imageGeometryProjection}
+    }
+  }
+`);
+
 export const subdivisionsQuery = defineQuery(/* groq */ `
     *[_type == "sportSubgrouping"]{
     _id,
@@ -1194,26 +1296,8 @@ export const subdivisionsQuery = defineQuery(/* groq */ `
   }
 `);
 
-export const schoolsByIdOrderedByPoints = groq`
-*[_type == "school" && _id in $ids[].id]{
-  _id,
-  "_points": $ids[id == ^._id][0].totalPoints,
-  name,
-  shortName,
-  abbreviation,
-  ${schoolImageFragment},
-} | order(_points desc)
 `;
 
-export const schoolWithVoteOrder = groq`
-*[_type == "school" && _id in $ids[].teamId]{
-  _id,
-  "_order": $ids[teamId == ^._id][0].rank,
-  name,
-  shortName,
-  abbreviation,
-  ${schoolImageFragment},
-} | order(_order)
 `;
 
 export const schoolsByIdsQuery = groq`
@@ -1226,25 +1310,19 @@ export const schoolsByIdsQuery = groq`
 }
 `;
 
-export const postsSearchQuery = groq`
-*[_type == 'post' && (
-  title match "*" + $q + "*" ||
-  excerpt match "*" + $q + "*" ||
-  pt::text(body) match "*" + $q + "*" ||
-  authors[]->name match "*" + $q + "*" ||
-  conferences[]->name match "*" + $q + "*"
-)] | score(
-  boost(title match "*" + $q + "*", 5),
-  boost(excerpt match "*" + $q + "*", 3),
-  boost(pt::text(body) match "*" + $q + "*", 2),
-) | order(_score desc, publishedAt desc)[0...5]{
+/**
+ * Header typeahead: the same matching and scoring as `searchQuery`. Takes 20
+ * so the field can rerank by recency and show the best few.
+ */
+export const postsSearchQuery = defineQuery(/* groq */ `
+*[_type == "post" && defined(publishedAt) && ${searchMatch}] | ${searchScore} | order(_score desc, publishedAt desc)[0...20]{
   _id,
   title,
   _score,
   "slug": slug.current,
   publishedAt,
-  excerpt
-}`;
+  "sportTitle": sport->title
+}`);
 
 export const schoolsForVotesQuery = groq`*[_type == "school" && _id in $schoolIds]{
     _id,
@@ -1363,48 +1441,6 @@ export const postsBySchoolQuery = defineQuery(/* groq */ `
       ${postAuthorFragment}
     },
     "totalPosts": count(*[${publishedPostsTaggingSchoolFilter}])
-  }
-`);
-
-export const postsBySchoolAndStoryTypeQuery = defineQuery(/* groq */ `
-  *[
-    ${publishedPostsTaggingSchoolFilter} &&
-    storyType == $storyType
-  ] | order(publishedAt desc)[0...6]{
-    _id,
-    title,
-    excerpt,
-    publishedAt,
-    "slug": slug.current,
-    ${postSportFragment},
-    ${postImageFragment},
-    ${postAuthorFragment}
-  }
-`);
-
-export const postsByStoryTypeQuery = defineQuery(/* groq */ `
-  {
-    "posts": *[
-      _type == "post" &&
-      defined(publishedAt) &&
-      storyType == $storyType &&
-      ($sport == "" || sport->slug.current == $sport)
-    ] | order(publishedAt desc)[$from...$to]{
-      _id,
-      title,
-      excerpt,
-      storyType,
-      publishedAt,
-      "slug": slug.current,
-      ${postImageFragment},
-      ${postAuthorFragment}
-    },
-    "totalPosts": count(*[
-      _type == "post" &&
-      defined(publishedAt) &&
-      storyType == $storyType &&
-      ($sport == "" || sport->slug.current == $sport)
-    ])
   }
 `);
 

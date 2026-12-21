@@ -58,6 +58,7 @@ export default function robots(): MetadataRoute.Robots {
       `${baseUrl}/transfer-portal/sitemap.xml`,
       `${baseUrl}/players/sitemap.xml`,
       `${baseUrl}/playoffs/sitemap.xml`,
+      `${baseUrl}/bowls/sitemap.xml`,
       `${baseUrl}/college/sitemap.xml`,
       `${baseUrl}/college/news/sitemap/0.xml`,
       `${baseUrl}/college/teams/sitemap.xml`,

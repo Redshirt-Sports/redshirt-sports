@@ -17,7 +17,7 @@ vi.mock("@redshirt-sports/analytics", () => ({
   },
 }));
 
-vi.mock("@/components/legacy-ballot/top-25", () => {
+vi.mock("@/features/voting/components/legacy-ballot/top-25", () => {
   const React = require("react") as typeof import("react");
   const MockTop25 = React.forwardRef(function MockTop25(
     _props: unknown,
@@ -66,7 +66,7 @@ vi.mock("@redshirt-sports/ui/components/card", () => ({
 
 import VoteFormWrapper, {
   EditVoteFormWrapper,
-} from "@/components/legacy-ballot/vote-form-wrapper";
+} from "@/features/voting/components/legacy-ballot/vote-form-wrapper";
 
 const schools = [
   {

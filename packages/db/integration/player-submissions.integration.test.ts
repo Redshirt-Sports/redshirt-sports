@@ -1,8 +1,13 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { MAX_FILM_PER_SPORT } from "../src/portal/constants";
 import { submissionPayloadSchema } from "../src/portal/submission";
+import { addPlayerFilm } from "../src/queries/player-film";
 import {
   countNewPlayerSubmissions,
+  countPlayerSubmissionsByStatus,
   createPlayerSubmission,
   getPlayerSubmission,
   listPlayerSubmissions,
@@ -12,9 +17,12 @@ import {
 import { createPortalPlayer } from "../src/queries/portal-admin";
 import { createUser } from "../src/queries/users";
 import {
+  playerFilmTable,
+  playerSportsTable,
   playerSubmissionsTable,
   playersTable,
   publishedPlayersTable,
+  sportsTable,
 } from "../src/schema";
 import { db, resetDatabase } from "./fixtures";
 
@@ -66,15 +74,15 @@ describe("player submissions", () => {
       ids.push((await submit(`s${n}@example.test`)).id);
     }
     const first = await listPlayerSubmissions({ status: "new" });
-    expect(first.hasMore).toBe(true);
+    expect(first.total).toBe(SUBMISSIONS_PAGE_SIZE + 2);
     expect(first.submissions).toHaveLength(SUBMISSIONS_PAGE_SIZE);
     expect(first.submissions[0]!.id).toBe(ids.at(-1));
-    const rest = await listPlayerSubmissions({
-      status: "new",
-      beforeId: first.submissions.at(-1)!.id,
-    });
-    expect(rest.hasMore).toBe(false);
+    const rest = await listPlayerSubmissions({ status: "new", page: 2 });
+    expect(rest.page).toBe(2);
     expect(rest.submissions.map((row) => row.id)).toEqual([ids[1], ids[0]]);
+    expect(await countPlayerSubmissionsByStatus()).toEqual({
+      new: SUBMISSIONS_PAGE_SIZE + 2,
+    });
     expect(
       (await listPlayerSubmissions({ status: "spam" })).submissions,
     ).toEqual([]);
@@ -94,7 +102,7 @@ describe("player submissions", () => {
         matchedPlayerId: player.id,
         reviewerUserId: "u1",
       }),
-    ).toBe(true);
+    ).toEqual({ film: null });
     const { submissions } = await listPlayerSubmissions({ status: "accepted" });
     expect(submissions[0]).toMatchObject({
       status: "accepted",
@@ -103,9 +111,9 @@ describe("player submissions", () => {
     });
     expect(submissions[0]!.reviewedAt).toBeInstanceOf(Date);
     expect(await countNewPlayerSubmissions()).toBe(0);
-    expect(await reviewPlayerSubmission({ id: 999, status: "spam" })).toBe(
-      false,
-    );
+    expect(
+      await reviewPlayerSubmission({ id: 999, status: "spam" }),
+    ).toBeNull();
   });
 
   it("keeps an unreadable payload in the inbox instead of failing", async () => {
@@ -122,6 +130,136 @@ describe("player submissions", () => {
     expect(submissions[0]).toMatchObject({
       reviewer: null,
       reviewNote: "junk",
+    });
+  });
+});
+
+describe("a reported move's film link", () => {
+  const filmUrl = "https://x.com/player/status/2122835662281883813";
+  const withFilm = submissionPayloadSchema.parse({ ...payload, filmUrl });
+
+  async function footballPlayer() {
+    const sportId = randomUUID();
+    await db
+      .insert(sportsTable)
+      .values({ id: sportId, slug: "football", name: "Football" });
+    const player = await createPortalPlayer({
+      firstName: "Test",
+      lastName: "Player",
+      entry: {
+        kind: "transfer",
+        sportId,
+        cycleYear: 2027,
+        origin: { schoolName: "Montana" },
+        enteredAt: new Date("2026-12-02T15:00:00Z"),
+      },
+    });
+    await db
+      .update(playersTable)
+      .set({ pendingSince: null })
+      .where(eq(playersTable.id, player.id));
+    return player;
+  }
+  const submitFilm = () =>
+    createPlayerSubmission({
+      submitterRole: "player",
+      submitterName: "Test Player",
+      submitterEmail: "p@example.test",
+      payload: withFilm,
+    });
+  const film = () =>
+    db
+      .select({
+        url: playerFilmTable.url,
+        title: playerFilmTable.title,
+        kind: playerFilmTable.kind,
+      })
+      .from(playerFilmTable);
+
+  it("is added to the player when the move is accepted, and the player goes pending", async () => {
+    const player = await footballPlayer();
+    const { id } = await submitFilm();
+    expect(
+      await reviewPlayerSubmission({
+        id,
+        status: "accepted",
+        matchedPlayerId: player.id,
+      }),
+    ).toEqual({ film: { status: "added" } });
+    expect(await film()).toEqual([
+      { url: filmUrl, title: "Highlights", kind: "highlights" },
+    ]);
+    const [row] = await db
+      .select({ pendingSince: playersTable.pendingSince })
+      .from(playersTable);
+    expect(row!.pendingSince).not.toBeNull();
+
+    // Accepting again keeps one copy.
+    expect(
+      await reviewPlayerSubmission({
+        id,
+        status: "accepted",
+        matchedPlayerId: player.id,
+      }),
+    ).toEqual({ film: { status: "already_had" } });
+    expect(await film()).toHaveLength(1);
+  });
+
+  it("is left alone when the move is rejected or has no player", async () => {
+    const player = await footballPlayer();
+    const { id } = await submitFilm();
+    expect(
+      await reviewPlayerSubmission({
+        id,
+        status: "rejected",
+        matchedPlayerId: player.id,
+      }),
+    ).toEqual({ film: null });
+    expect(await reviewPlayerSubmission({ id, status: "accepted" })).toEqual({
+      film: null,
+    });
+    expect(await film()).toEqual([]);
+  });
+
+  it("never blocks the accept: a full film list or a missing sport is reported", async () => {
+    const player = await footballPlayer();
+    const [sport] = await db
+      .select({ id: playerSportsTable.id })
+      .from(playerSportsTable);
+    for (let n = 0; n < MAX_FILM_PER_SPORT; n++) {
+      await addPlayerFilm({
+        playerId: player.id,
+        playerSportId: sport!.id,
+        url: `https://www.hudl.com/video/${n}`,
+        title: `Film ${n}`,
+        kind: "game",
+      });
+    }
+    const { id } = await submitFilm();
+    const result = await reviewPlayerSubmission({
+      id,
+      status: "accepted",
+      matchedPlayerId: player.id,
+    });
+    expect(result?.film).toMatchObject({ status: "not_added" });
+    expect((await getPlayerSubmission(id))!.status).toBe("accepted");
+
+    const bare = await createPortalPlayer({
+      firstName: "No",
+      lastName: "Sport",
+    });
+    const second = await submitFilm();
+    expect(
+      await reviewPlayerSubmission({
+        id: second.id,
+        status: "accepted",
+        matchedPlayerId: bare.id,
+      }),
+    ).toEqual({
+      film: {
+        status: "not_added",
+        reason: "the player has no football record",
+      },
     });
   });
 });

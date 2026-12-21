@@ -9,7 +9,7 @@ vi.mock("@redshirt-sports/db/queries", () => ({
 vi.mock("@/server/ratelimit", () => ({
   rankingsApiRatelimit: { limit: mockLimit },
 }));
-vi.mock("@/lib/rankings-api-route", () => ({
+vi.mock("@/features/rankings/rankings-api-route", () => ({
   clientIp: () => "1.2.3.4",
 }));
 

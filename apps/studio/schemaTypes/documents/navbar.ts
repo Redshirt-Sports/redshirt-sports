@@ -78,6 +78,13 @@ const navbarColumnLink = defineField({
       description: "The description for this navigation link",
     }),
     defineField({
+      name: "section",
+      type: "string",
+      title: "Section",
+      description:
+        'Optional heading this link sits under, e.g. "By sport". Links with the same section are grouped in the order the section first appears.',
+    }),
+    defineField({
       name: "url",
       type: "customUrl",
       title: "Link URL",
@@ -85,6 +92,46 @@ const navbarColumnLink = defineField({
     }),
   ],
   preview: navbarLinkPreview,
+});
+
+const navbarColumnFeature = defineField({
+  name: "feature",
+  type: "object",
+  title: "Feature Card",
+  description:
+    "Optional large card on the left of the dropdown, like a sport menu's news hub. Shown when it has a title and a link URL; without one the column is a plain list.",
+  options: { collapsible: true, collapsed: true },
+  fields: [
+    defineField({
+      name: "kicker",
+      type: "string",
+      title: "Label",
+      description: 'Small uppercase text above the title, e.g. "Tracker".',
+    }),
+    defineField({
+      name: "title",
+      type: "string",
+      title: "Title",
+    }),
+    defineField({
+      name: "description",
+      type: "string",
+      title: "Description",
+      description: "One or two short sentences under the title.",
+    }),
+    defineField({
+      name: "linkText",
+      type: "string",
+      title: "Link Text",
+      description: 'The call to action at the bottom, e.g. "All portal moves".',
+    }),
+    defineField({
+      name: "url",
+      type: "customUrl",
+      title: "Link URL",
+      description: "Where the whole card links to.",
+    }),
+  ],
 });
 
 const navbarColumn = defineField({
@@ -109,16 +156,23 @@ const navbarColumn = defineField({
       description: "The list of navigation links to display in this column",
       of: [navbarColumnLink],
     }),
+    navbarColumnFeature,
   ],
   preview: {
     select: {
       title: "title",
       links: "links",
+      featureTitle: "feature.title",
     },
-    prepare({ title, links = [] }) {
+    prepare({ title, links = [], featureTitle }) {
       return {
         title: title || "Untitled Column",
-        subtitle: `${links.length} link${links.length === 1 ? "" : "s"}`,
+        subtitle: [
+          `${links.length} link${links.length === 1 ? "" : "s"}`,
+          featureTitle ? "feature card" : null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
       };
     },
   },

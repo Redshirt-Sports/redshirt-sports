@@ -101,7 +101,7 @@ describe("records", () => {
 
   it("counts wins and losses, overall and against FCS", () => {
     expect(winLoss(results)).toEqual({ wins: 2, losses: 1 });
-    expect(divisionWinLoss(results)).toEqual({ wins: 2, losses: 0 });
+    expect(divisionWinLoss(results, "FCS")).toEqual({ wins: 2, losses: 0 });
     expect(formatWinLoss(winLoss(results))).toBe("2-1");
   });
 

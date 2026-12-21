@@ -9,13 +9,20 @@ import {
 import {
   INTEREST_EVENT_TYPES,
   type PortalPushTrigger,
+  type RecruitmentKind,
 } from "../portal/constants";
 import {
   playerAuditLogTable,
   playersTable,
   portalPushesTable,
 } from "../schema";
-import { PORTAL_PUSH_LOCK_SQL } from "./players";
+import {
+  lockPlayer,
+  markPlayerPending,
+  PORTAL_PUSH_LOCK_SQL,
+  requireActivePlayer,
+  writePlayerAudit,
+} from "./players";
 
 /*
  * "Push to site": copy every player with unpublished changes into the
@@ -88,22 +95,26 @@ const pathSql = sql.raw(pathText);
 const destinationSql = sql.raw(destinationText);
 const supersededSql = sql.raw(supersededText);
 
-/** `p` = players. Search engines see a player once they have committed somewhere. */
-const indexableSql = sql.raw(`exists (
-  select 1 from public.recruitments ir
-  join public.player_sports ips on ips.id = ir.player_sport_id
-  where ips.player_id = p.id and ir.status in ('committed', 'signed', 'enrolled'))`);
-
 /** `p` = players. The whole profile page, matching `publishedPlayerDocSchema`. */
 const playerDocSql = sql.raw(`jsonb_strip_nulls(jsonb_build_object(
   'v', 1, 'id', p.id, 'slug', p.slug,
   'firstName', p.first_name, 'lastName', p.last_name, 'suffix', p.suffix,
   'hometownCity', p.hometown_city, 'hometownState', p.hometown_state,
   'highSchoolName', p.high_school_name, 'hsGradYear', p.hs_grad_year,
+  'highSchoolCity', (select hs.city from public.high_schools hs where hs.id = p.high_school_id),
+  'highSchoolState', (select hs.state from public.high_schools hs where hs.id = p.high_school_id),
   'sports', coalesce((
     select jsonb_agg(jsonb_build_object(
       'sportId', ps.sport_id, 'sportSlug', sp.slug,
       'position', ps.position, 'heightIn', ps.height_in, 'weightLb', ps.weight_lb,
+      'jerseyNumber', ps.jersey_number,
+      'film', coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'id', f.id, 'url', f.url, 'site', f.site, 'title', f.title,
+          'kind', f.kind, 'postedOn', f.posted_on
+        ) order by f.posted_on desc nulls last, f.id desc)
+        from public.player_film f where f.player_sport_id = ps.id
+      ), '[]'::jsonb),
       'enrollments', coalesce((
         select jsonb_agg(jsonb_build_object(
           'schoolId', en.school_id, 'schoolName', en.school_name,
@@ -124,8 +135,7 @@ const playerDocSql = sql.raw(`jsonb_strip_nulls(jsonb_build_object(
             select jsonb_agg(jsonb_build_object(
               'id', e.id, 'type', e.type, 'occurredAt', e.occurred_at,
               'schoolId', e.school_id, 'schoolName', e.school_name,
-              'superseded', ${supersededText},
-              'storySlug', e.story_slug
+              'superseded', ${supersededText}
             ) order by e.occurred_at, e.id)
             from public.recruitment_events e
             where e.recruitment_id = r.id and e.voided_at is null
@@ -135,7 +145,7 @@ const playerDocSql = sql.raw(`jsonb_strip_nulls(jsonb_build_object(
             select jsonb_agg(jsonb_build_object(
               'eventId', e.id, 'occurredAt', e.occurred_at,
               'schoolId', e.school_id, 'schoolName', e.school_name,
-              'storySlug', e.story_slug
+              'recruiterName', e.recruiter_name
             ) order by e.occurred_at, e.id)
             from public.recruitment_events e
             where e.recruitment_id = r.id and e.voided_at is null and e.type = 'offered'
@@ -144,20 +154,67 @@ const playerDocSql = sql.raw(`jsonb_strip_nulls(jsonb_build_object(
             select jsonb_agg(jsonb_build_object(
               'eventId', e.id, 'type', e.type, 'occurredAt', e.occurred_at,
               'schoolId', e.school_id, 'schoolName', e.school_name,
-              'storySlug', e.story_slug
+              'recruiterName', e.recruiter_name, 'visitType', e.visit_type
             ) order by e.occurred_at, e.id)
             from public.recruitment_events e
             where e.recruitment_id = r.id and e.voided_at is null
               and e.type in (${interestTypesText}) and e.type <> 'offered'
           ), '[]'::jsonb)
-        ) order by r.entered_at desc, r.id desc)
-        from public.recruitments r where r.player_sport_id = ps.id
+        ) order by coalesce(r.entered_at, r.status_at) desc, r.id desc)
+        from public.recruitments r
+        where r.player_sport_id = ps.id
       ), '[]'::jsonb)
     ) order by sp.slug)
     from public.player_sports ps
     join public.sports sp on sp.id = ps.sport_id
     where ps.player_id = p.id
   ), '[]'::jsonb)))`);
+
+/**
+ * One `published_wire_players` row per recruitment among the wire rows that
+ * `scope` (a condition on `w` = published_wire_events) selects: the latest
+ * row's facts as columns, and every row, newest first, for the tracker card.
+ * Migration 0044 backfilled the table with the same statement.
+ */
+const wirePlayersInsert = (scope: ReturnType<typeof sql>) => sql`
+  insert into public.published_wire_players
+    (recruitment_id, player_id, sport_id, kind, cycle_year, status,
+     last_at, last_event_id, first_name, last_name, position,
+     class_at_entry, eligibility_years, is_grad_transfer,
+     origin_school_id, origin_school_name, origin_division_id, origin_subdivision_id,
+     destination_school_id, destination_school_name, destination_division_id,
+     destination_subdivision_id, search_text, rows, push_id)
+  select l.recruitment_id, l.player_id, l.sport_id, l.kind, l.cycle_year,
+         l.row ->> 'status', l.occurred_at, l.event_id,
+         l.row ->> 'firstName', l.row ->> 'lastName', l.row ->> 'position',
+         l.row ->> 'classAtEntry',
+         (l.row ->> 'eligibilityYears')::smallint,
+         coalesce((l.row ->> 'isGradTransfer')::boolean, false),
+         l.row -> 'origin' ->> 'schoolId', l.row -> 'origin' ->> 'schoolName',
+         l.row -> 'origin' ->> 'divisionId', l.row -> 'origin' ->> 'subdivisionId',
+         l.row -> 'destination' ->> 'schoolId',
+         l.row -> 'destination' ->> 'schoolName',
+         l.row -> 'destination' ->> 'divisionId',
+         l.row -> 'destination' ->> 'subdivisionId',
+         lower(concat_ws(' ',
+           l.row ->> 'firstName', l.row ->> 'lastName', l.row ->> 'suffix',
+           os.short_name, os.name, l.row -> 'origin' ->> 'schoolName',
+           ds.short_name, ds.name, l.row -> 'destination' ->> 'schoolName')),
+         (select jsonb_agg(m.row order by m.occurred_at desc, m.event_id desc)
+            from public.published_wire_events m
+           where m.recruitment_id = l.recruitment_id),
+         l.push_id
+  from (
+    select distinct on (w.recruitment_id)
+           w.recruitment_id, w.player_id, w.sport_id, w.kind, w.cycle_year,
+           w.occurred_at, w.event_id, w.row, w.push_id
+    from public.published_wire_events w
+    where ${scope}
+    order by w.recruitment_id, w.occurred_at desc, w.event_id desc
+  ) l
+  left join public.schools os on os.id = l.row -> 'origin' ->> 'schoolId'
+  left join public.schools ds on ds.id = l.row -> 'destination' ->> 'schoolId'
+`;
 
 /** The batch this push covers, filled at the start of the transaction. */
 const BATCH = "portal_push_players";
@@ -170,8 +227,14 @@ async function sportCycleTags(
   tx: Tx,
   query: ReturnType<typeof sql>,
 ): Promise<string[]> {
-  const rows = await tx.execute<{ slug: string; cycle_year: number }>(query);
-  return rows.map((row) => portalWireTag(row.slug, Number(row.cycle_year)));
+  const rows = await tx.execute<{
+    slug: string;
+    cycle_year: number;
+    kind: RecruitmentKind;
+  }>(query);
+  return rows.map((row) =>
+    portalWireTag(row.slug, Number(row.cycle_year), row.kind),
+  );
 }
 
 export interface PortalPushResult {
@@ -231,7 +294,7 @@ export async function pushPortal({
     const tagsBefore = await sportCycleTags(
       tx,
       sql`
-        select distinct sp.slug, w.cycle_year
+        select distinct sp.slug, w.cycle_year, w.kind
         from public.published_wire_events w
         join public.sports sp on sp.id = w.sport_id
         where ${inBatch("w.player_id")}
@@ -258,11 +321,13 @@ export async function pushPortal({
                    'firstName', p.first_name, 'lastName', p.last_name,
                    'suffix', p.suffix,
                    'highSchoolName', p.high_school_name,
+                   'highSchoolCity', hs.city, 'highSchoolState', hs.state,
                    'hometownCity', p.hometown_city,
                    'hometownState', p.hometown_state,
                    'position', ps.position, 'heightIn', ps.height_in,
                    'weightLb', ps.weight_lb,
                    'classAtEntry', r.class_at_entry,
+                   'eligibilityYears', r.eligibility_years,
                    'isGradTransfer', r.is_grad_transfer,
                    'recruitmentId', r.id, 'status', r.status,
                    'path', ${pathSql},
@@ -272,18 +337,25 @@ export async function pushPortal({
           join public.recruitments r on r.id = e.recruitment_id
           join public.player_sports ps on ps.id = r.player_sport_id
           join public.players p on p.id = ps.player_id
+          left join public.high_schools hs on hs.id = p.high_school_id
           cross join lateral (select ${supersededSql} as superseded) s
           where ${inBatch("p.id")}
             and p.merged_into_id is null
             and p.hidden_at is null
             and e.voided_at is null
             and e.type not in (${interestTypes})
-          returning sport_id, cycle_year
+          returning sport_id, cycle_year, kind
         )
-        select distinct sp.slug, i.cycle_year
+        select distinct sp.slug, i.cycle_year, i.kind
         from inserted i join public.sports sp on sp.id = i.sport_id
       `,
     );
+
+    // The tracker's one-row-per-player copy, rebuilt from the rows above.
+    await tx.execute(
+      sql`delete from public.published_wire_players where ${inBatch("player_id")}`,
+    );
+    await tx.execute(wirePlayersInsert(inBatch("w.player_id")));
 
     // Hidden players leave the site entirely.
     await tx.execute(sql`
@@ -294,9 +366,8 @@ export async function pushPortal({
 
     await tx.execute(sql`
       insert into public.published_players
-        (player_id, slug, indexable, redirect_to_player_id, doc, push_id, published_at)
+        (player_id, slug, redirect_to_player_id, doc, push_id, published_at)
       select p.id, p.slug,
-             case when p.merged_into_id is null then ${indexableSql} else false end,
              p.merged_into_id,
              case when p.merged_into_id is null then ${playerDocSql}
                   else jsonb_build_object('v', 1, 'redirectToPlayerId', p.merged_into_id)
@@ -306,7 +377,6 @@ export async function pushPortal({
       where ${inBatch("p.id")} and p.hidden_at is null
       on conflict (player_id) do update set
         slug = excluded.slug,
-        indexable = excluded.indexable,
         redirect_to_player_id = excluded.redirect_to_player_id,
         doc = excluded.doc,
         push_id = excluded.push_id,
@@ -344,14 +414,100 @@ export async function pushPortal({
   });
 }
 
-export async function markPortalPushRevalidated(pushId: number) {
+/**
+ * Hide a player from the site (a player or parent asked), or show them again.
+ *
+ * Hiding takes effect now, without a push: their published rows, and the
+ * redirects from duplicates merged into them, are deleted in the same
+ * transaction, and a push row carries the cache tags so
+ * `expirePendingPortalPushes` refreshes the site. Showing them again marks
+ * them pending: they're back on the site at the next push.
+ */
+export async function setPlayerHidden(input: {
+  playerId: number;
+  hidden: boolean;
+  actorUserId?: string | null;
+}): Promise<{ tags: string[] }> {
+  return db.transaction(async (tx) => {
+    await lockPlayer(tx, input.playerId);
+    await requireActivePlayer(tx, input.playerId);
+    const [row] = await tx
+      .update(playersTable)
+      .set({
+        hiddenAt: input.hidden
+          ? sql`coalesce(${playersTable.hiddenAt}, now())`
+          : null,
+      })
+      .where(eq(playersTable.id, input.playerId))
+      .returning({ id: playersTable.id });
+    if (!row) throw new Error("Player update returned no row.");
+    await writePlayerAudit(tx, {
+      playerId: input.playerId,
+      entity: "players",
+      entityId: input.playerId,
+      action: input.hidden ? "hide" : "unhide",
+      actorUserId: input.actorUserId,
+    });
+    await markPlayerPending(tx, input.playerId);
+
+    if (!input.hidden) {
+      // Their merged duplicates' redirects come back with them.
+      await tx
+        .update(playersTable)
+        .set({
+          pendingSince: sql`coalesce(${playersTable.pendingSince}, now())`,
+        })
+        .where(eq(playersTable.mergedIntoId, input.playerId));
+      return { tags: [] };
+    }
+
+    const wireTags = await sportCycleTags(
+      tx,
+      sql`
+        select distinct sp.slug, w.cycle_year, w.kind
+        from public.published_wire_events w
+        join public.sports sp on sp.id = w.sport_id
+        where w.player_id = ${input.playerId}
+      `,
+    );
+    const removed = await tx.execute<{ player_id: number }>(sql`
+      delete from public.published_players
+      where player_id = ${input.playerId}
+         or redirect_to_player_id = ${input.playerId}
+      returning player_id
+    `);
+    await tx.execute(
+      sql`delete from public.published_wire_events where player_id = ${input.playerId}`,
+    );
+    await tx.execute(
+      sql`delete from public.published_wire_players where player_id = ${input.playerId}`,
+    );
+    const tags = [
+      ...new Set([
+        PLAYER_INDEX_TAG,
+        playerTag(input.playerId),
+        ...removed.map((r) => playerTag(Number(r.player_id))),
+        ...wireTags,
+      ]),
+    ];
+    await tx.insert(portalPushesTable).values({
+      actorUserId: input.actorUserId ?? null,
+      trigger: "admin",
+      playerCount: 0,
+      tags,
+    });
+    return { tags };
+  });
+}
+
+async function markPortalPushRevalidated(pushId: number) {
   await db
     .update(portalPushesTable)
     .set({ revalidatedAt: sql`now()`, error: null })
     .where(eq(portalPushesTable.id, pushId));
 }
 
-export async function markPortalPushFailed(pushId: number, error: unknown) {
+async function markPortalPushFailed(pushId: number, error: unknown) {
   const message = error instanceof Error ? error.message : String(error);
   await db
     .update(portalPushesTable)

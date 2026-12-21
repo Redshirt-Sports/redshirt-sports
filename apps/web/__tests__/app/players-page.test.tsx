@@ -6,8 +6,12 @@ import {
   playerDoc,
   playerSport,
   recruitment,
-} from "../helpers/portal-player";
-import { wireData, wireRow } from "../helpers/portal-wire";
+} from "@/__tests__/helpers/portal-player";
+import {
+  fakeWirePage,
+  wireData,
+  wireRow,
+} from "@/__tests__/helpers/portal-wire";
 
 const {
   mockPublic,
@@ -16,7 +20,9 @@ const {
   mockWire,
   mockStories,
   mockGetPageMetadata,
+  mockRecruiting,
 } = vi.hoisted(() => ({
+  mockRecruiting: vi.fn(),
   mockStories: vi.fn(),
   mockPublic: vi.fn(),
   mockPlayer: vi.fn(),
@@ -28,12 +34,15 @@ const {
 vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://redshirtsports.com/",
 }));
-vi.mock("@/lib/portal-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/portal-data")>()),
+vi.mock("@/features/portal/portal-queries", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/portal/portal-queries")
+  >()),
   portalIsPublic: mockPublic,
+  recruitingIsPublic: mockRecruiting,
   getCachedPortalPlayer: mockPlayer,
   getCachedPortalCycles: mockCycles,
-  getCachedPortalWire: mockWire,
+  getPortalWirePage: mockWire,
 }));
 vi.mock("@/components/live-ad-slot", () => ({
   LiveAdSlot: ({
@@ -57,7 +66,6 @@ vi.mock("@redshirt-sports/sanity/queries", () => ({
 vi.mock("@/components/sanity-image", () => ({
   __esModule: true,
   default: ({ alt }: { alt?: string }) => (
-    // biome-ignore lint/performance/noImgElement: a stand-in for the Sanity image
     <img alt={alt ?? ""} aria-hidden={alt === "" ? "true" : undefined} />
   ),
 }));
@@ -97,8 +105,9 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+import { accessibilityIssues } from "@/__tests__/helpers/axe";
 import PlayerPage, { generateMetadata } from "@/app/players/[slugId]/page";
-import { PlayerProfileSkeleton } from "@/components/portal/player-profile";
+import { PlayerProfileSkeleton } from "@/features/portal/components/player-profile";
 
 const params = (slugId: string) => ({ params: Promise.resolve({ slugId }) });
 
@@ -107,7 +116,7 @@ async function content(slugId: string) {
   const suspense = PlayerPage(params(slugId)) as ReactElement<{
     children: ReactElement;
   }>;
-  const child = suspense.props.children as ReactElement<object>;
+  const child = (await suspense.props.children) as ReactElement<object>;
   const Component = child.type as (props: object) => Promise<ReactElement>;
   return Component(child.props);
 }
@@ -187,17 +196,12 @@ describe("player profile page", () => {
     expect(await generateMetadata(params("jalen-brooks-100000"))).toEqual({});
   });
 
-  it("titles and canonicalizes the page; noindex until they commit", async () => {
+  it("titles and canonicalizes the page, open to search", async () => {
     expect(await generateMetadata(params("jalen-brooks-100000"))).toEqual({
       title: "Jalen Brooks College Football Transfer Portal Profile",
       description: expect.stringContaining("committed to Boise State"),
       slug: "/players/jalen-brooks-100000",
-      noIndex: false,
     });
-    mockPlayer.mockResolvedValueOnce(player(playerData({ indexable: false })));
-    expect(await generateMetadata(params("jalen-brooks-100000"))).toMatchObject(
-      { noIndex: true },
-    );
   });
 
   it("shows the header: name, position, facts, and the move", async () => {
@@ -205,16 +209,31 @@ describe("player profile page", () => {
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "Jalen Brooks",
     );
-    expect(screen.getByText("Transfer Portal · Football")).toBeInTheDocument();
-    // The position once, spelled out, then the class.
+    // No kicker over the name: the breadcrumb and move card already say it.
+    expect(screen.queryByText(/Transfer Portal ·/)).toBeNull();
+    // The facts row: short values, spelled out on hover and for screen readers.
+    const facts = container.querySelector("dl")!;
+    expect(facts).toHaveTextContent("Position");
+    expect(within(facts).getByTitle("Quarterback")).toHaveTextContent("QB");
+    expect(within(facts).getByTitle("Redshirt Junior")).toHaveTextContent(
+      "R-Jr",
+    );
+    expect(within(facts).getByText(`6'3" / 215`)).toBeInTheDocument();
+    // Years left, as reported: an (i) by the name says no one checked it.
+    expect(within(facts).getByTitle("2 yrs left")).toHaveTextContent("2 yrs");
+    fireEvent.click(
+      within(facts).getByRole("button", {
+        name: "Where eligibility comes from",
+      }),
+    );
     expect(
-      screen.getByText("Quarterback · Redshirt junior"),
+      await screen.findByText(/Not verified with the NCAA/),
     ).toBeInTheDocument();
-    expect(screen.queryByText("QB")).toBeNull();
+    // No number on file: the cell is left out, not shown as a dash.
+    expect(within(facts).queryByText("Number")).toBeNull();
+    expect(facts).not.toHaveTextContent("—");
     // High school and hometown, as on the tracker row.
     expect(screen.getByText("Sentinel (Missoula, MT)")).toBeInTheDocument();
-    expect(screen.getByText("2026 portal")).toBeInTheDocument();
-    expect(screen.getByText(`6'3" / 215`)).toBeInTheDocument();
     // Only the journey's last stop now: the facts card is gone.
     expect(screen.getAllByText("Sentinel")).toHaveLength(1);
     expect(screen.getByText("New school")).toBeInTheDocument();
@@ -240,13 +259,29 @@ describe("player profile page", () => {
         .textContent!,
     );
     expect(ld["@type"]).toBe("ProfilePage");
-    expect(mockWire).toHaveBeenCalledWith("football", 2026);
+    // Two small tracker pages: the school they left, and their position.
+    expect(mockWire).toHaveBeenCalledWith(
+      "football",
+      2026,
+      "transfer",
+      { school: "montana" },
+      12,
+    );
+    expect(mockWire).toHaveBeenCalledWith(
+      "football",
+      2026,
+      "transfer",
+      { position: ["QB"] },
+      12,
+    );
   });
 
   it("shows journey, offers, and the sidebar, without repeating the move card", async () => {
     const { container } = render(await content("jalen-brooks-100000"));
+    expect(await accessibilityIssues(document.body)).toEqual([]);
     expect(screen.queryByRole("heading", { name: "Portal status" })).toBeNull();
-    expect(screen.queryByText("Eligibility")).toBeNull();
+    // Eligibility is a header fact, not a status card of its own.
+    expect(screen.getAllByText("Eligibility")).toHaveLength(1);
     expect(screen.queryByText("Days in portal")).toBeNull();
     // No level or conference anywhere.
     expect(screen.queryByText("FCS")).toBeNull();
@@ -259,6 +294,11 @@ describe("player profile page", () => {
 
     expect(screen.getByText("1 school reported")).toBeInTheDocument();
     expect(screen.queryByText("Conference")).toBeNull();
+    // One table row per school; nothing folded away.
+    expect(
+      screen.getByRole("heading", { name: "Schools" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Details")).toBeNull();
     expect(container.querySelector("caption")).toHaveTextContent(
       "Schools reported to have offered, contacted, or hosted the player",
     );
@@ -283,7 +323,7 @@ describe("player profile page", () => {
   });
 
   it("folds two empty lists into one card", async () => {
-    mockWire.mockResolvedValue(wireData([]));
+    mockWire.mockResolvedValue(fakeWirePage([]));
     render(await content("jalen-brooks-100000"));
     expect(
       screen.getByRole("heading", { name: "Around the portal" }),
@@ -378,11 +418,64 @@ describe("player profile page", () => {
     expect(screen.getByText("5 schools reported")).toBeInTheDocument();
     // An offer with no school, and one from an earlier cycle.
     expect(screen.getByText("Undisclosed")).toBeInTheDocument();
-    expect(screen.getByText("(2024)")).toBeInTheDocument();
+    expect(screen.getByText("2024 cycle")).toBeInTheDocument();
+  });
+
+  it("shows enrolling without a day: nobody reports one", async () => {
+    const doc = playerDoc({
+      sports: [
+        playerSport({
+          enrollments: [
+            { schoolId: "montana", startYear: 2023, endYear: 2025 },
+            { schoolId: "boise", startYear: 2026 },
+          ],
+          recruitments: [
+            recruitment({
+              status: "enrolled",
+              statusAt: "2026-01-05T17:00:00.000Z",
+              events: [
+                {
+                  id: 1,
+                  type: "entered",
+                  occurredAt: "2026-01-02T17:00:00.000Z",
+                  superseded: false,
+                },
+                {
+                  id: 2,
+                  type: "signed",
+                  occurredAt: "2026-01-05T17:00:00.000Z",
+                  schoolId: "boise",
+                  superseded: false,
+                },
+                {
+                  id: 3,
+                  type: "enrolled",
+                  occurredAt: "2026-01-05T17:00:00.000Z",
+                  schoolId: "boise",
+                  superseded: false,
+                },
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+    mockPlayer.mockResolvedValue(player(playerData({ doc })));
+    render(await content("jalen-brooks-100000"));
+    expect(
+      screen.getByText("Enrolled for the 2026 season"),
+    ).toBeInTheDocument();
+    const moveLine = (label: string) =>
+      screen
+        .getAllByText(label)
+        .map((node) => node.closest("li"))
+        .find(Boolean)!;
+    expect(moveLine("Signed")).toHaveTextContent("Jan 5, 2026");
+    expect(moveLine("Enrolled").textContent).toBe("Enrolled");
   });
 
   it("handles a player with little on record", async () => {
-    mockWire.mockResolvedValue(wireData([]));
+    mockWire.mockResolvedValue(fakeWirePage([]));
     mockPlayer.mockResolvedValueOnce(
       player(
         playerData({
@@ -493,7 +586,8 @@ describe("player profile page", () => {
     );
     const odd = render(await content("jalen-brooks-100000"));
     // A code we can't spell out shows as the code.
-    expect(screen.getByText("ZZ · Redshirt junior")).toBeInTheDocument();
+    expect(odd.container.querySelector("dl")).toHaveTextContent("ZZ");
+    expect(within(odd.container).queryByTitle("ZZ")).toBeNull();
     expect(screen.getByText("Committed to Idaho")).toHaveClass("line-through");
     // Said in words too: strikethrough isn't announced.
     expect(screen.getByText("Dropped")).toBeInTheDocument();
@@ -519,8 +613,11 @@ describe("player profile page", () => {
       within(unknown.container).getByText("Undisclosed"),
     ).toBeInTheDocument();
     expect(
-      within(unknown.container).getByText("Redshirt junior"),
+      within(unknown.container).getByTitle("Redshirt Junior"),
     ).toBeInTheDocument();
+    expect(unknown.container.querySelector("dl")).not.toHaveTextContent(
+      "Position",
+    );
     unknown.unmount();
 
     // Enrolled with no schools on record: no journey stops at all.
@@ -540,17 +637,20 @@ describe("player profile page", () => {
       ),
     );
     const enrolled = render(await content("jalen-brooks-100000"));
-    expect(screen.getByText("Enrolled Jan 5, 2026")).toBeInTheDocument();
+    // Enrolling has no reported day: the season they joined for.
+    expect(
+      screen.getByText("Enrolled for the 2026 season"),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Journey" })).toBeNull();
     enrolled.unmount();
 
     // The tracker has no wire for the cycle: no sidebar lists.
-    mockWire.mockResolvedValueOnce(null);
+    mockWire.mockResolvedValueOnce(null).mockResolvedValueOnce(null);
     const nowire = render(await content("jalen-brooks-100000"));
     expect(nowire.container.querySelector("aside h2")).toBeNull();
   });
 
-  it("marks the headshot with the logo of the school they're headed to", async () => {
+  it("badges the headshot with the logo of the school they're headed to", async () => {
     const data = playerData();
     const logo = {
       asset: { _ref: "image-abc-200x200-svg", _type: "reference" },
@@ -560,14 +660,16 @@ describe("player profile page", () => {
       boise: { ...data.schools.boise!, image: logo },
     };
     mockPlayer.mockResolvedValueOnce(player(data));
-    const { container } = render(await content("jalen-brooks-100000"));
-    const watermark = container.querySelector(
-      'img[aria-hidden="true"][alt=""]',
-    );
-    expect(watermark).not.toBeNull();
+    render(await content("jalen-brooks-100000"));
+    // The committed school, named beside the hometown and badged on the photo.
+    const band = screen.getByRole("heading", { level: 1 }).parentElement!;
+    expect(band).toHaveTextContent("Boise State University");
+    expect(
+      band.parentElement!.querySelector('[title="Boise State University"]'),
+    ).not.toBeNull();
   });
 
-  it("lists visits and contact with the offers, and links each fact's story", async () => {
+  it("lists visits and contact with the offers", async () => {
     const doc = playerDoc({
       sports: [
         playerSport({
@@ -579,7 +681,6 @@ describe("player profile page", () => {
                   type: "entered",
                   occurredAt: "2026-01-02T17:00:00.000Z",
                   superseded: false,
-                  storySlug: "qb-enters-portal",
                 },
                 {
                   id: 2,
@@ -587,7 +688,6 @@ describe("player profile page", () => {
                   occurredAt: "2026-01-05T17:00:00.000Z",
                   schoolId: "boise",
                   superseded: false,
-                  storySlug: "why-boise",
                 },
               ],
               interest: [
@@ -596,7 +696,6 @@ describe("player profile page", () => {
                   type: "visited",
                   occurredAt: "2026-01-04T17:00:00.000Z",
                   schoolName: "Idaho",
-                  storySlug: "qb-visits-idaho",
                 },
                 {
                   eventId: 6,
@@ -614,7 +713,6 @@ describe("player profile page", () => {
                   eventId: 8,
                   type: "contacted",
                   occurredAt: "2026-01-03T17:00:00.000Z",
-                  storySlug: "mystery-school-calls",
                 },
               ],
             }),
@@ -626,31 +724,162 @@ describe("player profile page", () => {
     render(await content("jalen-brooks-100000"));
 
     expect(
-      screen.getByRole("heading", { name: "Offers & reported interest" }),
+      screen.getByRole("heading", { name: "Schools" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("5 schools reported")).toBeInTheDocument();
-    expect(screen.getByText("1 visited")).toBeInTheDocument();
-    expect(screen.getByText("2 visits scheduled")).toBeInTheDocument();
+    expect(
+      screen.getByText("5 schools reported · 1 visited · 2 visits scheduled"),
+    ).toBeInTheDocument();
+    // Committed first, then visited, a visit on the calendar, then contact.
     const table = screen.getByRole("table");
-    expect(within(table).getByText("Visited")).toBeInTheDocument();
-    expect(within(table).getAllByText("Visit scheduled")).toHaveLength(2);
-    expect(within(table).getByText("Reported contact")).toBeInTheDocument();
+    const schools = within(table)
+      .getAllByRole("rowheader")
+      .map((cell) => cell.textContent);
+    expect(schools[0]).toMatch(/Boise State University/);
+    expect(schools[1]).toMatch(/Idaho/);
+    // The committed row is marked, not just its pill.
+    expect(within(table).getAllByRole("row")[1]!.className).toContain(
+      "bg-primary/5",
+    );
+    // The pill shows in its column on wider screens and under the name on
+    // phones: two copies, one hidden by CSS at each width.
+    expect(within(table).getAllByText("Visited")).toHaveLength(2);
+    expect(within(table).getAllByText("Visit scheduled")).toHaveLength(4);
+    expect(within(table).getAllByText("Reported contact")).toHaveLength(2);
     // The committed school's other facts are its detail.
     expect(within(table).getByText("Offered Jan 3")).toBeInTheDocument();
 
-    // Every fact with a story links to it, and says which fact.
-    const story = (name: RegExp) =>
-      screen.getByRole("link", { name }).getAttribute("href");
-    expect(story(/Story: Committed Jan 5, 2026/)).toBe("/why-boise");
-    expect(story(/Story: Entered portal/)).toBe("/qb-enters-portal");
-    expect(story(/Story: Idaho, Visited/)).toBe("/qb-visits-idaho");
-    expect(story(/Story: Boise State University, Committed/)).toBe(
-      "/why-boise",
+    // Moves don't link articles: those are the Stories section, from Studio tags.
+    expect(screen.queryByRole("link", { name: /^Story/ })).toBeNull();
+  });
+
+  it("names who recruited them, most recent first, only when reported", async () => {
+    const doc = playerDoc({
+      sports: [
+        playerSport({
+          recruitments: [
+            recruitment({
+              status: "entered",
+              offers: [
+                {
+                  eventId: 50,
+                  occurredAt: "2026-01-03T17:00:00.000Z",
+                  schoolName: "Idaho",
+                  recruiterName: "Pat Lane",
+                },
+                {
+                  eventId: 51,
+                  occurredAt: "2026-01-03T17:00:00.000Z",
+                  schoolName: "Weber State",
+                },
+              ],
+              interest: [
+                {
+                  eventId: 52,
+                  type: "visited",
+                  occurredAt: "2026-01-06T17:00:00.000Z",
+                  schoolName: "Idaho",
+                  recruiterName: "Sam Ortiz",
+                },
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+    mockPlayer.mockResolvedValue(player(playerData({ doc })));
+    render(await content("jalen-brooks-100000"));
+    const [idaho, weber] = within(screen.getByRole("table")).getAllByRole(
+      "rowheader",
     );
-    expect(story(/Story: Committed$/)).toBe("/why-boise");
-    expect(story(/Story: Undisclosed, Reported contact/)).toBe(
-      "/mystery-school-calls",
-    );
+    expect(idaho).toHaveTextContent("Recruited by Sam Ortiz");
+    expect(idaho).not.toHaveTextContent("Pat Lane");
+    // No recruiter reported: no line, and never a dash.
+    expect(weber).not.toHaveTextContent("Recruited by");
+    expect(weber).not.toHaveTextContent("—");
+  });
+
+  it("shows the top ten schools and links to every school and visit", async () => {
+    const offers = Array.from({ length: 11 }, (_, index) => ({
+      eventId: 60 + index,
+      occurredAt: "2026-01-03T17:00:00.000Z",
+      schoolName: `College ${index + 1}`,
+    }));
+    const doc = playerDoc({
+      sports: [
+        playerSport({
+          recruitments: [
+            recruitment({
+              status: "entered",
+              offers,
+              interest: [
+                {
+                  eventId: 80,
+                  type: "visited",
+                  occurredAt: "2026-01-04T17:00:00.000Z",
+                  schoolName: "College 1",
+                  visitType: "official",
+                },
+                {
+                  eventId: 81,
+                  type: "visit_scheduled",
+                  occurredAt: "2026-01-09T17:00:00.000Z",
+                  schoolName: "College 2",
+                  visitType: "unofficial",
+                },
+                {
+                  eventId: 82,
+                  type: "coach_visit",
+                  occurredAt: "2026-01-06T17:00:00.000Z",
+                  schoolName: "College 3",
+                  recruiterName: "Pat Lane",
+                },
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+    mockPlayer.mockResolvedValue(player(playerData({ doc })));
+    render(await content("jalen-brooks-100000"));
+    const table = screen.getByRole("table");
+    expect(within(table).getAllByRole("rowheader")).toHaveLength(10);
+    expect(
+      screen.getByRole("link", { name: /All 11 schools/ }),
+    ).toHaveAttribute("href", "/players/jalen-brooks-100000/schools");
+    expect(
+      screen.getByRole("link", { name: /3 visits · 1 official/ }),
+    ).toHaveAttribute("href", "/players/jalen-brooks-100000/visits");
+    // Visit types read in the school's details, and a coach visit is a status.
+    const [first, second] = within(table).getAllByRole("rowheader");
+    expect(first).toHaveTextContent("Official visit");
+    expect(first).toHaveTextContent("Offered Jan 3");
+    expect(second).toHaveTextContent("Unofficial visit scheduled");
+    expect(within(table).getAllByText("Coach visit")).toHaveLength(2);
+  });
+
+  it("links to one visit in the singular, without an official count", async () => {
+    const doc = playerDoc({
+      sports: [
+        playerSport({
+          recruitments: [
+            recruitment({
+              interest: [
+                {
+                  eventId: 90,
+                  type: "visited",
+                  occurredAt: "2026-01-04T17:00:00.000Z",
+                  schoolName: "Idaho",
+                },
+              ],
+            }),
+          ],
+        }),
+      ],
+    });
+    mockPlayer.mockResolvedValue(player(playerData({ doc })));
+    render(await content("jalen-brooks-100000"));
+    expect(screen.getByRole("link", { name: "1 visit" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /All \d+ schools/ })).toBeNull();
   });
 
   it("says one visit scheduled in the singular", async () => {
@@ -676,8 +905,133 @@ describe("player profile page", () => {
     });
     mockPlayer.mockResolvedValue(player(playerData({ doc })));
     render(await content("jalen-brooks-100000"));
-    expect(screen.getByText("1 school reported")).toBeInTheDocument();
-    expect(screen.getByText("1 visit scheduled")).toBeInTheDocument();
+    expect(
+      screen.getByText("1 school reported · 1 visit scheduled"),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the number and links out to film, four before Show all", async () => {
+    const film = (id: number, postedOn?: string) => ({
+      id,
+      url: `https://www.hudl.com/video/3/${id}/abc`,
+      site: "hudl" as const,
+      title: `Highlights ${id}`,
+      kind: "highlights" as const,
+      ...(postedOn ? { postedOn } : {}),
+    });
+    const doc = playerDoc({
+      sports: [
+        playerSport({
+          jerseyNumber: 7,
+          film: [
+            film(5, "2026-11-17"),
+            film(4, "2026-10-01"),
+            film(3),
+            film(2),
+            film(1),
+          ],
+        }),
+      ],
+    });
+    mockPlayer.mockResolvedValue(player(playerData({ doc })));
+    const { container } = render(await content("jalen-brooks-100000"));
+
+    const facts = container.querySelector("dl")!;
+    expect(within(facts).getByText("Number")).toBeInTheDocument();
+    expect(within(facts).getByText("#7")).toBeInTheDocument();
+
+    const section = screen
+      .getByRole("heading", { name: "Film" })
+      .closest("section")!;
+    expect(section).toHaveTextContent("5 links · opens off-site");
+    const first = within(section).getByRole("link", { name: /Highlights 5/ });
+    expect(first).toHaveAttribute("href", "https://www.hudl.com/video/3/5/abc");
+    expect(first).toHaveAttribute("target", "_blank");
+    expect(first).toHaveAttribute("rel", "noopener noreferrer nofollow");
+    // A calendar date, not shifted a day by the New York time zone.
+    expect(first).toHaveTextContent("Hudl · Highlights · Nov 17, 2026");
+    expect(first).toHaveTextContent("(opens Hudl)");
+    expect(within(section).getByText("All 5 film links")).toBeInTheDocument();
+    expect(
+      within(section).getByRole("link", { name: /Suggest more film/ }),
+    ).toHaveAttribute("href", "/players/jalen-brooks-100000/film");
+    expect(screen.queryByText(/Have film of/)).toBeNull();
+    // Nothing embedded.
+    expect(container.querySelector("iframe")).toBeNull();
+    // Schools come before film, film before the journey.
+    const headings = screen
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent);
+    expect(headings.indexOf("Schools")).toBeLessThan(headings.indexOf("Film"));
+    expect(headings.indexOf("Film")).toBeLessThan(headings.indexOf("Journey"));
+  });
+
+  it("lists ten schools, linking to the rest; one film link, no fold", async () => {
+    const offers = Array.from({ length: 11 }, (_, index) => ({
+      eventId: 40 + index,
+      occurredAt: "2026-01-03T17:00:00.000Z",
+      schoolName: `College ${index + 1}`,
+    }));
+    const doc = playerDoc({
+      sports: [
+        playerSport({
+          film: [
+            {
+              id: 1,
+              url: "https://youtu.be/abc",
+              site: "youtube",
+              title: "Junior season",
+              kind: "game",
+            },
+          ],
+          recruitments: [recruitment({ status: "entered", offers })],
+        }),
+      ],
+    });
+    mockPlayer.mockResolvedValue(player(playerData({ doc })));
+    render(await content("jalen-brooks-100000"));
+    expect(
+      within(screen.getByRole("table")).getAllByRole("rowheader"),
+    ).toHaveLength(10);
+    // Offers only: every school is a link away, and there's no visits link.
+    expect(
+      screen.getByRole("link", { name: /All 11 schools/ }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /visit/ })).toBeNull();
+    const section = screen
+      .getByRole("heading", { name: "Film" })
+      .closest("section")!;
+    expect(section).toHaveTextContent("1 link · opens off-site");
+    // No posting date: just the site and kind.
+    expect(
+      within(section).getByRole("link", { name: /Junior season/ }),
+    ).toHaveTextContent("YouTube · Full game");
+    expect(within(section).queryByText(/film links/)).toBeNull();
+  });
+
+  it("has no Film section without film", async () => {
+    render(await content("jalen-brooks-100000"));
+    expect(screen.queryByRole("heading", { name: "Film" })).toBeNull();
+    // One quiet line asks for some instead.
+    expect(
+      screen.getByRole("link", { name: "Suggest a link" }),
+    ).toHaveAttribute("href", "/players/jalen-brooks-100000/film");
+    expect(screen.getByText(/Have film of Jalen Brooks\?/)).toBeInTheDocument();
+  });
+
+  it("also finds stories tagged with players merged into this one", async () => {
+    mockPlayer.mockResolvedValue(
+      player(playerData({ mergedIds: [100003, 100009] })),
+    );
+    mockStories.mockResolvedValue({ data: [] });
+    await content("jalen-brooks-100000");
+    expect(mockStories).toHaveBeenCalledWith(
+      expect.objectContaining({
+        params: {
+          keys: ["redshirt:100000", "redshirt:100003", "redshirt:100009"],
+        },
+      }),
+    );
   });
 
   it("shows the stories that tag the player", async () => {
@@ -704,7 +1058,7 @@ describe("player profile page", () => {
     render(await content("jalen-brooks-100000"));
     expect(mockStories).toHaveBeenCalledWith({
       query: "PLAYER_STORIES",
-      params: { ref: "redshirt:100000|" },
+      params: { keys: ["redshirt:100000"] },
       perspective: "published",
       stega: false,
     });
@@ -733,5 +1087,243 @@ describe("player profile page", () => {
   it("renders the skeleton", () => {
     const { container } = render(<PlayerProfileSkeleton />);
     expect(container.querySelector("[aria-busy]")).not.toBeNull();
+  });
+
+  describe("a high school recruit", () => {
+    const recruitDoc = (
+      overrides: Partial<Parameters<typeof recruitment>[0]> = {},
+    ) =>
+      playerDoc({
+        hsGradYear: 2027,
+        sports: [
+          playerSport({
+            enrollments: [],
+            recruitments: [
+              recruitment({
+                kind: "high_school",
+                cycleYear: 2027,
+                status: "entered",
+                classAtEntry: undefined,
+                origin: {},
+                destination: undefined,
+                events: [
+                  {
+                    id: 1,
+                    type: "entered",
+                    occurredAt: "2026-09-01T17:00:00.000Z",
+                    superseded: false,
+                  },
+                  {
+                    id: 2,
+                    type: "committed",
+                    occurredAt: "2026-10-01T17:00:00.000Z",
+                    schoolName: "Idaho",
+                    superseded: true,
+                  },
+                  {
+                    id: 3,
+                    type: "decommitted",
+                    occurredAt: "2026-11-01T17:00:00.000Z",
+                    schoolName: "Idaho",
+                    superseded: false,
+                  },
+                ],
+                ...overrides,
+              }),
+            ],
+          }),
+        ],
+      });
+
+    beforeEach(() => mockRecruiting.mockReturnValue(true));
+
+    it("reads as recruiting, not the transfer portal", async () => {
+      mockPlayer.mockResolvedValue(player(playerData({ doc: recruitDoc() })));
+      const { container } = render(await content("jalen-brooks-100000"));
+      // The trail is just the recruiting tracker: a recruit isn't in college yet.
+      expect(
+        screen.getByRole("navigation", { name: "Breadcrumb" }),
+      ).toHaveTextContent(/^RecruitingJalen Brooks$/);
+      // The class, as a year, spelled out on hover.
+      const facts = container.querySelector("dl")!;
+      expect(within(facts).getByTitle("Class of 2027")).toHaveTextContent(
+        "2027",
+      );
+      // The move card goes from their high school, not a college.
+      expect(screen.getByText("High school")).toBeInTheDocument();
+      expect(screen.getByText("College")).toBeInTheDocument();
+      expect(screen.getAllByText("Sentinel").length).toBeGreaterThan(0);
+      // "Entered" is the portal's word: a recruit is uncommitted, on the card,
+      // the journey, and the other recruits in the sidebar.
+      expect(screen.getAllByText("Uncommitted")).toHaveLength(3);
+      expect(screen.queryByText("Entered")).toBeNull();
+      expect(
+        screen.getByText("Recruiting since Jan 2, 2026"),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/transfer/i)).toBeNull();
+      // Their dropped commitment sits at the high school; nothing says "portal".
+      expect(screen.getByText("Committed to Idaho")).toHaveClass(
+        "line-through",
+      );
+      expect(screen.getByText("Decommitted from Idaho")).toBeInTheDocument();
+      expect(screen.queryByText(/portal/i)).toBeNull();
+      // The breadcrumb and sidebar point at the recruiting tracker, not the portal's.
+      const crumbs = screen.getByRole("navigation", { name: "Breadcrumb" });
+      expect(within(crumbs).queryByText("Transfer Portal")).toBeNull();
+      expect(
+        within(crumbs).getByRole("link", { name: "Recruiting" }),
+      ).toHaveAttribute("href", "/college/football/recruiting");
+      // A recruit has no school they're leaving: only the position list.
+      expect(mockWire).toHaveBeenCalledExactlyOnceWith(
+        "football",
+        2027,
+        "high_school",
+        { position: ["QB"] },
+        12,
+      );
+      expect(mockCycles).toHaveBeenCalledWith("football", "high_school");
+      expect(
+        screen.getByRole("heading", { name: "More quarterbacks in the class" }),
+      ).toBeInTheDocument();
+      // No "same school" list: a recruit's class isn't a school.
+      expect(screen.queryByRole("heading", { name: /moves$/ })).toBeNull();
+      // Another recruit reads high school → uncommitted, and links to the
+      // tracker filtered to the position.
+      const bo = screen.getByRole("link", { name: /Bo Cole/ });
+      expect(bo).toHaveTextContent("QB · High school → uncommitted");
+      expect(
+        screen.getByRole("link", { name: /Full recruiting tracker/ }),
+      ).toHaveAttribute("href", "/college/football/recruiting/2027?pos=QB");
+    });
+
+    it("names an unknown high school plainly, and says when they stopped being recruited", async () => {
+      mockPlayer.mockResolvedValue(
+        player(
+          playerData({
+            doc: {
+              ...recruitDoc({
+                status: "withdrawn",
+                events: [
+                  {
+                    id: 1,
+                    type: "entered",
+                    occurredAt: "2026-09-01T17:00:00.000Z",
+                    superseded: false,
+                  },
+                  {
+                    id: 4,
+                    type: "withdrew",
+                    occurredAt: "2026-11-02T17:00:00.000Z",
+                    superseded: false,
+                  },
+                ],
+              }),
+              highSchoolName: undefined,
+            },
+          }),
+        ),
+      );
+      render(await content("jalen-brooks-100000"));
+      // No high school on file: the card still says where they're coming from.
+      expect(screen.getAllByText("High school")).toHaveLength(2);
+      expect(screen.getByText("Undecided")).toBeInTheDocument();
+      expect(screen.queryByText(/portal/i)).toBeNull();
+    });
+
+    it("says when a recruit stopped being recruited, at their high school", async () => {
+      mockPlayer.mockResolvedValue(
+        player(
+          playerData({
+            doc: recruitDoc({
+              status: "withdrawn",
+              events: [
+                {
+                  id: 1,
+                  type: "entered",
+                  occurredAt: "2026-09-01T17:00:00.000Z",
+                  superseded: false,
+                },
+                {
+                  id: 4,
+                  type: "withdrew",
+                  occurredAt: "2026-11-02T17:00:00.000Z",
+                  superseded: false,
+                },
+              ],
+            }),
+          }),
+        ),
+      );
+      render(await content("jalen-brooks-100000"));
+      expect(screen.getByText("Stopped being recruited")).toBeInTheDocument();
+    });
+
+    it("titles and describes the page as a recruiting profile", async () => {
+      mockPlayer.mockResolvedValue(player(playerData({ doc: recruitDoc() })));
+      expect(
+        await generateMetadata(params("jalen-brooks-100000")),
+      ).toMatchObject({
+        title: "Jalen Brooks College Football Recruiting Profile",
+        description:
+          "Jalen Brooks, a QB from Sentinel (Missoula, MT), is an uncommitted class of 2027 recruit. Offers, visits, and recruiting history.",
+      });
+      mockPlayer.mockResolvedValue(
+        player(
+          playerData({
+            doc: recruitDoc({
+              status: "committed",
+              destination: { schoolId: "boise" },
+            }),
+          }),
+        ),
+      );
+      expect(
+        await generateMetadata(params("jalen-brooks-100000")),
+      ).toMatchObject({
+        description: expect.stringContaining(
+          "committed to Boise State University in the class of 2027",
+        ),
+      });
+      render(await content("jalen-brooks-100000"));
+      expect(screen.getByText("Committed Jan 5, 2026")).toBeInTheDocument();
+      expect(
+        screen.getAllByText("Boise State University").length,
+      ).toBeGreaterThan(0);
+    });
+
+    it("is hidden while recruiting isn't public, keeping a mixed player's transfers", async () => {
+      mockRecruiting.mockReturnValue(false);
+      mockPlayer.mockResolvedValue(player(playerData({ doc: recruitDoc() })));
+      await expect(content("jalen-brooks-100000")).rejects.toThrow(
+        "NEXT_NOT_FOUND",
+      );
+      expect(await generateMetadata(params("jalen-brooks-100000"))).toEqual({});
+
+      // Recruited out of high school, then into the portal: only the transfer shows.
+      const mixed = playerDoc({
+        sports: [
+          playerSport({
+            recruitments: [
+              recruitment(),
+              recruitment({
+                id: 9,
+                kind: "high_school",
+                cycleYear: 2023,
+                status: "enrolled",
+                origin: {},
+              }),
+            ],
+          }),
+        ],
+      });
+      mockPlayer.mockResolvedValue(player(playerData({ doc: mixed })));
+      render(await content("jalen-brooks-100000"));
+      expect(
+        within(
+          screen.getByRole("navigation", { name: "Breadcrumb" }),
+        ).getByRole("link", { name: "Transfer Portal" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Class of 2023/)).toBeNull();
+    });
   });
 });

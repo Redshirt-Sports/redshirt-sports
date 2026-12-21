@@ -1,4 +1,4 @@
-import { CONFIRM_MESSAGES, confirmState } from "@/lib/newsletter/signup";
+import { CONFIRM_MESSAGES, confirmState } from "@/features/newsletter/signup";
 
 describe("confirmState", () => {
   it("maps each confirm outcome to its message", () => {

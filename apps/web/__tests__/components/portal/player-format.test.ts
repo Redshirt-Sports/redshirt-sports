@@ -1,4 +1,10 @@
 import {
+  playerData,
+  playerDoc,
+  playerSport,
+  recruitment,
+} from "@/__tests__/helpers/portal-player";
+import {
   currentEnrollment,
   enrollmentYears,
   eventText,
@@ -7,13 +13,7 @@ import {
   playerPageDescription,
   playerPageTitle,
   sportsByActivity,
-} from "@/components/portal/player-format";
-import {
-  playerData,
-  playerDoc,
-  playerSport,
-  recruitment,
-} from "../../helpers/portal-player";
+} from "@/features/portal/components/player-format";
 
 vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://redshirtsports.com/",
@@ -87,38 +87,7 @@ describe("portal history wording", () => {
       status: "committed",
       statusLine: "Committed Jan 5, 2026",
       details: ["Entered Jan 2, 2026", "Undergraduate transfer"],
-      storySlug: null,
     });
-    // The story on the move that put them where they stand.
-    expect(
-      move({
-        events: [
-          {
-            id: 1,
-            type: "entered",
-            occurredAt: "2026-01-02T17:00:00.000Z",
-            superseded: false,
-            storySlug: "qb-enters-portal",
-          },
-          {
-            id: 2,
-            type: "committed",
-            occurredAt: "2026-01-03T17:00:00.000Z",
-            schoolId: "idaho",
-            superseded: true,
-            storySlug: "dropped-commitment",
-          },
-          {
-            id: 3,
-            type: "committed",
-            occurredAt: "2026-01-05T17:00:00.000Z",
-            schoolId: "boise",
-            superseded: false,
-            storySlug: "why-boise",
-          },
-        ],
-      }).storySlug,
-    ).toBe("why-boise");
     expect(move({ status: "entered" })).toMatchObject({
       labels: ["Previous school", "Next school"],
       to: { kind: "undecided" },
@@ -127,6 +96,15 @@ describe("portal history wording", () => {
       details: ["Undergraduate transfer"],
     });
     expect(move({ isGradTransfer: true }).details[1]).toBe("Graduate transfer");
+    // A recruit with no entry date on record: the status date stands in.
+    expect(
+      move({
+        kind: "high_school",
+        status: "entered",
+        statusAt: "2026-03-01T17:00:00.000Z",
+        enteredAt: undefined,
+      }).statusLine,
+    ).toBe("Recruiting since Mar 1, 2026");
     // Committed with no school on record still reads as undecided.
     expect(move({ destination: undefined }).to).toEqual({ kind: "undecided" });
     expect(move({ status: "withdrawn" })).toMatchObject({
@@ -172,6 +150,9 @@ describe("player SEO", () => {
       );
     expect(with_({ status: "entered" })).toBe(
       "Jalen Brooks, entered the 2026 transfer portal from Montana. Full portal history, offers, and college career.",
+    );
+    expect(with_({ status: "announced" })).toContain(
+      "announced they'll enter the 2026 transfer portal from Montana",
     );
     expect(with_({ status: "withdrawn" })).toContain(
       "withdrew from the 2026 transfer portal and returned to Montana",

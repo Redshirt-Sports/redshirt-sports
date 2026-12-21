@@ -78,6 +78,7 @@ export function bracketStats(): BracketTeamStatsSet {
   });
   return {
     asOf: { pollWeek: 8, ratingsWeek: 8, ratingsPoolSize: 128 },
+    coverage: { level: "FCS", games: true },
     teams: {
       "school-1": {
         schoolId: "school-1",

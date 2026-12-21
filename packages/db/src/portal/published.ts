@@ -1,11 +1,17 @@
 import { z } from "zod";
 
 import {
+  FILM_KINDS,
+  FILM_SITES,
   PLAYER_CLASS_CODES,
   RECRUITMENT_EVENT_TYPES,
   RECRUITMENT_KINDS,
   RECRUITMENT_STATUSES,
+  VISIT_TYPES,
 } from "./constants";
+
+const publishedStatus = z.enum(RECRUITMENT_STATUSES);
+const publishedEventType = z.enum(RECRUITMENT_EVENT_TYPES);
 
 /**
  * The shape of what the push writes to `published_players.doc` and
@@ -21,51 +27,50 @@ import {
 
 const isoDate = z.string().min(1);
 
-export const publishedSchoolSchema = z.object({
+const publishedSchoolSchema = z.object({
   schoolId: z.string().optional(),
   schoolName: z.string().optional(),
 });
 
-export const publishedPlacementSchema = publishedSchoolSchema.extend({
+const publishedPlacementSchema = publishedSchoolSchema.extend({
   divisionId: z.string().optional(),
   /** FBS, FCS, Mid-Major, Power Conferences. Absent where the level has none. */
   subdivisionId: z.string().optional(),
   conferenceId: z.string().optional(),
 });
 
-/** The slug of the Redshirt article a move came from, when one is attached. */
-const storySlug = z.string().optional();
-
-export const publishedEventSchema = publishedSchoolSchema.extend({
+const publishedEventSchema = publishedSchoolSchema.extend({
   id: z.number(),
-  type: z.enum(RECRUITMENT_EVENT_TYPES),
+  type: publishedEventType,
   occurredAt: isoDate,
   /** A commitment the player later dropped. */
   superseded: z.boolean(),
-  storySlug,
 });
 
-export const publishedOfferSchema = publishedSchoolSchema.extend({
+const publishedOfferSchema = publishedSchoolSchema.extend({
   eventId: z.number(),
   occurredAt: isoDate,
-  storySlug,
+  /** The coach who recruited them, when reported. */
+  recruiterName: z.string().optional(),
 });
 
 /** Reported contact or a visit: interest that isn't an offer. */
-export const publishedInterestSchema = publishedSchoolSchema.extend({
+const publishedInterestSchema = publishedSchoolSchema.extend({
   eventId: z.number(),
-  type: z.enum(["contacted", "visit_scheduled", "visited"]),
+  type: z.enum(["contacted", "visit_scheduled", "visited", "coach_visit"]),
   occurredAt: isoDate,
-  storySlug,
+  recruiterName: z.string().optional(),
+  visitType: z.enum(VISIT_TYPES).optional(),
 });
 
-export const publishedRecruitmentSchema = z.object({
+const publishedRecruitmentSchema = z.object({
   id: z.number(),
   kind: z.enum(RECRUITMENT_KINDS),
   cycleYear: z.number(),
-  status: z.enum(RECRUITMENT_STATUSES),
+  status: publishedStatus,
   statusAt: isoDate,
-  enteredAt: isoDate,
+  /** Absent while the player has only announced they'll enter. */
+  enteredAt: isoDate.optional(),
   closedAt: isoDate.optional(),
   classAtEntry: z.enum(PLAYER_CLASS_CODES).optional(),
   eligibilityYears: z.number().optional(),
@@ -79,17 +84,32 @@ export const publishedRecruitmentSchema = z.object({
   interest: z.array(publishedInterestSchema).optional(),
 });
 
-export const publishedEnrollmentSchema = publishedSchoolSchema.extend({
+const publishedEnrollmentSchema = publishedSchoolSchema.extend({
   startYear: z.number(),
   endYear: z.number().optional(),
 });
 
-export const publishedPlayerSportSchema = z.object({
+/** A link to film on another site. We never host or embed it. */
+const publishedFilmSchema = z.object({
+  id: z.number(),
+  url: z.string().url(),
+  site: z.enum(FILM_SITES),
+  title: z.string(),
+  kind: z.enum(FILM_KINDS),
+  /** YYYY-MM-DD. */
+  postedOn: z.string().optional(),
+});
+export type PublishedFilm = z.infer<typeof publishedFilmSchema>;
+
+const publishedPlayerSportSchema = z.object({
   sportId: z.string(),
   sportSlug: z.string(),
   position: z.string().optional(),
   heightIn: z.number().optional(),
   weightLb: z.number().optional(),
+  jerseyNumber: z.number().optional(),
+  /** Newest first. Absent on docs published before film existed. */
+  film: z.array(publishedFilmSchema).optional(),
   /** Oldest first; the one without `endYear` is the current school. */
   enrollments: z.array(publishedEnrollmentSchema),
   /** Newest first. */
@@ -106,6 +126,9 @@ export const publishedPlayerDocSchema = z.object({
   hometownCity: z.string().optional(),
   hometownState: z.string().optional(),
   highSchoolName: z.string().optional(),
+  /** Where the high school is, which isn't always the hometown. */
+  highSchoolCity: z.string().optional(),
+  highSchoolState: z.string().optional(),
   hsGradYear: z.number().optional(),
   sports: z.array(publishedPlayerSportSchema),
 });
@@ -119,7 +142,7 @@ export const publishedRedirectDocSchema = z.object({
 export const publishedWireRowSchema = publishedSchoolSchema.extend({
   v: z.literal(1),
   eventId: z.number(),
-  type: z.enum(RECRUITMENT_EVENT_TYPES),
+  type: publishedEventType,
   occurredAt: isoDate,
   superseded: z.boolean(),
   playerId: z.number(),
@@ -128,16 +151,20 @@ export const publishedWireRowSchema = publishedSchoolSchema.extend({
   lastName: z.string(),
   suffix: z.string().optional(),
   highSchoolName: z.string().optional(),
+  highSchoolCity: z.string().optional(),
+  highSchoolState: z.string().optional(),
   hometownCity: z.string().optional(),
   hometownState: z.string().optional(),
   position: z.string().optional(),
   heightIn: z.number().optional(),
   weightLb: z.number().optional(),
   classAtEntry: z.enum(PLAYER_CLASS_CODES).optional(),
+  /** Years of eligibility left, as reported; not verified. */
+  eligibilityYears: z.number().optional(),
   isGradTransfer: z.boolean(),
   recruitmentId: z.number(),
   /** Where the recruitment stands now, for the one-row-per-player view. */
-  status: z.enum(RECRUITMENT_STATUSES),
+  status: publishedStatus,
   origin: publishedPlacementSchema,
   /** Schools before the one they're leaving, oldest first. */
   path: z.array(publishedSchoolSchema).optional(),
@@ -145,6 +172,5 @@ export const publishedWireRowSchema = publishedSchoolSchema.extend({
 });
 
 export type PublishedPlayerDoc = z.infer<typeof publishedPlayerDocSchema>;
-export type PublishedRedirectDoc = z.infer<typeof publishedRedirectDocSchema>;
 export type PublishedWireRow = z.infer<typeof publishedWireRowSchema>;
 export type PublishedRecruitment = z.infer<typeof publishedRecruitmentSchema>;

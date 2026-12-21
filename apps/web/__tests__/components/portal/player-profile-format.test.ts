@@ -1,3 +1,12 @@
+import type { PortalWireData } from "@redshirt-sports/db/portal";
+
+import {
+  playerData,
+  playerDoc,
+  playerSport,
+  recruitment,
+} from "@/__tests__/helpers/portal-player";
+import { wireData, wireRow } from "@/__tests__/helpers/portal-wire";
 import {
   formatSchoolCount,
   highSchoolStop,
@@ -6,16 +15,12 @@ import {
   positionPlural,
   profileInterest,
   sideLists,
-} from "@/components/portal/player-format";
-import {
-  playerData,
-  playerDoc,
-  playerSport,
-  recruitment,
-} from "../../helpers/portal-player";
-import { wireData, wireRow } from "../../helpers/portal-wire";
+} from "@/features/portal/components/player-format";
 
 const data = playerData();
+
+/** The same tracker page behind both sidebar lists. */
+const both = (wire: PortalWireData) => ({ school: wire, position: wire });
 
 describe("profile words", () => {
   it("names positions and counts", () => {
@@ -34,6 +39,8 @@ describe("position groups", () => {
     expect(positionPlural("football", "S")).toBe("safeties");
     expect(positionPlural("football", "QB")).toBe("quarterbacks");
     expect(positionPlural("football", "DL")).toBe("defensive linemen");
+    expect(positionPlural("football", "OL")).toBe("offensive linemen");
+    expect(positionPlural("football", "DB")).toBe("defensive backs");
     expect(positionPlural("football", "IOL")).toBe(
       "interior offensive linemen",
     );
@@ -184,6 +191,39 @@ describe("journey", () => {
       view: null,
       line: "In the portal since Jan 2, 2026 · no commitment reported",
     });
+    const announced = journeyStops(
+      data,
+      playerSport({
+        recruitments: [
+          recruitment({
+            status: "announced",
+            statusAt: "2026-12-01T17:00:00.000Z",
+            enteredAt: undefined,
+            destination: undefined,
+          }),
+        ],
+      }),
+    )[0]!;
+    expect(announced).toMatchObject({
+      name: "Undecided",
+      line: "Announced Dec 1, 2026 they'll enter the portal · not in yet",
+      status: "announced",
+    });
+    // No entry date on record: the status date stands in.
+    expect(
+      journeyStops(
+        data,
+        playerSport({
+          recruitments: [
+            recruitment({
+              status: "entered",
+              statusAt: "2026-01-04T17:00:00.000Z",
+              enteredAt: undefined,
+            }),
+          ],
+        }),
+      )[0]!.line,
+    ).toBe("In the portal since Jan 4, 2026 · no commitment reported");
     const unknown = journeyStops(
       { ...data, schools: {} },
       playerSport({
@@ -224,6 +264,20 @@ describe("journey", () => {
     ).toMatchObject({ line: "high school", years: null });
     expect(highSchoolStop(playerDoc({ highSchoolName: undefined }))).toBeNull();
   });
+
+  it("places the high school in its own town when we know it", () => {
+    expect(
+      highSchoolStop(
+        playerDoc({
+          highSchoolName: "Mt. Lebanon",
+          highSchoolCity: "Pittsburgh",
+          highSchoolState: "PA",
+          hometownCity: "Lotzwil",
+          hometownState: "Switzerland",
+        }),
+      ),
+    ).toMatchObject({ line: "Pittsburgh, PA · high school" });
+  });
 });
 
 describe("offers and reported interest", () => {
@@ -240,7 +294,6 @@ describe("offers and reported interest", () => {
               eventId: 3,
               occurredAt: at(3),
               schoolId: "boise",
-              storySlug: "boise-offers",
             },
             { eventId: 4, occurredAt: at(4), schoolName: "Carroll College" },
           ],
@@ -280,7 +333,6 @@ describe("offers and reported interest", () => {
               type: "visited",
               occurredAt: at(7),
               schoolName: "Rocky",
-              storySlug: "second-rocky-visit",
             },
           ],
         }),
@@ -301,10 +353,6 @@ describe("offers and reported interest", () => {
     expect(rows[1]!.detail).toBe("Visited Jan 2");
     expect(rows[2]!.detail).toBeNull();
     expect(rows[3]!.detail).toBe("Reported contact Jan 1");
-    // The lead's story, else any story about the school.
-    expect(rows[0]!.storySlug).toBe("boise-offers");
-    expect(rows[1]!.storySlug).toBe("second-rocky-visit");
-    expect(rows[2]!.storySlug).toBeNull();
     expect(rows[0]!.key).toBe("1-boise-state");
   });
 
@@ -318,7 +366,7 @@ describe("offers and reported interest", () => {
     expect(offered("withdrawn")).toBe("offered");
   });
 
-  it("uses the commitment's own story and keeps entries apart", () => {
+  it("adds the commitment and keeps entries apart", () => {
     const sport = playerSport({
       recruitments: [
         recruitment({
@@ -332,7 +380,6 @@ describe("offers and reported interest", () => {
               occurredAt: at(5),
               schoolId: "boise",
               superseded: false,
-              storySlug: "why-boise",
             },
           ],
         }),
@@ -355,7 +402,6 @@ describe("offers and reported interest", () => {
       ["1-undisclosed-31", "contacted", 2024],
       ["1-undisclosed-30", "contacted", 2024],
     ]);
-    expect(rows[0]!.storySlug).toBe("why-boise");
     expect(rows[1]!.view).toBeNull();
   });
 
@@ -412,7 +458,7 @@ describe("sidebar", () => {
   const wire = wireData(rows);
 
   it("lists others leaving the same school and others at the position", () => {
-    const lists = sideLists(wire, me, sport, mine, 2026);
+    const lists = sideLists(both(wire), me, sport, mine, 2026);
     expect(lists).toHaveLength(2);
     expect(lists[0]).toMatchObject({
       title: "Montana portal moves",
@@ -452,7 +498,7 @@ describe("sidebar", () => {
 
   it("keeps a list with nobody in it, and links past cycles to their page", () => {
     const lists = sideLists(
-      wireData([]),
+      both(wireData([])),
       me,
       sport,
       recruitment({ cycleYear: 2025 }),
@@ -467,10 +513,21 @@ describe("sidebar", () => {
     );
   });
 
+  it("leaves out a list whose tracker page didn't load", () => {
+    expect(
+      sideLists({ school: null, position: wire }, me, sport, mine, 2026).map(
+        (list) => list.title,
+      ),
+    ).toEqual(["More quarterbacks in the portal"]);
+    expect(
+      sideLists({ school: null, position: null }, me, sport, mine, 2026),
+    ).toEqual([]);
+  });
+
   it("skips a list it can't name", () => {
     expect(
       sideLists(
-        wire,
+        both(wire),
         me,
         playerSport({ position: undefined }),
         recruitment({ origin: {} }),
@@ -479,14 +536,16 @@ describe("sidebar", () => {
     ).toEqual([]);
     // A player with no initials to draw still gets a row.
     const blank = sideLists(
-      wireData([
-        wireRow({
-          eventId: 7,
-          firstName: "",
-          lastName: "",
-          position: undefined,
-        }),
-      ]),
+      both(
+        wireData([
+          wireRow({
+            eventId: 7,
+            firstName: "",
+            lastName: "",
+            position: undefined,
+          }),
+        ]),
+      ),
       me,
       sport,
       mine,
@@ -498,12 +557,48 @@ describe("sidebar", () => {
     });
     // Nobody knows where this one came from.
     const nowhere = sideLists(
-      wireData([wireRow({ eventId: 9, position: "QB", origin: {} })]),
+      both(wireData([wireRow({ eventId: 9, position: "QB", origin: {} })])),
       me,
       sport,
       mine,
       2026,
     );
     expect(nowhere[1]!.players[0]!.line).toBe("QB · Undisclosed → undecided");
+  });
+});
+
+describe("a recruit's sidebar", () => {
+  it("lists others at the position in the class, by high school", () => {
+    const wire = wireData([
+      wireRow({
+        eventId: 7,
+        recruitmentId: 7,
+        playerId: 200,
+        slug: "bo-lane",
+        firstName: "Bo",
+        lastName: "Lane",
+        position: "QB",
+        status: "withdrawn",
+        type: "withdrew",
+        origin: {},
+        highSchoolName: "Hellgate",
+      }),
+    ]);
+    const sport = playerSport();
+    const recruiting = recruitment({
+      kind: "high_school",
+      cycleYear: 2027,
+      origin: {},
+    });
+    const [list] = sideLists(both(wire), playerDoc(), sport, recruiting, 2027);
+    expect(list).toMatchObject({
+      title: "More quarterbacks in the class",
+      link: { href: "/college/football/recruiting?pos=QB" },
+    });
+    expect(list!.players[0]).toMatchObject({
+      line: "QB · Hellgate",
+      status: "withdrawn",
+    });
+    expect(list!.players[0]).not.toHaveProperty("statusLabel");
   });
 });

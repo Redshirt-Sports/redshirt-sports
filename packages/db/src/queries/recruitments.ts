@@ -1,11 +1,14 @@
-import { and, asc, eq, isNull, sql } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, lt, sql } from "drizzle-orm";
 
 import { primaryDb as db } from "../client";
-import type {
-  EventSourceType,
-  PlayerClassCode,
-  RecruitmentEventType,
-  RecruitmentKind,
+import {
+  type EventSourceType,
+  guessOriginStartYear,
+  isInterestEventType,
+  isVisitEventType,
+  type PlayerClassCode,
+  type RecruitmentEventType,
+  type VisitType,
 } from "../portal/constants";
 import {
   type RecruitmentEventInput,
@@ -20,11 +23,13 @@ import {
   divisionsTable,
   playerEnrollmentsTable,
   playerSportsTable,
+  playersTable,
   recruitmentEventsTable,
   recruitmentsTable,
   type SelectRecruitment,
   type SelectRecruitmentEvent,
   schoolConferenceAffiliationsTable,
+  schoolsTable,
 } from "../schema";
 import {
   type DbExecutor,
@@ -39,17 +44,15 @@ import {
 } from "./players";
 
 /** A school we have a row for, or the name of one we don't (NAIA, JUCO). */
-export interface SchoolRef {
+interface SchoolRef {
   schoolId?: string | null;
   schoolName?: string | null;
 }
 
-export interface EventSource {
+interface EventSource {
   sourceType?: EventSourceType | null;
   sourceUrl?: string | null;
   sourceNote?: string | null;
-  /** The Redshirt article this came from. Public, unlike the source fields. */
-  storySlug?: string | null;
 }
 
 const toSchool = (ref: SchoolRef | null | undefined): RecruitmentSchool => ({
@@ -82,7 +85,36 @@ const reducerEventColumns = {
 type ReducerEventRow = Pick<
   SelectRecruitmentEvent,
   keyof typeof reducerEventColumns
->;
+> & { knownNames?: Array<string | null> | null };
+
+/**
+ * A recruitment's events for the reducer, with each linked school's own names
+ * so a hand-typed "Ohio State" matches the linked one.
+ */
+function loadReducerEvents(tx: DbTransaction, recruitmentId: number) {
+  return tx
+    .select({
+      ...reducerEventColumns,
+      knownNames: sql<Array<
+        string | null
+      > | null>`case when ${schoolsTable.id} is null then null else array[${schoolsTable.name}, ${schoolsTable.shortName}] end`,
+    })
+    .from(recruitmentEventsTable)
+    .leftJoin(
+      schoolsTable,
+      eq(schoolsTable.id, recruitmentEventsTable.schoolId),
+    )
+    .where(eq(recruitmentEventsTable.recruitmentId, recruitmentId));
+}
+
+async function knownSchoolNames(tx: DbTransaction, schoolId: string | null) {
+  if (!schoolId) return null;
+  const [row] = await tx
+    .select({ name: schoolsTable.name, shortName: schoolsTable.shortName })
+    .from(schoolsTable)
+    .where(eq(schoolsTable.id, schoolId));
+  return row ? [row.name, row.shortName] : null;
+}
 
 /** The recruitment columns the write path reads and hands back. */
 const recruitmentColumns = {
@@ -116,6 +148,7 @@ const toReducerEvent = (event: ReducerEventRow): RecruitmentEventInput => ({
   occurredAt: event.occurredAt,
   schoolId: event.schoolId,
   schoolName: event.schoolName,
+  schoolNames: event.knownNames ?? null,
   voidedAt: event.voidedAt,
 });
 
@@ -275,6 +308,29 @@ async function syncEnrollment(
       startYear: recruitment.cycleYear,
       viaRecruitmentId: recruitment.id,
     });
+    // The old school's number doesn't follow them. The audit row keeps it,
+    // since undoing the enrollment doesn't put it back.
+    const [cleared] = await tx
+      .select({
+        playerId: playerSportsTable.playerId,
+        jerseyNumber: playerSportsTable.jerseyNumber,
+      })
+      .from(playerSportsTable)
+      .where(eq(playerSportsTable.id, recruitment.playerSportId));
+    if (cleared && cleared.jerseyNumber !== null) {
+      await tx
+        .update(playerSportsTable)
+        .set({ jerseyNumber: null })
+        .where(eq(playerSportsTable.id, recruitment.playerSportId));
+      await writePlayerAudit(tx, {
+        playerId: cleared.playerId,
+        entity: "player_sports",
+        entityId: recruitment.playerSportId,
+        action: "update",
+        before: { jerseyNumber: cleared.jerseyNumber },
+        after: { jerseyNumber: null },
+      });
+    }
     return;
   }
 
@@ -308,7 +364,7 @@ async function applyState(
   sportId: string,
   state: RecruitmentState,
 ) {
-  if (!state.status || !state.statusAt || !state.enteredAt) {
+  if (!state.status || !state.statusAt) {
     throw new PortalWriteError(
       "invalid_transition",
       "A recruitment must keep its entry event.",
@@ -347,27 +403,53 @@ async function applyState(
   return updated;
 }
 
-export interface OpenRecruitmentInput extends EventSource {
+interface OpenRecruitmentBase extends EventSource {
   playerId: number;
   sportId: string;
-  cycleYear: number;
-  kind?: RecruitmentKind;
-  /** The school the player is leaving. */
-  origin: SchoolRef;
-  /** First season at the origin school, if we have no enrollment on file yet. */
-  originStartYear?: number;
+  /** When they entered; for a staged entry, when they announced. */
   enteredAt: Date;
-  classAtEntry?: PlayerClassCode | null;
-  eligibilityYears?: number | null;
-  isGradTransfer?: boolean;
   attributes?: PlayerSportAttributes;
   actorUserId?: string | null;
 }
 
+/** A college player entering the transfer portal. */
+export interface OpenTransferInput extends OpenRecruitmentBase {
+  kind?: "transfer";
+  /** The season the player would next play: 2027 for the January 2027 window. */
+  cycleYear: number;
+  /** The school the player is leaving. */
+  origin: SchoolRef;
+  /** First season at the origin school, if we have no enrollment on file yet. */
+  originStartYear?: number;
+  classAtEntry?: PlayerClassCode | null;
+  eligibilityYears?: number | null;
+  isGradTransfer?: boolean;
+  /**
+   * The player announced they'll enter, but the window isn't open: the entry
+   * is staged (`announced`) and stays off the site until `enterStagedRecruitment`.
+   */
+  staged?: boolean;
+}
+
 /**
- * A player enters the portal: one recruitment and its `entered` event, created
+ * A high school player being recruited. No origin school: the high school
+ * is on the player (`players.high_school_name`), and enrolling at a college
+ * creates their first enrollment.
+ */
+export interface OpenHighSchoolInput extends OpenRecruitmentBase {
+  kind: "high_school";
+  /** The class: the year they graduate, which is the season they'd first play. */
+  cycleYear: number;
+}
+
+export type OpenRecruitmentInput = OpenTransferInput | OpenHighSchoolInput;
+
+/**
+ * A recruitment opens: one recruitment and its `entered` event, created
  * together. Refused while the player already has an open recruitment in the
- * sport, or if `origin` is not the school we have them at.
+ * sport. A transfer is also refused if `origin` is not the school we have
+ * them at; a high school recruitment, if they've already played in college
+ * or their class on file is a different year.
  */
 export async function openRecruitment(input: OpenRecruitmentInput) {
   return db.transaction(async (tx) => {
@@ -401,8 +483,12 @@ export async function openRecruitmentLocked(
   if (open) {
     throw new PortalWriteError(
       "recruitment_open",
-      "Player is already in the portal. Record the next move on that entry.",
+      "Player already has an open recruitment in this sport. Record the next move on it.",
     );
+  }
+
+  if (input.kind === "high_school") {
+    return openHighSchoolLocked(tx, input, playerSport);
   }
 
   const origin = toSchool(input.origin);
@@ -432,7 +518,9 @@ export async function openRecruitmentLocked(
       .values({
         playerSportId: playerSport.id,
         ...origin,
-        startYear: input.originStartYear ?? input.cycleYear - 1,
+        startYear:
+          input.originStartYear ??
+          guessOriginStartYear(input.cycleYear, input.classAtEntry),
       })
       .returning(enrollmentColumns);
   }
@@ -443,6 +531,7 @@ export async function openRecruitmentLocked(
     origin.schoolId,
     input.sportId,
   );
+  const opening = input.staged ? "announced" : "entered";
   const [recruitment] = await tx
     .insert(recruitmentsTable)
     .values({
@@ -458,6 +547,80 @@ export async function openRecruitmentLocked(
       classAtEntry: input.classAtEntry ?? null,
       eligibilityYears: input.eligibilityYears ?? null,
       isGradTransfer: input.isGradTransfer ?? false,
+      status: opening,
+      statusAt: input.enteredAt,
+      enteredAt: input.staged ? null : input.enteredAt,
+    })
+    .returning(recruitmentColumns);
+  if (!recruitment) throw new Error("Recruitment insert returned no row.");
+
+  const [event] = await tx
+    .insert(recruitmentEventsTable)
+    .values({
+      recruitmentId: recruitment.id,
+      type: opening,
+      occurredAt: input.enteredAt,
+      sourceType: input.sourceType ?? null,
+      sourceUrl: input.sourceUrl ?? null,
+      sourceNote: input.sourceNote ?? null,
+      createdByUserId: input.actorUserId ?? null,
+    })
+    .returning({ id: recruitmentEventsTable.id });
+  if (!event) throw new Error("Event insert returned no row.");
+
+  await writePlayerAudit(tx, {
+    playerId: input.playerId,
+    entity: "recruitment_events",
+    entityId: event.id,
+    action: opening,
+    after: { recruitmentId: recruitment.id, ...origin },
+    actorUserId: input.actorUserId,
+  });
+  await markPlayerPending(tx, input.playerId);
+  return { recruitment, event, playerSport };
+}
+
+/** The high school half of `openRecruitmentLocked`, past the shared checks. */
+async function openHighSchoolLocked(
+  tx: DbTransaction,
+  input: OpenHighSchoolInput,
+  playerSport: { id: number },
+) {
+  const playerSportId = playerSport.id;
+  const [college] = await tx
+    .select({ id: playerEnrollmentsTable.id })
+    .from(playerEnrollmentsTable)
+    .where(eq(playerEnrollmentsTable.playerSportId, playerSportId))
+    .limit(1);
+  if (college) {
+    throw new PortalWriteError(
+      "already_in_college",
+      "Player has already played in college in this sport. Use a transfer portal entry instead.",
+    );
+  }
+  const [player] = await tx
+    .select({ hsGradYear: playersTable.hsGradYear })
+    .from(playersTable)
+    .where(eq(playersTable.id, input.playerId));
+  if (player?.hsGradYear && player.hsGradYear !== input.cycleYear) {
+    throw new PortalWriteError(
+      "class_mismatch",
+      `Player is in the class of ${player.hsGradYear} on file. Fix their bio first if they reclassified.`,
+    );
+  }
+  if (!player?.hsGradYear) {
+    await tx
+      .update(playersTable)
+      .set({ hsGradYear: input.cycleYear })
+      .where(eq(playersTable.id, input.playerId));
+  }
+
+  const [recruitment] = await tx
+    .insert(recruitmentsTable)
+    .values({
+      playerSportId,
+      kind: "high_school",
+      cycleYear: input.cycleYear,
       status: "entered",
       statusAt: input.enteredAt,
       enteredAt: input.enteredAt,
@@ -474,7 +637,6 @@ export async function openRecruitmentLocked(
       sourceType: input.sourceType ?? null,
       sourceUrl: input.sourceUrl ?? null,
       sourceNote: input.sourceNote ?? null,
-      storySlug: input.storySlug ?? null,
       createdByUserId: input.actorUserId ?? null,
     })
     .returning({ id: recruitmentEventsTable.id });
@@ -485,7 +647,11 @@ export async function openRecruitmentLocked(
     entity: "recruitment_events",
     entityId: event.id,
     action: "entered",
-    after: { recruitmentId: recruitment.id, ...origin },
+    after: {
+      recruitmentId: recruitment.id,
+      kind: "high_school",
+      classOf: input.cycleYear,
+    },
     actorUserId: input.actorUserId,
   });
   await markPlayerPending(tx, input.playerId);
@@ -494,11 +660,126 @@ export async function openRecruitmentLocked(
 
 export interface RecordEventInput extends EventSource {
   recruitmentId: number;
-  type: Exclude<RecruitmentEventType, "entered">;
+  /** `entered` only follows a staged entry: see `enterStagedRecruitment`. */
+  type: Exclude<RecruitmentEventType, "announced">;
+  /**
+   * When it happened. Ignored for `enrolled`: nobody reports the day a
+   * player enrolls, so it's a yes on the school they signed with, stored at
+   * the entry's last move (see `enrolledAt`).
+   */
   occurredAt: Date;
   /** Required for offer, contact, visits, commit, decommit, sign, enroll. */
   school?: SchoolRef | null;
+  /** The coach who recruited them. Offers, contact, and visits only; required on a coach visit. */
+  recruiterName?: string | null;
+  /** Official or unofficial, on a campus visit only. */
+  visitType?: VisitType | null;
   actorUserId?: string | null;
+}
+
+/**
+ * The time stored on an `enrolled` move. Enrolling has no reported day: it's
+ * confirmed later, off the roster. Storing it at the entry's last live move
+ * keeps it right after that move in every list (the wire doesn't jump to
+ * whenever an editor marked it), and the site never shows its date.
+ */
+export function enrolledAt(
+  events: Array<{ occurredAt: Date; voidedAt?: Date | null }>,
+) {
+  const live = events.filter((event) => !event.voidedAt);
+  if (live.length === 0) return new Date();
+  return new Date(Math.max(...live.map((event) => event.occurredAt.getTime())));
+}
+
+/** Record one event on a recruitment whose player is already locked in `tx`. */
+async function insertEventLocked(
+  tx: DbTransaction,
+  playerId: number,
+  input: RecordEventInput,
+) {
+  const loaded = await loadRecruitmentForUpdate(tx, input.recruitmentId);
+  if (!loaded) {
+    throw new PortalWriteError(
+      "recruitment_not_found",
+      "Portal entry not found.",
+    );
+  }
+  const school = toSchool(input.school);
+  const recruiterName = input.recruiterName?.trim() || null;
+  if (recruiterName && !isInterestEventType(input.type)) {
+    throw new PortalWriteError(
+      "invalid_recruiter",
+      "Only an offer, contact, or visit names who recruited the player.",
+    );
+  }
+  if (input.type === "coach_visit" && !recruiterName) {
+    throw new PortalWriteError(
+      "invalid_recruiter",
+      "Name the coach who visited.",
+    );
+  }
+  const visitType = input.visitType ?? null;
+  if (visitType && !isVisitEventType(input.type)) {
+    throw new PortalWriteError(
+      "invalid_transition",
+      "Only a campus visit is official or unofficial.",
+    );
+  }
+  const existing = await loadReducerEvents(tx, input.recruitmentId);
+  const occurredAt =
+    input.type === "enrolled" ? enrolledAt(existing) : input.occurredAt;
+  const schoolNames = await knownSchoolNames(tx, school.schoolId);
+  const state = reduceOrReject([
+    ...existing.map(toReducerEvent),
+    {
+      // Sorts after every stored event that shares its timestamp.
+      id: Number.MAX_SAFE_INTEGER,
+      type: input.type,
+      occurredAt,
+      ...school,
+      schoolNames,
+    },
+  ]);
+
+  const [event] = await tx
+    .insert(recruitmentEventsTable)
+    .values({
+      recruitmentId: input.recruitmentId,
+      type: input.type,
+      occurredAt,
+      ...school,
+      recruiterName,
+      visitType,
+      sourceType: input.sourceType ?? null,
+      sourceUrl: input.sourceUrl ?? null,
+      sourceNote: input.sourceNote ?? null,
+      createdByUserId: input.actorUserId ?? null,
+    })
+    .returning({ id: recruitmentEventsTable.id });
+  if (!event) throw new Error("Event insert returned no row.");
+
+  const recruitment = await applyState(
+    tx,
+    loaded.recruitment,
+    loaded.sportId,
+    state,
+  );
+  await writePlayerAudit(tx, {
+    playerId,
+    entity: "recruitment_events",
+    entityId: event.id,
+    action: input.type,
+    before: { status: loaded.recruitment.status },
+    after: {
+      status: recruitment.status,
+      ...school,
+      ...(recruiterName ? { recruiterName } : {}),
+      ...(visitType ? { visitType } : {}),
+    },
+    actorUserId: input.actorUserId,
+  });
+  await markPlayerPending(tx, playerId);
+  return { recruitment, event, state };
 }
 
 /**
@@ -515,6 +796,76 @@ export async function recordRecruitmentEvent(input: RecordEventInput) {
   }
   return db.transaction(async (tx) => {
     await lockPlayer(tx, playerId);
+    return insertEventLocked(tx, playerId, input);
+  });
+}
+
+export interface StagedMoveInput extends EventSource {
+  recruitmentId: number;
+  occurredAt: Date;
+  actorUserId?: string | null;
+}
+
+/** The next move on a staged entry, refused if it isn't staged any more. */
+async function resolveStaged(
+  input: StagedMoveInput,
+  type: "entered" | "withdrew",
+) {
+  const playerId = await findPlayerIdForRecruitment(input.recruitmentId);
+  if (playerId === null) {
+    throw new PortalWriteError(
+      "recruitment_not_found",
+      "Portal entry not found.",
+    );
+  }
+  return db.transaction(async (tx) => {
+    await lockPlayer(tx, playerId);
+    const [row] = await tx
+      .select({ status: recruitmentsTable.status })
+      .from(recruitmentsTable)
+      .where(eq(recruitmentsTable.id, input.recruitmentId));
+    if (row?.status !== "announced") {
+      throw new PortalWriteError(
+        "not_staged",
+        "This player isn't staged any more. They may already be entered.",
+      );
+    }
+    return insertEventLocked(tx, playerId, { ...input, type });
+  });
+}
+
+/**
+ * A staged player is officially in the portal: their `announced` recruitment
+ * becomes `entered`, and the next push puts them on the site.
+ */
+export function enterStagedRecruitment(input: StagedMoveInput) {
+  return resolveStaged(input, "entered");
+}
+
+/** A staged player changed their mind. Closed without ever being published. */
+export function dropStagedRecruitment(input: StagedMoveInput) {
+  return resolveStaged(input, "withdrew");
+}
+
+/**
+ * The reverse of `enterStagedRecruitment`: a transfer recorded as entered who
+ * has only announced. Voids the `entered` event and adds an `announced` one on
+ * the same date with the same source, so history keeps both. Refused once
+ * anything else has happened: an announced player can't have offers or moves.
+ */
+export async function stageEnteredRecruitment(input: {
+  recruitmentId: number;
+  actorUserId?: string | null;
+}) {
+  const playerId = await findPlayerIdForRecruitment(input.recruitmentId);
+  if (playerId === null) {
+    throw new PortalWriteError(
+      "recruitment_not_found",
+      "Portal entry not found.",
+    );
+  }
+  return db.transaction(async (tx) => {
+    await lockPlayer(tx, playerId);
     const loaded = await loadRecruitmentForUpdate(tx, input.recruitmentId);
     if (!loaded) {
       throw new PortalWriteError(
@@ -522,39 +873,57 @@ export async function recordRecruitmentEvent(input: RecordEventInput) {
         "Portal entry not found.",
       );
     }
-    const existing = await tx
-      .select(reducerEventColumns)
+    const live = (await loadReducerEvents(tx, input.recruitmentId)).filter(
+      (event) => event.voidedAt === null,
+    );
+    const [entered] = live;
+    if (
+      loaded.recruitment.status !== "entered" ||
+      live.length !== 1 ||
+      entered?.type !== "entered"
+    ) {
+      throw new PortalWriteError(
+        "invalid_transition",
+        "Only an entry with nothing recorded after entering can go back to announced.",
+      );
+    }
+    const [source] = await tx
+      .select({
+        sourceType: recruitmentEventsTable.sourceType,
+        sourceUrl: recruitmentEventsTable.sourceUrl,
+        sourceNote: recruitmentEventsTable.sourceNote,
+      })
       .from(recruitmentEventsTable)
-      .where(eq(recruitmentEventsTable.recruitmentId, input.recruitmentId));
+      .where(eq(recruitmentEventsTable.id, entered.id));
 
-    const school = toSchool(input.school);
-    const state = reduceOrReject([
-      ...existing.map(toReducerEvent),
-      {
-        // Sorts after every stored event that shares its timestamp.
-        id: Number.MAX_SAFE_INTEGER,
-        type: input.type,
-        occurredAt: input.occurredAt,
-        ...school,
-      },
-    ]);
-
-    const [event] = await tx
+    const voidedAt = new Date();
+    await tx
+      .update(recruitmentEventsTable)
+      .set({ voidedAt, voidReason: "Announced, not yet entered." })
+      .where(eq(recruitmentEventsTable.id, entered.id));
+    const [announced] = await tx
       .insert(recruitmentEventsTable)
       .values({
         recruitmentId: input.recruitmentId,
-        type: input.type,
-        occurredAt: input.occurredAt,
-        ...school,
-        sourceType: input.sourceType ?? null,
-        sourceUrl: input.sourceUrl ?? null,
-        sourceNote: input.sourceNote ?? null,
-        storySlug: input.storySlug ?? null,
+        type: "announced",
+        occurredAt: entered.occurredAt,
+        sourceType: source?.sourceType ?? null,
+        sourceUrl: source?.sourceUrl ?? null,
+        sourceNote: source?.sourceNote ?? null,
         createdByUserId: input.actorUserId ?? null,
       })
       .returning({ id: recruitmentEventsTable.id });
-    if (!event) throw new Error("Event insert returned no row.");
+    if (!announced) throw new Error("Event insert returned no row.");
 
+    const state = reduceOrReject([
+      toReducerEvent({ ...entered, voidedAt }),
+      toReducerEvent({
+        ...entered,
+        id: announced.id,
+        type: "announced",
+        voidedAt: null,
+      }),
+    ]);
     const recruitment = await applyState(
       tx,
       loaded.recruitment,
@@ -564,14 +933,44 @@ export async function recordRecruitmentEvent(input: RecordEventInput) {
     await writePlayerAudit(tx, {
       playerId,
       entity: "recruitment_events",
-      entityId: event.id,
-      action: input.type,
-      before: { status: loaded.recruitment.status },
-      after: { status: recruitment.status, ...school },
+      entityId: announced.id,
+      action: "announced",
+      before: { status: loaded.recruitment.status, voidedEventId: entered.id },
+      after: { status: recruitment.status },
       actorUserId: input.actorUserId,
     });
     await markPlayerPending(tx, playerId);
-    return { recruitment, event, state };
+    return { recruitment, event: announced };
+  });
+}
+
+/**
+ * Several events on one recruitment, all or none: offers from three schools,
+ * say. Each is checked against the ones before it, in the order given.
+ */
+export async function recordRecruitmentEvents(inputs: RecordEventInput[]) {
+  const [first] = inputs;
+  if (!first) return [];
+  if (inputs.some((input) => input.recruitmentId !== first.recruitmentId)) {
+    throw new PortalWriteError(
+      "mixed_recruitments",
+      "Record moves for one portal entry at a time.",
+    );
+  }
+  const playerId = await findPlayerIdForRecruitment(first.recruitmentId);
+  if (playerId === null) {
+    throw new PortalWriteError(
+      "recruitment_not_found",
+      "Portal entry not found.",
+    );
+  }
+  return db.transaction(async (tx) => {
+    await lockPlayer(tx, playerId);
+    const results = [];
+    for (const input of inputs) {
+      results.push(await insertEventLocked(tx, playerId, input));
+    }
+    return results;
   });
 }
 
@@ -604,10 +1003,7 @@ export async function voidRecruitmentEvent(input: {
         "Portal entry not found.",
       );
     }
-    const existing = await tx
-      .select(reducerEventColumns)
-      .from(recruitmentEventsTable)
-      .where(eq(recruitmentEventsTable.recruitmentId, target.recruitmentId));
+    const existing = await loadReducerEvents(tx, target.recruitmentId);
     const event = existing.find((row) => row.id === input.eventId);
     if (!event) {
       throw new PortalWriteError("event_not_found", "Event not found.");
@@ -671,6 +1067,239 @@ export async function voidRecruitmentEvent(input: {
     await markPlayerPending(tx, playerId);
     return { recruitment, state };
   });
+}
+
+export interface PastTransferInput extends EventSource {
+  playerId: number;
+  /** The school they transferred to, already in their career. */
+  toEnrollmentId: number;
+  enteredAt: Date;
+  committedAt?: Date | null;
+  signedAt?: Date | null;
+  classAtEntry?: PlayerClassCode | null;
+  isGradTransfer?: boolean;
+  actorUserId?: string | null;
+}
+
+/**
+ * A transfer from before the tracker, between two schools already in a
+ * player's career: the stint before `toEnrollmentId` and that one. Recorded
+ * the way a live one ends up (entered, maybe committed and signed, enrolled),
+ * closed, with the destination stint linked to it, so the site shows the move
+ * on the player's page and in that cycle's tracker. The cycle is the season
+ * they started at the new school. Entering needs its real date; committing
+ * and signing are recorded when known. Enrolling has no date anyone reports:
+ * their stint at the new school is the proof, so it's stored at the last move
+ * (see `enrolledAt`).
+ */
+export async function recordPastTransfer(input: PastTransferInput) {
+  return db.transaction(async (tx) => {
+    await lockPlayer(tx, input.playerId);
+    await requireActivePlayer(tx, input.playerId);
+    const enrollmentColumns = {
+      id: playerEnrollmentsTable.id,
+      playerSportId: playerEnrollmentsTable.playerSportId,
+      schoolId: playerEnrollmentsTable.schoolId,
+      schoolName: playerEnrollmentsTable.schoolName,
+      startYear: playerEnrollmentsTable.startYear,
+      endYear: playerEnrollmentsTable.endYear,
+      viaRecruitmentId: playerEnrollmentsTable.viaRecruitmentId,
+    };
+    const [to] = await tx
+      .select({ ...enrollmentColumns, sportId: playerSportsTable.sportId })
+      .from(playerEnrollmentsTable)
+      .innerJoin(
+        playerSportsTable,
+        eq(playerSportsTable.id, playerEnrollmentsTable.playerSportId),
+      )
+      .where(
+        and(
+          eq(playerEnrollmentsTable.id, input.toEnrollmentId),
+          eq(playerSportsTable.playerId, input.playerId),
+        ),
+      );
+    if (!to) {
+      throw new PortalWriteError(
+        "enrollment_not_found",
+        "That school isn't in this player's career.",
+      );
+    }
+    if (to.viaRecruitmentId !== null) {
+      throw new PortalWriteError(
+        "transfer_exists",
+        "The move to that school is already recorded.",
+      );
+    }
+    const [from] = await tx
+      .select(enrollmentColumns)
+      .from(playerEnrollmentsTable)
+      .where(
+        and(
+          eq(playerEnrollmentsTable.playerSportId, to.playerSportId),
+          lt(playerEnrollmentsTable.startYear, to.startYear),
+        ),
+      )
+      .orderBy(
+        desc(playerEnrollmentsTable.startYear),
+        desc(playerEnrollmentsTable.id),
+      )
+      .limit(1);
+    if (!from || from.endYear === null) {
+      throw new PortalWriteError(
+        "enrollment_not_found",
+        "Add the school they left first, with its last season.",
+      );
+    }
+    const [departed] = await tx
+      .select({ id: recruitmentsTable.id })
+      .from(recruitmentsTable)
+      .where(
+        and(
+          eq(recruitmentsTable.originEnrollmentId, from.id),
+          eq(recruitmentsTable.status, "enrolled"),
+        ),
+      )
+      .limit(1);
+    if (departed) {
+      throw new PortalWriteError(
+        "transfer_exists",
+        "A transfer away from that school is already recorded.",
+      );
+    }
+
+    const origin = { schoolId: from.schoolId, schoolName: from.schoolName };
+    const destination = { schoolId: to.schoolId, schoolName: to.schoolName };
+    const moves: Array<{
+      type: "entered" | "committed" | "signed" | "enrolled";
+      occurredAt: Date;
+    }> = [
+      { type: "entered", occurredAt: input.enteredAt },
+      ...(input.committedAt
+        ? [{ type: "committed" as const, occurredAt: input.committedAt }]
+        : []),
+      ...(input.signedAt
+        ? [{ type: "signed" as const, occurredAt: input.signedAt }]
+        : []),
+    ];
+    for (const [index, move] of moves.entries()) {
+      const previous = moves[index - 1];
+      if (previous && move.occurredAt < previous.occurredAt) {
+        throw new PortalWriteError(
+          "invalid_transition",
+          `${move.type} can't be dated before ${previous.type}.`,
+        );
+      }
+    }
+    const last = moves.at(-1) as (typeof moves)[number];
+    if (last.occurredAt.getTime() > Date.now() + 86_400_000) {
+      throw new PortalWriteError(
+        "invalid_transition",
+        `That ${last.type} date is in the future.`,
+      );
+    }
+    moves.push({ type: "enrolled", occurredAt: enrolledAt(moves) });
+    const schoolNames = await knownSchoolNames(tx, destination.schoolId);
+    const state = reduceOrReject(
+      moves.map((move, index) => ({
+        id: index + 1,
+        type: move.type,
+        occurredAt: move.occurredAt,
+        ...(move.type === "entered"
+          ? { schoolId: null, schoolName: null }
+          : destination),
+        schoolNames: move.type === "entered" ? null : schoolNames,
+        voidedAt: null,
+      })),
+    );
+    if (!state.status || !state.statusAt) {
+      throw new Error("Reducer returned no status.");
+    }
+
+    const originPlacement = await getSchoolPlacement(
+      tx,
+      origin.schoolId,
+      to.sportId,
+    );
+    const destinationPlacement = await getSchoolPlacement(
+      tx,
+      destination.schoolId,
+      to.sportId,
+    );
+    const [recruitment] = await tx
+      .insert(recruitmentsTable)
+      .values({
+        playerSportId: to.playerSportId,
+        kind: "transfer",
+        cycleYear: to.startYear,
+        originEnrollmentId: from.id,
+        ...prefixed("origin", origin, originPlacement),
+        ...prefixed("destination", destination, destinationPlacement),
+        classAtEntry: input.classAtEntry ?? null,
+        isGradTransfer: input.isGradTransfer ?? false,
+        status: state.status,
+        statusAt: state.statusAt,
+        enteredAt: state.enteredAt,
+        closedAt: state.closedAt,
+      })
+      .returning({ id: recruitmentsTable.id });
+    if (!recruitment) throw new Error("Recruitment insert returned no row.");
+    await tx.insert(recruitmentEventsTable).values(
+      moves.map((move) => ({
+        recruitmentId: recruitment.id,
+        type: move.type,
+        occurredAt: move.occurredAt,
+        ...(move.type === "entered"
+          ? { schoolId: null, schoolName: null }
+          : destination),
+        sourceType: input.sourceType ?? null,
+        sourceUrl: input.sourceUrl ?? null,
+        sourceNote: input.sourceNote ?? null,
+        createdByUserId: input.actorUserId ?? null,
+      })),
+    );
+    await tx
+      .update(playerEnrollmentsTable)
+      .set({ viaRecruitmentId: recruitment.id })
+      .where(eq(playerEnrollmentsTable.id, to.id));
+    await writePlayerAudit(tx, {
+      playerId: input.playerId,
+      entity: "recruitments",
+      entityId: recruitment.id,
+      action: "past_transfer",
+      after: {
+        from: origin,
+        to: destination,
+        cycleYear: to.startYear,
+        moves: moves.map((move) => move.type),
+      },
+      actorUserId: input.actorUserId,
+    });
+    await markPlayerPending(tx, input.playerId);
+    return { recruitmentId: recruitment.id, cycleYear: to.startYear };
+  });
+}
+
+/** `origin…`/`destination…` columns for a recruitment insert. */
+function prefixed(
+  side: "origin" | "destination",
+  school: RecruitmentSchool,
+  placement: SchoolPlacement,
+) {
+  return side === "origin"
+    ? {
+        originSchoolId: school.schoolId,
+        originSchoolName: school.schoolName,
+        originConferenceId: placement.conferenceId,
+        originDivisionId: placement.divisionId,
+        originSubdivisionId: placement.subdivisionId,
+      }
+    : {
+        destinationSchoolId: school.schoolId,
+        destinationSchoolName: school.schoolName,
+        destinationConferenceId: placement.conferenceId,
+        destinationDivisionId: placement.divisionId,
+        destinationSubdivisionId: placement.subdivisionId,
+      };
 }
 
 /** A recruitment's events, oldest first, voided ones included. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildRankingsTabsForPathname } from "@/lib/rankings-tabs-from-path";
+import { buildRankingsTabsForPathname } from "@/features/rankings/rankings-tabs-from-path";
 
 describe("buildRankingsTabsForPathname", () => {
   it("uses week from pathname for poll and ballots hrefs", () => {

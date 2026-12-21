@@ -3,7 +3,7 @@ const { mockEnv } = vi.hoisted(() => ({
 }));
 vi.mock("@/env", () => ({ env: mockEnv }));
 
-import { formatFrom, newsletterConfig } from "@/lib/newsletter/config";
+import { formatFrom, newsletterConfig } from "@/features/newsletter/config";
 
 const FULL = {
   RESEND_API_KEY_NEWSLETTER: "re_test",

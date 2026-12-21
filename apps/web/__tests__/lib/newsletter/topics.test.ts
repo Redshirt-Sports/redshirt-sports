@@ -3,13 +3,13 @@ vi.mock("@redshirt-sports/db/queries", () => ({ listPolls: mockListPolls }));
 
 import type { Resend } from "resend";
 
+import { getCachedPollOptions } from "@/features/newsletter/newsletter-queries";
 import {
   DIGEST_TOPIC,
   ensureTopics,
-  getCachedPollOptions,
   pollTopic,
   pollTopicName,
-} from "@/lib/newsletter/topics";
+} from "@/features/newsletter/topics";
 
 const football = (name: string) => ({ name, sport: { name: "Football" } });
 const hoops = {

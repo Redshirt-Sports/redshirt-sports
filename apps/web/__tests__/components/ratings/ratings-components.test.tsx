@@ -100,21 +100,24 @@ vi.mock("@redshirt-sports/ui/components/select", async () => {
   };
 });
 
-import { RatingsAccuracy } from "@/components/ratings/ratings-accuracy";
+import { summarizePredictions } from "@/features/ratings/accuracy";
+import { RatingsAccuracy } from "@/features/ratings/components/ratings-accuracy";
 import {
   pickerWeeks,
   RatingsHeader,
   ratingsTitle,
-} from "@/components/ratings/ratings-header";
-import { RatingsMethodology } from "@/components/ratings/ratings-methodology";
-import { RatingsSkeleton } from "@/components/ratings/ratings-skeleton";
-import { RatingsTable } from "@/components/ratings/ratings-table";
-import { RatingsWeekPicker } from "@/components/ratings/ratings-week-picker";
-import { RatingsWeekView } from "@/components/ratings/ratings-week-view";
-import { TeamLogo } from "@/components/ratings/team-logo";
-import { TeamSheet, TierLegend } from "@/components/ratings/team-sheet";
-import { summarizePredictions } from "@/lib/ratings/accuracy";
-import { validationReport } from "@/lib/ratings/validation";
+} from "@/features/ratings/components/ratings-header";
+import { RatingsMethodology } from "@/features/ratings/components/ratings-methodology";
+import { RatingsSkeleton } from "@/features/ratings/components/ratings-skeleton";
+import { RatingsTable } from "@/features/ratings/components/ratings-table";
+import { RatingsWeekPicker } from "@/features/ratings/components/ratings-week-picker";
+import { RatingsWeekView } from "@/features/ratings/components/ratings-week-view";
+import { TeamLogo } from "@/features/ratings/components/team-logo";
+import {
+  TeamSheet,
+  TierLegend,
+} from "@/features/ratings/components/team-sheet";
+import { validationReport } from "@/features/ratings/validation";
 
 describe("RatingsHeader", () => {
   it("titles the pool and links the method, accuracy, sheets, and data", () => {
@@ -659,9 +662,6 @@ describe("RatingsAccuracy", () => {
 describe("RatingsSkeleton", () => {
   it("announces loading", () => {
     render(<RatingsSkeleton />);
-    expect(screen.getByLabelText("Loading ratings")).toHaveAttribute(
-      "aria-busy",
-      "true",
-    );
+    expect(screen.getByRole("status")).toHaveTextContent("Loading ratings…");
   });
 });

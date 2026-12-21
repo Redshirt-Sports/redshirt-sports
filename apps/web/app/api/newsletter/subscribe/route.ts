@@ -4,12 +4,12 @@ import { checkBotId } from "botid/server";
 import { createElement } from "react";
 import { z } from "zod";
 
+import { readChoices } from "@/features/newsletter/choices";
+import { newsletterConfig } from "@/features/newsletter/config";
+import { emailLogos } from "@/features/newsletter/email-logos";
+import { SIGNUP_SENT, type SignupState } from "@/features/newsletter/signup";
+import { signConfirmToken } from "@/features/newsletter/token";
 import { getBaseUrl } from "@/lib/get-base-url";
-import { readChoices } from "@/lib/newsletter/choices";
-import { newsletterConfig } from "@/lib/newsletter/config";
-import { emailLogos } from "@/lib/newsletter/email-logos";
-import { SIGNUP_SENT, type SignupState } from "@/lib/newsletter/signup";
-import { signConfirmToken } from "@/lib/newsletter/token";
 import { newsletterSignupRatelimit } from "@/server/ratelimit";
 
 const emailSchema = z

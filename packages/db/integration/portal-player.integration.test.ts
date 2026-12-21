@@ -15,6 +15,7 @@ import {
   conferenceSportSubdivisionsTable,
   conferencesTable,
   divisionsTable,
+  playersTable,
   publishedPlayersTable,
   publishedWireEventsTable,
   recruitmentsTable,
@@ -138,7 +139,6 @@ describe("getPublishedPlayer", () => {
     const page = await getPublishedPlayer(player.id);
     expect(page?.kind).toBe("player");
     if (page?.kind !== "player") return;
-    expect(page.data.indexable).toBe(true);
     expect(page.data.doc).toMatchObject({ id: player.id, lastName: "Brooks" });
     expect(page.data.doc.sports[0]!.recruitments[0]).toMatchObject({
       status: "committed",
@@ -159,13 +159,7 @@ describe("getPublishedPlayer", () => {
       [ids.bigSky]: { name: "Big Sky Conference", shortName: "Big Sky" },
     });
     expect(Date.parse(page.data.publishedAt)).not.toBeNaN();
-  });
-
-  it("is not indexable before a commitment", async () => {
-    const player = await enter("Entered");
-    await pushPortal({ trigger: "admin" });
-    const page = await getPublishedPlayer(player.id);
-    expect(page).toMatchObject({ kind: "player", data: { indexable: false } });
+    expect(page.data.mergedIds).toEqual([]);
   });
 
   it("sends a merged player to the survivor", async () => {
@@ -181,6 +175,11 @@ describe("getPublishedPlayer", () => {
       kind: "redirect",
       id: survivor.id,
       slug: "test-same",
+    });
+    // The survivor's page lists the merged id, so it shows that player's articles.
+    expect(await getPublishedPlayer(survivor.id)).toMatchObject({
+      kind: "player",
+      data: { mergedIds: [loser.id] },
     });
   });
 
@@ -221,11 +220,15 @@ describe("getPublishedPlayer", () => {
 });
 
 describe("listIndexablePlayers", () => {
-  it("lists committed, unmerged players newest first", async () => {
+  it("lists every unmerged player newest first, committed or not", async () => {
     const first = await enter("First", true);
-    await enter("Entered");
+    const loser = await enter("Merged", true);
     await pushPortal({ trigger: "admin" });
-    const second = await enter("Second", true);
+    const second = await enter("Second");
+    await db
+      .update(playersTable)
+      .set({ mergedIntoId: first.id, pendingSince: new Date() })
+      .where(eq(playersTable.id, loser.id));
     await pushPortal({ trigger: "admin" });
 
     const listed = await listIndexablePlayers();
@@ -248,19 +251,17 @@ describe("reported interest and story links", () => {
     const record = (
       type: "contacted" | "visit_scheduled" | "visited" | "offered",
       n: number,
-      storySlug?: string,
     ) =>
       recordRecruitmentEvent({
         recruitmentId: recruitment!.id,
         type,
         occurredAt: day(n),
         school: { schoolId: ids.idaho },
-        storySlug,
       });
     await record("contacted", 6);
     await record("visit_scheduled", 7);
-    await record("visited", 8, "portal-qb-visits-idaho");
-    await record("offered", 9, "idaho-offers-portal-qb");
+    await record("visited", 8);
+    await record("offered", 9);
     await pushPortal({ trigger: "admin" });
 
     const page = await getPublishedPlayer(player.id);
@@ -269,16 +270,9 @@ describe("reported interest and story links", () => {
     expect(entry!.interest).toMatchObject([
       { type: "contacted", schoolId: ids.idaho },
       { type: "visit_scheduled", schoolId: ids.idaho },
-      {
-        type: "visited",
-        schoolId: ids.idaho,
-        storySlug: "portal-qb-visits-idaho",
-      },
+      { type: "visited", schoolId: ids.idaho },
     ]);
-    expect(entry!.interest![0]).not.toHaveProperty("storySlug");
-    expect(entry!.offers).toMatchObject([
-      { schoolId: ids.idaho, storySlug: "idaho-offers-portal-qb" },
-    ]);
+    expect(entry!.offers).toMatchObject([{ schoolId: ids.idaho }]);
     // The timeline holds only the moves that change where they stand.
     expect(entry!.events.map((event) => event.type)).toEqual([
       "entered",
@@ -291,23 +285,6 @@ describe("reported interest and story links", () => {
       "committed",
       "entered",
     ]);
-  });
-
-  it("refuses a story link that isn't a slug", async () => {
-    await enter("Slug");
-    const [recruitment] = await db
-      .select({ id: recruitmentsTable.id })
-      .from(recruitmentsTable)
-      .limit(1);
-    await expect(
-      recordRecruitmentEvent({
-        recruitmentId: recruitment!.id,
-        type: "contacted",
-        occurredAt: day(6),
-        school: { schoolId: ids.idaho },
-        storySlug: "https://redshirtsports.com/Some Story",
-      }),
-    ).rejects.toThrow();
   });
 });
 

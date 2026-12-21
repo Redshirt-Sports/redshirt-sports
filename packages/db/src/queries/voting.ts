@@ -1,14 +1,4 @@
-import {
-  and,
-  asc,
-  count,
-  desc,
-  eq,
-  getTableColumns,
-  inArray,
-  max,
-  sql,
-} from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, max, sql } from "drizzle-orm";
 
 import { primaryDb as db } from "../client";
 import {
@@ -69,10 +59,11 @@ async function resolvePollAndWeek({
   year: number;
   week: number;
 }) {
-  // One join instead of a poll lookup then a week lookup.
+  // One join instead of a poll lookup then a week lookup. Callers only need
+  // the two ids, so that's all it reads.
   const { seasonType, weekNumber } = legacyWeekToSeasonTypeAndNumber(week);
   const [row] = await db
-    .select({ poll: getTableColumns(pollsTable), weekId: weeksTable.id })
+    .select({ pollId: pollsTable.id, weekId: weeksTable.id })
     .from(pollsTable)
     .innerJoin(
       seasonsTable,
@@ -97,7 +88,7 @@ async function resolvePollAndWeek({
     )
     .where(and(eq(pollsTable.sportId, sportId), eq(pollsTable.slug, division)))
     .limit(1);
-  return row ? { poll: row.poll, weekId: row.weekId } : null;
+  return row ?? null;
 }
 
 export async function hasVoterVoted({
@@ -114,15 +105,30 @@ export async function hasVoterVoted({
     week,
   });
   if (!resolved) return false;
+  return hasBallotForPollWeek({ ...resolved, userId });
+}
 
+/**
+ * Whether a voter has a ballot for a poll week the caller already resolved:
+ * one probe on the unique (poll_id, user_id, week_id) index.
+ */
+export async function hasBallotForPollWeek({
+  pollId,
+  weekId,
+  userId,
+}: {
+  pollId: string;
+  weekId: string;
+  userId: string;
+}) {
   const [ballot] = await db
     .select({ id: ballotsTable.id })
     .from(ballotsTable)
     .where(
       and(
-        eq(ballotsTable.pollId, resolved.poll.id),
+        eq(ballotsTable.pollId, pollId),
         eq(ballotsTable.userId, userId),
-        eq(ballotsTable.weekId, resolved.weekId),
+        eq(ballotsTable.weekId, weekId),
       ),
     )
     .limit(1);
@@ -214,53 +220,6 @@ export async function getPollWeekVoterChips({
   });
 }
 
-function pollWeekKey(pollId: string, weekId: string) {
-  return `${pollId}:${weekId}`;
-}
-
-/**
- * Ballot counts for many poll/week pairs in one query.
- * Returns a map keyed by `${pollId}:${weekId}`.
- */
-export async function countBallotsForPollWeeks(
-  pairs: Array<{ pollId: string; weekId: string }>,
-) {
-  const counts = new Map<string, number>();
-  if (pairs.length === 0) return counts;
-
-  for (const pair of pairs) {
-    counts.set(pollWeekKey(pair.pollId, pair.weekId), 0);
-  }
-
-  const pollIds = [...new Set(pairs.map((pair) => pair.pollId))];
-  const weekIds = [...new Set(pairs.map((pair) => pair.weekId))];
-  const wanted = new Set(counts.keys());
-
-  const rows = await db
-    .select({
-      pollId: ballotsTable.pollId,
-      weekId: ballotsTable.weekId,
-      count: count(),
-    })
-    .from(ballotsTable)
-    .where(
-      and(
-        inArray(ballotsTable.pollId, pollIds),
-        inArray(ballotsTable.weekId, weekIds),
-      ),
-    )
-    .groupBy(ballotsTable.pollId, ballotsTable.weekId);
-
-  for (const row of rows) {
-    const key = pollWeekKey(row.pollId, row.weekId);
-    if (wanted.has(key)) {
-      counts.set(key, row.count);
-    }
-  }
-
-  return counts;
-}
-
 function mapBallotEntryRows(
   rows: Array<{
     id: string;
@@ -350,41 +309,25 @@ export async function getVoterBallots({
     week,
   });
   if (!resolved) return [];
-
-  const rows = await selectBallotEntriesForPollWeek({
-    pollId: resolved.poll.id,
-    weekId: resolved.weekId,
+  return getVoterBallotForPollWeek({
+    ...resolved,
     userId,
-  });
-
-  return mapBallotEntryRows(rows, { division, week, year, sportId });
-}
-
-export async function getBallotsByWeekYearDivisionAndSport({
-  year,
-  week,
-  division,
-  sportId,
-}: {
-  year: number;
-  week: number;
-  division: string;
-  sportId: string;
-}) {
-  const resolved = await resolvePollAndWeek({
     sportId,
     division,
     year,
     week,
   });
-  if (!resolved) return [];
+}
 
-  const rows = await selectBallotEntriesForPollWeek({
-    pollId: resolved.poll.id,
-    weekId: resolved.weekId,
-  });
-
-  return mapBallotEntryRows(rows, { division, week, year, sportId });
+/** One voter's ballot for a poll week the caller already resolved. */
+export async function getVoterBallotForPollWeek({
+  pollId,
+  weekId,
+  userId,
+  ...labels
+}: GetUsersVote & { pollId: string; weekId: string }) {
+  const rows = await selectBallotEntriesForPollWeek({ pollId, weekId, userId });
+  return mapBallotEntryRows(rows, labels);
 }
 
 export async function getBallotVotesForPollWeek(
@@ -421,44 +364,27 @@ export async function getBallotVotesForPollWeek(
   });
 }
 
-export async function getVotedWeeks(year: number) {
-  const rows = await db
-    .select({
-      weekNumber: weeksTable.number,
-      seasonType: seasonTypesTable.type,
-      year: seasonsTable.year,
-    })
-    .from(ballotsTable)
-    .innerJoin(weeksTable, eq(ballotsTable.weekId, weeksTable.id))
-    .innerJoin(
-      seasonTypesTable,
-      eq(weeksTable.seasonTypeId, seasonTypesTable.id),
-    )
-    .innerJoin(seasonsTable, eq(seasonTypesTable.seasonId, seasonsTable.id))
-    .where(eq(seasonsTable.year, year));
-
-  return rows.map((row) => ({
-    week: seasonTypeAndNumberToLegacyWeek(row.seasonType, row.weekNumber),
-    year: row.year,
-  }));
-}
-
 export async function getYearsThatHaveVotes({
   division,
+  sport,
 }: {
   division: string;
+  sport: string;
 }) {
   // Seasons with at least one ranked week for the poll: an index probe per
-  // week, not every ranking row de-duplicated.
+  // week, not every ranking row de-duplicated. Poll slugs like d2 repeat
+  // across sports, so the sport is part of the match.
   const rows = await db
     .selectDistinct({ year: seasonsTable.year })
     .from(pollsTable)
+    .innerJoin(sportsTable, eq(pollsTable.sportId, sportsTable.id))
     .innerJoin(seasonsTable, eq(seasonsTable.sportId, pollsTable.sportId))
     .innerJoin(seasonTypesTable, eq(seasonTypesTable.seasonId, seasonsTable.id))
     .innerJoin(weeksTable, eq(weeksTable.seasonTypeId, seasonTypesTable.id))
     .where(
       and(
         eq(pollsTable.slug, division),
+        eq(sportsTable.slug, sport),
         hasRankingsFor(pollsTable.id, weeksTable.id),
       ),
     )
@@ -470,9 +396,11 @@ export async function getYearsThatHaveVotes({
 export async function getWeeksThatHaveVotes({
   year,
   division,
+  sport,
 }: {
   year: number;
   division: string;
+  sport: string;
 }) {
   const rows = await db
     .selectDistinct({
@@ -480,6 +408,7 @@ export async function getWeeksThatHaveVotes({
       seasonType: seasonTypesTable.type,
     })
     .from(pollsTable)
+    .innerJoin(sportsTable, eq(pollsTable.sportId, sportsTable.id))
     .innerJoin(
       seasonsTable,
       and(
@@ -492,6 +421,7 @@ export async function getWeeksThatHaveVotes({
     .where(
       and(
         eq(pollsTable.slug, division),
+        eq(sportsTable.slug, sport),
         hasRankingsFor(pollsTable.id, weeksTable.id),
       ),
     );
@@ -517,7 +447,7 @@ export async function getVotesForWeekAndYearByVoter({
   const resolved = await resolvePollAndWeek({ sportId, division, year, week });
   if (!resolved) return {};
   return getVotesForPollWeekByVoter({
-    pollId: resolved.poll.id,
+    pollId: resolved.pollId,
     weekId: resolved.weekId,
     sportId,
     division,
@@ -533,7 +463,7 @@ export async function getVotesForWeekAndYearByVoter({
  * else its row id), and voter names come from one small query per page rather
  * than repeated on all 25 picks of every ballot.
  */
-export async function getVotesForPollWeekByVoter({
+async function getVotesForPollWeekByVoter({
   pollId,
   weekId,
 }: {
@@ -900,7 +830,11 @@ export type PollVoterBallotStats = {
   voterSince: Date | null;
 };
 
-/** Season ballot counts, plus every ballot submitted on this poll and the first one. */
+/**
+ * Season ballot counts, plus every ballot submitted on this poll and the first
+ * one. Counts only weeks with published rankings: the voters page is public,
+ * and an open week's count would show who has voted before publish.
+ */
 export async function getPollVoterBallotStatsForSeason({
   pollId,
   year,
@@ -921,7 +855,13 @@ export async function getPollVoterBallotStatsForSeason({
         eq(weeksTable.seasonTypeId, seasonTypesTable.id),
       )
       .innerJoin(seasonsTable, eq(seasonTypesTable.seasonId, seasonsTable.id))
-      .where(and(eq(ballotsTable.pollId, pollId), eq(seasonsTable.year, year)))
+      .where(
+        and(
+          eq(ballotsTable.pollId, pollId),
+          eq(seasonsTable.year, year),
+          hasRankingsFor(ballotsTable.pollId, ballotsTable.weekId),
+        ),
+      )
       .groupBy(ballotsTable.userId),
     db
       .select({
@@ -930,7 +870,12 @@ export async function getPollVoterBallotStatsForSeason({
         voterSince: sql<Date>`min(${ballotsTable.submittedAt})`,
       })
       .from(ballotsTable)
-      .where(eq(ballotsTable.pollId, pollId))
+      .where(
+        and(
+          eq(ballotsTable.pollId, pollId),
+          hasRankingsFor(ballotsTable.pollId, ballotsTable.weekId),
+        ),
+      )
       .groupBy(ballotsTable.userId),
   ]);
 

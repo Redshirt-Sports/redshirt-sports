@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import CollegeTeamsLoading from "@/components/teams/college-teams-loading";
+import CollegeTeamsLoading from "@/features/teams/components/college-teams-loading";
 
 describe("CollegeTeamsLoading", () => {
   it("renders an accessible loading state", () => {

@@ -9,6 +9,10 @@
     "check:types": "tsc --noEmit --emitDeclarationOnly false",
     "test": "vitest run",
     "test:watch": "vitest",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:push": "drizzle-kit push",
+    "db:studio": "drizzle-kit studio --verbose",
     "db:seed:users-with-ballots": "tsx seeds/users-with-ballots.ts",
     "test:integration": "vitest run --config vitest.integration.config.mts",
     "db:sync-from-prod": "tsx cli/db-sync-from-prod.ts",
@@ -26,6 +30,8 @@
     "./utils/school-ranking-history": "./src/utils/school-ranking-history.ts",
     "./rankings-cache-tags": "./src/rankings-cache-tags.ts",
     "./keys": "./keys.ts",
+    "./bowl-projections": "./src/bowl-projections/index.ts",
+    "./bowl-projections/cache-tags": "./src/bowl-projections/cache-tags.ts",
     "./playoff-bracket": "./src/playoff-bracket/index.ts",
     "./playoff-bracket/cache-tags": "./src/playoff-bracket/cache-tags.ts",
     "./ratings": "./src/ratings/index.ts",
@@ -39,7 +45,7 @@
     "@redshirt-sports/clients": "workspace:*",
     "@t3-oss/env-nextjs": "^0.13.11",
     "drizzle-orm": "catalog:",
-    "postgres": "^3.4.9",
+    "postgres": "^4.3.0",
     "server-only": "^0.0.1",
     "zod": "catalog:"
   },
@@ -48,7 +54,7 @@
     "@types/node": "catalog:",
     "dotenv": "^18.0.10",
     "drizzle-kit": "catalog:",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

@@ -20,6 +20,8 @@ function isAllowlistedCacheTag(tag: string) {
     tag.startsWith("ratings:") ||
     tag === "brackets" ||
     tag.startsWith("brackets:") ||
+    tag === "bowls" ||
+    tag.startsWith("bowls:") ||
     // Transfer portal and player pages, from `@redshirt-sports/db/portal/cache-tags`.
     tag.startsWith("portal:") ||
     tag.startsWith("player:")

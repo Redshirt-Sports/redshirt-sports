@@ -7,12 +7,15 @@ import type { WireConference, WireLevel, WireSchool } from "./wire";
  */
 export interface PortalPlayerData {
   doc: PublishedPlayerDoc;
-  /** False until the player has committed somewhere: the page is `noindex`. */
-  indexable: boolean;
   publishedAt: string;
   schools: Record<string, WireSchool>;
   levels: Record<string, WireLevel>;
   conferences: Record<string, WireConference>;
+  /**
+   * Players merged into this one, oldest id first. Articles tagged with any of
+   * them belong on this page.
+   */
+  mergedIds: number[];
 }
 
 /** What `/players/[slugId]` resolves to. */
@@ -34,6 +37,7 @@ export function playerReferences(doc: PublishedPlayerDoc) {
     for (const recruitment of sport.recruitments) {
       recruitment.events.forEach(school);
       recruitment.offers.forEach(school);
+      recruitment.interest?.forEach(school);
       for (const place of [recruitment.origin, recruitment.destination]) {
         if (!place) continue;
         school(place);

@@ -5,8 +5,8 @@ import {
   getPollBySportAndSlug,
   getSchoolsBySanityIds,
   getSportIdBySlug,
-  getVoterBallots,
-  hasVoterVoted,
+  getVoterBallotForPollWeek,
+  hasBallotForPollWeek,
   isUserAssignedToPoll,
   PollWeekLockedError,
   requireVotingSeasonInfo,
@@ -18,12 +18,13 @@ import {
 import * as Sentry from "@sentry/nextjs";
 import { z } from "zod";
 
-import { voteRequestSchema } from "@/lib/schemas/vote-ballot";
 import {
   processBallotSanityIds,
   validateDivision,
   validateSport,
-} from "@/lib/vote-ballot";
+} from "@/features/rankings/vote-ballot";
+import { getBallotEligibleSanityIds } from "@/features/voting/ballot-eligible-schools";
+import { voteRequestSchema } from "@/features/voting/vote-ballot-schema";
 
 const RANKINGS_PUBLISHED_MESSAGE =
   "Voting is closed for this week because rankings have been published";
@@ -172,11 +173,7 @@ async function resolveVoteWrite(
     );
   }
 
-  const weekId = await resolveWeekIdForLegacyWeek({
-    sportId,
-    year,
-    legacyWeek: votingWeek,
-  });
+  const weekId = await votingWeekId(seasonInfo);
   if (!weekId) {
     return jsonError(
       `Unable to resolve week for year=${year} week=${votingWeek}`,
@@ -193,15 +190,22 @@ async function resolveVoteWrite(
   }
 
   const sanityEntries = processBallotSanityIds(validatedBody);
-  const schoolBySanityId = await getSchoolsBySanityIds(
-    sanityEntries.map((e) => e.sanityId),
-  );
+  const [schoolBySanityId, eligibleSanityIds] = await Promise.all([
+    getSchoolsBySanityIds(sanityEntries.map((e) => e.sanityId)),
+    getBallotEligibleSanityIds(validatedSport, pollSlug),
+  ]);
 
   const entries = [];
   for (const entry of sanityEntries) {
     const school = schoolBySanityId.get(entry.sanityId);
     if (!school) {
       return jsonError(`Unknown school id on ballot: ${entry.sanityId}`, 400);
+    }
+    if (!eligibleSanityIds.has(entry.sanityId)) {
+      return jsonError(
+        `School does not play in this poll's division: ${entry.sanityId}`,
+        400,
+      );
     }
     if (school.top25Eligible === false) {
       return jsonError(
@@ -228,6 +232,17 @@ async function resolveVoteWrite(
     seasonInfo,
     entries,
   };
+}
+
+/** The season lookup already found the voting week's id; resolve it only if it didn't. */
+function votingWeekId(seasonInfo: VotingSeasonInfo) {
+  return seasonInfo.weekId
+    ? Promise.resolve(seasonInfo.weekId)
+    : resolveWeekIdForLegacyWeek({
+        sportId: seasonInfo.sportId,
+        year: seasonInfo.year,
+        legacyWeek: seasonInfo.votingWeek,
+      });
 }
 
 function seasonTypeLabel(seasonInfo: VotingSeasonInfo) {
@@ -280,11 +295,9 @@ export async function POST(
     const resolved = await resolveVoteWrite(req, params);
     if (resolved instanceof Response) return resolved;
 
-    const alreadyVoted = await hasVoterVoted({
-      year: resolved.year,
-      week: resolved.votingWeek,
-      division: resolved.pollSlug,
-      sportId: resolved.sportId,
+    const alreadyVoted = await hasBallotForPollWeek({
+      pollId: resolved.poll.id,
+      weekId: resolved.weekId,
       userId: resolved.userId,
     });
     if (alreadyVoted) {
@@ -336,11 +349,9 @@ export async function PATCH(
     const resolved = await resolveVoteWrite(req, params);
     if (resolved instanceof Response) return resolved;
 
-    const alreadyVoted = await hasVoterVoted({
-      year: resolved.year,
-      week: resolved.votingWeek,
-      division: resolved.pollSlug,
-      sportId: resolved.sportId,
+    const alreadyVoted = await hasBallotForPollWeek({
+      pollId: resolved.poll.id,
+      weekId: resolved.weekId,
       userId: resolved.userId,
     });
     if (!alreadyVoted) {
@@ -424,28 +435,21 @@ export async function GET(
     const seasonInfo = await requireSeasonInfo(sportId, validatedSport);
     const { year, votingWeek } = seasonInfo;
 
-    const existingVotePromise = getVoterBallots({
-      userId: user.userId,
-      sportId,
-      division: validatedDivision,
-      week: votingWeek,
-      year,
-    });
-    const weekId = await resolveWeekIdForLegacyWeek({
-      sportId,
-      year,
-      legacyWeek: votingWeek,
-    });
-    const publishedPromise = weekId
-      ? arePollRankingsPublished({
-          pollId: poll.id,
-          weekId,
-        })
-      : Promise.resolve(false);
-    const [published, existingVote] = await Promise.all([
-      publishedPromise,
-      existingVotePromise,
-    ]);
+    const weekId = await votingWeekId(seasonInfo);
+    const [published, existingVote] = weekId
+      ? await Promise.all([
+          arePollRankingsPublished({ pollId: poll.id, weekId }),
+          getVoterBallotForPollWeek({
+            pollId: poll.id,
+            weekId,
+            userId: user.userId,
+            sportId,
+            division: validatedDivision,
+            week: votingWeek,
+            year,
+          }),
+        ])
+      : [false, []];
 
     const hasVoted = existingVote.length > 0;
 

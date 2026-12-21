@@ -1,5 +1,6 @@
 import {
   ballotBody,
+  eligibleSanityIds,
   schoolIdMap,
   seasonInfoInSeason,
   TEST_POLL_ID,
@@ -7,7 +8,7 @@ import {
   TEST_WEEK_ID,
   testPoll,
   voteParams,
-} from "../helpers/vote-fixtures";
+} from "@/__tests__/helpers/vote-fixtures";
 
 /**
  * Flow: form-shaped ballot body → vote API → submitBallot.
@@ -22,6 +23,7 @@ const {
   mockHasVoterVoted,
   mockResolveWeekIdForLegacyWeek,
   mockGetSchoolsBySanityIds,
+  mockGetBallotEligibleSanityIds,
   mockSubmitBallot,
   mockArePollRankingsPublished,
   mockGetVoterBallots,
@@ -44,6 +46,7 @@ const {
     mockHasVoterVoted: vi.fn(),
     mockResolveWeekIdForLegacyWeek: vi.fn(),
     mockGetSchoolsBySanityIds: vi.fn(),
+    mockGetBallotEligibleSanityIds: vi.fn(),
     mockSubmitBallot: vi.fn(),
     mockArePollRankingsPublished: vi.fn(),
     mockGetVoterBallots: vi.fn(),
@@ -60,18 +63,22 @@ vi.mock("@redshirt-sports/db/queries", () => ({
   getSportIdBySlug: mockGetSportIdBySlug,
   getPollBySportAndSlug: mockGetPollBySportAndSlug,
   isUserAssignedToPoll: mockIsUserAssignedToPoll,
-  hasVoterVoted: mockHasVoterVoted,
+  hasBallotForPollWeek: mockHasVoterVoted,
   resolveWeekIdForLegacyWeek: mockResolveWeekIdForLegacyWeek,
   getSchoolsBySanityIds: mockGetSchoolsBySanityIds,
   submitBallot: mockSubmitBallot,
   arePollRankingsPublished: mockArePollRankingsPublished,
-  getVoterBallots: mockGetVoterBallots,
+  getVoterBallotForPollWeek: mockGetVoterBallots,
   requireVotingSeasonInfo: mockRequireVotingSeasonInfo,
   PollWeekLockedError,
 }));
 
 vi.mock("@redshirt-sports/analytics/server", () => ({
   analytics: { capture: vi.fn() },
+}));
+
+vi.mock("@/features/voting/ballot-eligible-schools", () => ({
+  getBallotEligibleSanityIds: mockGetBallotEligibleSanityIds,
 }));
 
 vi.mock("@sentry/nextjs", () => ({
@@ -100,6 +107,9 @@ describe("vote submit flow", () => {
     mockHasVoterVoted.mockReset().mockResolvedValue(false);
     mockResolveWeekIdForLegacyWeek.mockReset().mockResolvedValue(TEST_WEEK_ID);
     mockGetSchoolsBySanityIds.mockReset().mockResolvedValue(schoolIdMap());
+    mockGetBallotEligibleSanityIds
+      .mockReset()
+      .mockResolvedValue(eligibleSanityIds());
     mockSubmitBallot.mockReset().mockResolvedValue(undefined);
     mockArePollRankingsPublished.mockReset().mockResolvedValue(false);
     mockRequireVotingSeasonInfo

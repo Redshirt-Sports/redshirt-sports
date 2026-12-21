@@ -1,7 +1,7 @@
 import type { PublishedTeamSheetRow } from "@redshirt-sports/db/ratings";
 import type { ReactElement, ReactNode } from "react";
 
-import type { RatingsSheetsModel } from "@/lib/ratings/data";
+import type { RatingsSheetsModel } from "@/features/ratings/ratings-queries";
 
 const record = (wins: number, losses: number, ties = 0) => ({
   wins,
@@ -312,8 +312,11 @@ export function weekModel(
 
 /** Pages wrap their async body in <Suspense>; resolve it so the body can be rendered. */
 export async function resolveSuspense(element: ReactNode): Promise<ReactNode> {
-  const suspense = element as ReactElement<{ children: ReactElement }>;
-  const inner = suspense.props.children;
+  const suspense = element as ReactElement<{
+    children: ReactElement | Promise<ReactElement>;
+  }>;
+  // A page resolves its params with `params.then(...)`, so the child may be a promise.
+  const inner = await suspense.props.children;
   const component = inner.type as (props: unknown) => Promise<ReactNode>;
   return component(inner.props);
 }

@@ -23,7 +23,21 @@ vi.mock("@/components/youtube-embed", () => ({
   ),
 }));
 
-vi.mock("@/components/bracket/bracket-embed", () => ({
+vi.mock("@/features/bowls/components/bowl-embed", () => ({
+  BowlEmbed: ({
+    projectionId,
+    caption,
+  }: {
+    projectionId: string;
+    caption?: string;
+  }) => (
+    <div data-testid="bowls" data-caption={caption}>
+      {projectionId}
+    </div>
+  ),
+}));
+
+vi.mock("@/features/brackets/components/bracket-embed", () => ({
   BracketEmbed: ({
     editionId,
     caption,
@@ -205,6 +219,11 @@ const richText = [
     caption: "Week 7 bracket",
   },
   {
+    _type: "bowlProjectionEmbed",
+    projectionId: "projection-1",
+    caption: "Week 14 bowls",
+  },
+  {
     _type: "unknown",
     _key: "missing",
   },
@@ -258,6 +277,11 @@ describe("RichText", () => {
     expect(screen.getByTestId("bracket")).toHaveAttribute(
       "data-caption",
       "Week 7 bracket",
+    );
+    expect(screen.getByTestId("bowls")).toHaveTextContent("projection-1");
+    expect(screen.getByTestId("bowls")).toHaveAttribute(
+      "data-caption",
+      "Week 14 bowls",
     );
     expect(logSpy).toHaveBeenCalled();
     logSpy.mockRestore();

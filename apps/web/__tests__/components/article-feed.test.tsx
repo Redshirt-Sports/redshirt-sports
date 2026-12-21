@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import type { StegaBranded } from "next-sanity";
 
-import ArticleFeed from "@/components/article-feed";
+import ArticleFeed from "@/features/articles/components/article-feed";
 import type { ArticleFeedItem } from "@/types/article";
 
 const testImage = {
@@ -19,7 +19,7 @@ const testImage = {
   crop: null,
 };
 
-vi.mock("@/components/article-card", () => ({
+vi.mock("@/features/articles/components/article-card", () => ({
   __esModule: true,
   default: ({
     title,

@@ -1,11 +1,11 @@
 import { client } from "@redshirt-sports/sanity/client";
 import type { Mock } from "vitest";
 
-import type { Ballot, BallotsByVoter } from "@/types";
 import {
   processVoterBallots,
   transformBallotToTeamIds,
-} from "@/utils/process-ballots";
+} from "@/features/voting/process-ballots";
+import type { Ballot, BallotsByVoter } from "@/types";
 
 vi.mock("@redshirt-sports/sanity/client", () => ({
   client: {

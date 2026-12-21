@@ -1,16 +1,15 @@
-import { requireArea } from "@/lib/access";
+import { AreaGate } from "@/components/area-gate";
 
 /**
  * Everything here is admin-only: rankings, voting panels, polls, ratings,
- * school IDs, brackets, and development. The route group keeps URLs as they
+ * school IDs, and development. The route group keeps URLs as they
  * were; this layout keeps everyone else out (a 404). Each Server Action
  * checks again.
  */
-export default async function AdminOnlyLayout({
+export default function AdminOnlyLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  await requireArea("admin");
-  return children;
+  return <AreaGate area="admin">{children}</AreaGate>;
 }

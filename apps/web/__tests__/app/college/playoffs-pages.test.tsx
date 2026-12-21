@@ -14,15 +14,24 @@ const data = vi.hoisted(() => ({
 }));
 const mockGetPageMetadata = vi.hoisted(() => vi.fn((input: unknown) => input));
 
-vi.mock("@/lib/bracket-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/bracket-data")>()),
+vi.mock("@/components/json-ld", () => ({
+  JsonLdScript: ({ data, id }: { data: unknown; id: string }) => (
+    <script type="application/ld+json" id={id} data-testid="json-ld">
+      {JSON.stringify(data)}
+    </script>
+  ),
+}));
+vi.mock("@/features/brackets/brackets-queries", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/brackets/brackets-queries")
+  >()),
   ...data,
 }));
 vi.mock("@/lib/global-seo-settings", () => ({
   fetchGlobalSeoSettings: async () => ({ footerLogo: { id: "image-logo" } }),
   getPageMetadata: mockGetPageMetadata,
 }));
-vi.mock("@/components/bracket/builder/bracket-builder", () => ({
+vi.mock("@/features/brackets/components/builder/bracket-builder", () => ({
   BracketBuilder: ({
     model,
     logo,
@@ -35,14 +44,17 @@ vi.mock("@/components/bracket/builder/bracket-builder", () => ({
     </div>
   ),
 }));
-vi.mock("@/components/bracket/bracket-page-view", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@/components/bracket/bracket-page-view")
-  >()),
-  BracketPageView: ({ model }: { model: { edition: { id: string } } }) => (
-    <div data-testid="view">{model.edition.id}</div>
-  ),
-}));
+vi.mock(
+  "@/features/brackets/components/bracket-page-view",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@/features/brackets/components/bracket-page-view")
+    >()),
+    BracketPageView: ({ model }: { model: { edition: { id: string } } }) => (
+      <div data-testid="view">{model.edition.id}</div>
+    ),
+  }),
+);
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
@@ -94,6 +106,19 @@ describe("playoff bracket pages", () => {
       title: "2026 FCS Playoff Bracket Projection After Week 7",
       description:
         "If the playoffs started after Week 7: our projected 2026 FCS Playoff Bracket, with every seed, first-round matchup and host.",
+      // The newest season duplicates the landing page, so names it canonical.
+      slug: "/college/football/playoffs/fcs",
+    });
+  });
+
+  it("keeps an older season's page as its own canonical", async () => {
+    data.loadBracketPage.mockResolvedValue({ ...model, seasons: [2027, 2026] });
+    const params = Promise.resolve({
+      sport: "football",
+      division: "fcs",
+      year: "2026",
+    });
+    await expect(seasonMetadata({ params })).resolves.toMatchObject({
       slug: "/college/football/playoffs/fcs/2026",
     });
   });

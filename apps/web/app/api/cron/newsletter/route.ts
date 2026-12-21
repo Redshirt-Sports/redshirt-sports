@@ -1,5 +1,5 @@
-import { newsletterConfig } from "@/lib/newsletter/config";
-import { sendWeeklyDigest } from "@/lib/newsletter/weekly-digest";
+import { newsletterConfig } from "@/features/newsletter/config";
+import { sendWeeklyDigest } from "@/features/newsletter/weekly-digest";
 import { safeCompare } from "@/lib/safe-compare";
 
 export const maxDuration = 60;

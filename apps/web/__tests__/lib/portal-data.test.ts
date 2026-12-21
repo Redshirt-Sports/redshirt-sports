@@ -3,14 +3,19 @@ const {
   mockCacheTag,
   mockCacheLife,
   mockGetWire,
+  mockListSchools,
   mockListCycles,
   mockGetPlayer,
   mockListIndexable,
 } = vi.hoisted(() => ({
-  mockEnv: { PORTAL_PUBLIC: undefined as string | undefined },
+  mockEnv: {
+    PORTAL_PUBLIC: undefined as string | undefined,
+    RECRUITING_PUBLIC: undefined as string | undefined,
+  },
   mockCacheTag: vi.fn(),
   mockCacheLife: vi.fn(),
   mockGetWire: vi.fn(),
+  mockListSchools: vi.fn(),
   mockListCycles: vi.fn(),
   mockGetPlayer: vi.fn(),
   mockListIndexable: vi.fn(),
@@ -22,24 +27,29 @@ vi.mock("next/cache", () => ({
   cacheLife: mockCacheLife,
 }));
 vi.mock("@redshirt-sports/db/queries", () => ({
-  getPublishedWire: mockGetWire,
+  getPublishedWirePage: mockGetWire,
+  listPublishedWireSchools: mockListSchools,
   listPublishedWireCycles: mockListCycles,
   getPublishedPlayer: mockGetPlayer,
   listIndexablePlayers: mockListIndexable,
 }));
 
+import { EMPTY_FILTERS } from "@/features/portal/components/wire-format";
 import {
   getCachedIndexablePlayers,
   getCachedPortalCycles,
   getCachedPortalPlayer,
-  getCachedPortalWire,
+  getCachedPortalWireSchools,
+  getPortalWirePage,
   isPortalSport,
   PORTAL_CACHE_LIFE,
   parseCycleYear,
   portalIsPublic,
   portalWireJsonPath,
   portalWirePath,
-} from "@/lib/portal-data";
+  portalWireSchoolsJsonPath,
+  recruitingIsPublic,
+} from "@/features/portal/portal-queries";
 
 describe("portal data", () => {
   afterEach(() => {
@@ -54,6 +64,16 @@ describe("portal data", () => {
     expect(portalIsPublic()).toBe(false);
     mockEnv.PORTAL_PUBLIC = "true";
     expect(portalIsPublic()).toBe(true);
+  });
+
+  it("shows recruiting only when the portal is public too", () => {
+    mockEnv.PORTAL_PUBLIC = "true";
+    mockEnv.RECRUITING_PUBLIC = undefined;
+    expect(recruitingIsPublic()).toBe(false);
+    mockEnv.RECRUITING_PUBLIC = "true";
+    expect(recruitingIsPublic()).toBe(true);
+    mockEnv.PORTAL_PUBLIC = "false";
+    expect(recruitingIsPublic()).toBe(false);
   });
 
   it("knows its sports, years, and paths", () => {
@@ -74,14 +94,57 @@ describe("portal data", () => {
     expect(portalWireJsonPath("football", 2026)).toBe(
       "/api/v1/college/football/transfer-portal/2026",
     );
+    expect(portalWireSchoolsJsonPath("football", 2026, "high_school")).toBe(
+      "/api/v1/college/football/recruiting/2026/schools",
+    );
   });
 
-  it("caches one wire per sport and cycle under its push tag", async () => {
+  it("caches each tracker page under its push tag", async () => {
     mockGetWire.mockResolvedValue({ rows: [] });
-    expect(await getCachedPortalWire("football", 2026)).toEqual({ rows: [] });
+    expect(await getPortalWirePage("football", 2026)).toEqual({ rows: [] });
     expect(mockCacheTag).toHaveBeenCalledWith("portal:football:2026");
     expect(mockCacheLife).toHaveBeenCalledWith(PORTAL_CACHE_LIFE);
-    expect(mockGetWire).toHaveBeenCalledWith("football", 2026);
+    expect(mockGetWire).toHaveBeenCalledWith(
+      "football",
+      2026,
+      "transfer",
+      EMPTY_FILTERS,
+      50,
+    );
+
+    // Recruiting is its own tracker, with its own tag.
+    await getPortalWirePage("football", 2027, "high_school", {
+      position: ["QB"],
+      page: 2,
+    });
+    expect(mockCacheTag).toHaveBeenCalledWith("recruiting:football:2027");
+    expect(mockGetWire).toHaveBeenLastCalledWith(
+      "football",
+      2027,
+      "high_school",
+      { ...EMPTY_FILTERS, position: ["QB"], page: 2 },
+      50,
+    );
+  });
+
+  it("sends a search straight to Postgres, uncached", async () => {
+    mockGetWire.mockResolvedValue({ rows: [] });
+    await getPortalWirePage("football", 2026, "transfer", { q: "brooks" }, 5);
+    expect(mockCacheTag).not.toHaveBeenCalled();
+    expect(mockGetWire).toHaveBeenCalledWith(
+      "football",
+      2026,
+      "transfer",
+      { ...EMPTY_FILTERS, q: "brooks" },
+      5,
+    );
+  });
+
+  it("caches the cycle's school list under its push tag", async () => {
+    mockListSchools.mockResolvedValue([]);
+    expect(await getCachedPortalWireSchools("football", 2026)).toEqual([]);
+    expect(mockCacheTag).toHaveBeenCalledWith("portal:football:2026");
+    expect(mockListSchools).toHaveBeenCalledWith("football", 2026, "transfer");
   });
 
   it("defaults to the newest published cycle, else the current one", async () => {

@@ -20,12 +20,14 @@ const {
   mockCapture: vi.fn(),
 }));
 
-vi.mock("@/lib/newsletter/config", () => ({ newsletterConfig: mockConfig }));
+vi.mock("@/features/newsletter/config", () => ({
+  newsletterConfig: mockConfig,
+}));
 vi.mock("@redshirt-sports/db/queries", () => ({ listPolls: mockListPolls }));
 vi.mock("@sentry/nextjs", () => ({ captureMessage: mockCapture }));
 
 import { GET } from "@/app/api/newsletter/confirm/route";
-import { signConfirmToken } from "@/lib/newsletter/token";
+import { signConfirmToken } from "@/features/newsletter/token";
 
 const SECRET = "s".repeat(64);
 const OK = { data: { id: "x" }, error: null };

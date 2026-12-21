@@ -164,6 +164,56 @@ export const emptyColumn = {
   ],
 } as unknown as NavColumnItem;
 
+/** A column with a feature card and sectioned links. */
+export const portalColumn = {
+  _key: "col-portal",
+  _type: "navbarColumn",
+  title: "Transfer Portal",
+  feature: {
+    kicker: "Tracker",
+    title: "Transfer Portal",
+    description: "Every portal move, all sports.",
+    linkText: "All portal moves",
+    openInNewTab: false,
+    href: "/transfer-portal",
+  },
+  links: [
+    {
+      _key: "link-fb-portal",
+      name: "Football",
+      description: "The 2027 football tracker",
+      section: "By sport",
+      openInNewTab: false,
+      href: "/college/football/transfer-portal",
+    },
+    {
+      _key: "link-submit",
+      name: "Submit a move",
+      description: null,
+      section: null,
+      openInNewTab: false,
+      href: "/transfer-portal/submit",
+    },
+    {
+      _key: "link-mbb-portal",
+      name: "Men's Basketball",
+      description: null,
+      section: "By sport",
+      openInNewTab: false,
+      href: "/college/mens-basketball/transfer-portal",
+    },
+  ],
+} as unknown as NavColumnItem;
+
+/** A feature card with no URL is ignored. */
+export const brokenFeatureColumn = {
+  ...portalColumn,
+  _key: "col-broken-feature",
+  title: "Broken Feature",
+  feature: { ...portalColumn.feature, href: null },
+  links: [],
+} as unknown as NavColumnItem;
+
 export const teamsLink = {
   _key: "link-teams",
   _type: "navbarLink",

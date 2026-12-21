@@ -11,7 +11,9 @@ const { mockConfig, mockBotId, mockLimit, mockSend, mockCapture } = vi.hoisted(
   }),
 );
 
-vi.mock("@/lib/newsletter/config", () => ({ newsletterConfig: mockConfig }));
+vi.mock("@/features/newsletter/config", () => ({
+  newsletterConfig: mockConfig,
+}));
 vi.mock("botid/server", () => ({ checkBotId: mockBotId }));
 vi.mock("@/server/ratelimit", () => ({
   newsletterSignupRatelimit: { limit: mockLimit },
@@ -22,12 +24,12 @@ vi.mock("@redshirt-sports/db/queries", () => ({
     { id: "poll-fcs", name: "FCS Top 25", sport: { name: "Football" } },
   ],
 }));
-vi.mock("@/lib/newsletter/email-logos", () => ({
+vi.mock("@/features/newsletter/email-logos", () => ({
   emailLogos: async () => ({ onLight: null, onDark: null }),
 }));
 
 import { POST } from "@/app/api/newsletter/subscribe/route";
-import { verifyConfirmToken } from "@/lib/newsletter/token";
+import { verifyConfirmToken } from "@/features/newsletter/token";
 
 const SECRET = "s".repeat(64);
 

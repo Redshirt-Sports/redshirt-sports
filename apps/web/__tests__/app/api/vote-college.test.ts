@@ -1,5 +1,6 @@
 import {
   ballotBody,
+  eligibleSanityIds,
   sampleBallotEntry,
   schoolIdMap,
   seasonInfoInSeason,
@@ -9,7 +10,7 @@ import {
   TEST_WEEK_ID,
   testPoll,
   voteParams,
-} from "../../helpers/vote-fixtures";
+} from "@/__tests__/helpers/vote-fixtures";
 
 const {
   mockAuth,
@@ -19,6 +20,7 @@ const {
   mockHasVoterVoted,
   mockResolveWeekIdForLegacyWeek,
   mockGetSchoolsBySanityIds,
+  mockGetBallotEligibleSanityIds,
   mockSubmitBallot,
   mockUpdateBallot,
   mockArePollRankingsPublished,
@@ -44,6 +46,7 @@ const {
     mockHasVoterVoted: vi.fn(),
     mockResolveWeekIdForLegacyWeek: vi.fn(),
     mockGetSchoolsBySanityIds: vi.fn(),
+    mockGetBallotEligibleSanityIds: vi.fn(),
     mockSubmitBallot: vi.fn(),
     mockUpdateBallot: vi.fn(),
     mockArePollRankingsPublished: vi.fn(),
@@ -63,19 +66,23 @@ vi.mock("@redshirt-sports/db/queries", () => ({
   getSportIdBySlug: mockGetSportIdBySlug,
   getPollBySportAndSlug: mockGetPollBySportAndSlug,
   isUserAssignedToPoll: mockIsUserAssignedToPoll,
-  hasVoterVoted: mockHasVoterVoted,
+  hasBallotForPollWeek: mockHasVoterVoted,
   resolveWeekIdForLegacyWeek: mockResolveWeekIdForLegacyWeek,
   getSchoolsBySanityIds: mockGetSchoolsBySanityIds,
   submitBallot: mockSubmitBallot,
   updateBallot: mockUpdateBallot,
   arePollRankingsPublished: mockArePollRankingsPublished,
-  getVoterBallots: mockGetVoterBallots,
+  getVoterBallotForPollWeek: mockGetVoterBallots,
   requireVotingSeasonInfo: mockRequireVotingSeasonInfo,
   PollWeekLockedError,
 }));
 
 vi.mock("@redshirt-sports/analytics/server", () => ({
   analytics: { capture: mockAnalyticsCapture },
+}));
+
+vi.mock("@/features/voting/ballot-eligible-schools", () => ({
+  getBallotEligibleSanityIds: mockGetBallotEligibleSanityIds,
 }));
 
 vi.mock("@sentry/nextjs", () => ({
@@ -133,6 +140,9 @@ function resetHappyPathMocks() {
   mockHasVoterVoted.mockReset().mockResolvedValue(false);
   mockResolveWeekIdForLegacyWeek.mockReset().mockResolvedValue(TEST_WEEK_ID);
   mockGetSchoolsBySanityIds.mockReset().mockResolvedValue(schoolIdMap());
+  mockGetBallotEligibleSanityIds
+    .mockReset()
+    .mockResolvedValue(eligibleSanityIds());
   mockSubmitBallot.mockReset().mockResolvedValue(undefined);
   mockUpdateBallot.mockReset().mockResolvedValue(undefined);
   mockArePollRankingsPublished.mockReset().mockResolvedValue(false);
@@ -319,6 +329,23 @@ describe("POST /api/vote/college/[sport]/rankings/[division]", () => {
     expect(res.status).toBe(400);
     const body = await res.json();
     expect(body.error).toMatch(/not eligible/i);
+  });
+
+  it("returns 400 for a school outside the poll's division", async () => {
+    const eligible = eligibleSanityIds();
+    eligible.delete("sanity-school-7");
+    mockGetBallotEligibleSanityIds.mockResolvedValue(eligible);
+    const res = await POST(postRequest(ballotBody()), {
+      params: voteParams(),
+    });
+    expect(res.status).toBe(400);
+    const body = await res.json();
+    expect(body.error).toMatch(/does not play in this poll's division/);
+    expect(mockGetBallotEligibleSanityIds).toHaveBeenCalledWith(
+      "football",
+      "fbs",
+    );
+    expect(mockSubmitBallot).not.toHaveBeenCalled();
   });
 
   it("submits ballot and returns 200 on happy path", async () => {
@@ -634,14 +661,29 @@ describe("GET /api/vote/college/[sport]/rankings/[division]", () => {
     expect(body.canEdit).toBe(false);
   });
 
-  it("treats a missing week as unpublished on GET", async () => {
-    mockGetVoterBallots.mockResolvedValue([sampleBallotEntry]);
+  it("reports no ballot and skips both reads when the week is missing on GET", async () => {
     mockResolveWeekIdForLegacyWeek.mockResolvedValue(null);
     const res = await GET(getRequest(), { params: voteParams() });
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.canEdit).toBe(true);
+    expect(body.hasVoted).toBe(false);
+    expect(body.canEdit).toBe(false);
     expect(mockArePollRankingsPublished).not.toHaveBeenCalled();
+    expect(mockGetVoterBallots).not.toHaveBeenCalled();
+  });
+
+  it("uses the season's week id without resolving it again on GET", async () => {
+    mockRequireVotingSeasonInfo.mockResolvedValue({
+      ...seasonInfoInSeason,
+      weekId: TEST_WEEK_ID,
+    });
+    const res = await GET(getRequest(), { params: voteParams() });
+    expect(res.status).toBe(200);
+    expect(mockResolveWeekIdForLegacyWeek).not.toHaveBeenCalled();
+    expect(mockArePollRankingsPublished).toHaveBeenCalledWith({
+      pollId: TEST_POLL_ID,
+      weekId: TEST_WEEK_ID,
+    });
   });
 
   it("returns 404 when poll is not found on GET", async () => {

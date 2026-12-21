@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
 import {
   resolveRankingsWeek,
   resolveRankingsYear,
-} from "@/lib/rankings-params";
+} from "@/features/rankings/rankings-params";
 
 describe("resolveRankingsYear", () => {
   it("parses a four-digit year", () => {

@@ -166,8 +166,7 @@ export function parseEspnScoreboard(
 }
 
 export type EspnScoreboardQuery =
-  | { seasonYear: number; seasonType: number; week: number }
-  | { date: string };
+  { seasonYear: number; seasonType: number; week: number } | { date: string };
 
 export function espnScoreboardUrl(input: {
   espnLeague: string;
@@ -258,7 +257,7 @@ export type EspnTeam = {
   mascot: string | null;
 };
 
-export function parseEspnTeam(payload: unknown): EspnTeam {
+function parseEspnTeam(payload: unknown): EspnTeam {
   const team = teamSchema.parse(payload);
   const displayName =
     team.displayName?.trim() ||

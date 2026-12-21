@@ -1,28 +1,34 @@
 import {
+  fakeWirePage,
+  wireData,
+  wireRow,
+} from "@/__tests__/helpers/portal-wire";
+import {
   activeFilterCount,
-  byStatus,
+  appendWirePage,
   chainCaption,
   EMPTY_FILTERS,
+  eligibilityChoices,
+  eligibilitySummary,
   filtersFromSearch,
   filtersToSearch,
-  filterWirePlayers,
   formatClass,
   formatHeight,
   formatSize,
   formatWireDate,
   groupWirePlayers,
   levelOptions,
-  needsFullWire,
-  pageList,
   playerName,
   playerOrigin,
+  positionGroups,
+  schoolOptionsAt,
   schoolView,
   share,
   statusTab,
-  wireCounts,
-  wireSchoolOptions,
-} from "@/components/portal/wire-format";
-import { wireData, wireRow } from "../../helpers/portal-wire";
+  statusTabs,
+  yearCount,
+  yearsLeft,
+} from "@/features/portal/components/wire-format";
 
 describe("wire formatting", () => {
   it("formats dates in one zone, sizes, classes, and years left", () => {
@@ -85,6 +91,29 @@ describe("wire formatting", () => {
     expect(playerOrigin(wireRow())).toBeNull();
   });
 
+  it("puts the high school in its own town, not the hometown", () => {
+    const row = {
+      highSchoolName: "Mt. Lebanon",
+      highSchoolCity: "Pittsburgh",
+      highSchoolState: "PA",
+    };
+    expect(playerOrigin(wireRow(row))).toBe("Mt. Lebanon (Pittsburgh, PA)");
+    expect(
+      playerOrigin(
+        wireRow({ ...row, hometownCity: "Pittsburgh", hometownState: "pa" }),
+      ),
+    ).toBe("Mt. Lebanon (Pittsburgh, PA)");
+    expect(
+      playerOrigin(
+        wireRow({
+          ...row,
+          hometownCity: "Lotzwil",
+          hometownState: "Switzerland",
+        }),
+      ),
+    ).toBe("Lotzwil, Switzerland");
+  });
+
   it("captions the new school's tile only when it needs saying", () => {
     expect(chainCaption(wireRow({ status: "withdrawn" }))).toBe("Returning");
     expect(chainCaption(wireRow({ status: "signed" }))).toBe("Signed");
@@ -108,28 +137,58 @@ describe("levels and schools", () => {
     ).toEqual([{ slug: "fcs", name: "FCS", nested: false }]);
   });
 
-  it("offers the schools on the wire, narrowed by level", () => {
-    const data = wireData([
-      wireRow({
-        eventId: 2,
-        recruitmentId: 2,
-        destination: { schoolId: "boise", subdivisionId: "fbs" },
-      }),
-      wireRow({
-        eventId: 1,
-        recruitmentId: 1,
-        origin: { schoolName: "Carroll College", divisionId: "naia" },
-      }),
+  it("narrows the school filter to a level's schools", () => {
+    const { levels } = wireData([]);
+    const options = [
+      {
+        key: "boise-state",
+        name: "Boise State",
+        school: null,
+        levelIds: ["d1", "fbs"],
+      },
+      {
+        key: "name:Carroll College",
+        name: "Carroll College",
+        school: null,
+        levelIds: ["naia"],
+      },
+      {
+        key: "montana",
+        name: "Montana",
+        school: null,
+        levelIds: ["d1", "fcs"],
+      },
+    ];
+    expect(schoolOptionsAt(options, levels, "")).toBe(options);
+    expect(
+      schoolOptionsAt(options, levels, "fbs").map((option) => option.key),
+    ).toEqual(["boise-state"]);
+    expect(
+      schoolOptionsAt(options, levels, "d1").map((option) => option.key),
+    ).toEqual(["boise-state", "montana"]);
+    expect(schoolOptionsAt(options, levels, "nope")).toEqual([]);
+  });
+});
+
+describe("position groups", () => {
+  it("splits football by side, and keeps a new position", () => {
+    const groups = positionGroups("football", [
+      { code: "QB", label: "Quarterback" },
+      { code: "CB", label: "Cornerback" },
+      { code: "XX", label: "Something New" },
     ]);
-    expect(wireSchoolOptions(data).map((option) => option.key)).toEqual([
-      "boise-state",
-      "name:Carroll College",
-      "montana",
+    expect(groups).toEqual([
+      { label: "Offense", positions: [{ code: "QB", label: "Quarterback" }] },
+      { label: "Defense", positions: [{ code: "CB", label: "Cornerback" }] },
+      { label: null, positions: [{ code: "XX", label: "Something New" }] },
     ]);
-    expect(wireSchoolOptions(data, "fbs").map((option) => option.key)).toEqual([
-      "boise-state",
+  });
+
+  it("leaves a small sport's positions in one list", () => {
+    const positions = [{ code: "PG", label: "Point Guard" }];
+    expect(positionGroups("basketball", positions)).toEqual([
+      { label: null, positions },
     ]);
-    expect(wireSchoolOptions(data, "nope")).toEqual([]);
   });
 });
 
@@ -138,17 +197,18 @@ describe("filters in the URL", () => {
     const filters = {
       q: "brooks",
       status: "committed" as const,
-      position: "QB",
+      position: ["QB", "WR"],
       level: "fcs",
       school: "montana",
       playerClass: "SO",
       gradTransfer: true,
+      eligibility: [2, 4],
       sort: "name" as const,
       page: 3,
     };
     const search = filtersToSearch(filters);
     expect(search).toBe(
-      "?status=committed&q=brooks&division=fcs&school=montana&pos=QB&class=SO&grad=1&sort=name&page=3",
+      "?status=committed&q=brooks&division=fcs&school=montana&class=SO&pos=QB&pos=WR&grad=1&elig=2&elig=4&sort=name&page=3",
     );
     expect(filtersFromSearch(search)).toEqual(filters);
     expect(filtersToSearch(EMPTY_FILTERS)).toBe("");
@@ -159,15 +219,46 @@ describe("filters in the URL", () => {
     ).toEqual({ ...EMPTY_FILTERS, q: "x".repeat(120) });
   });
 
-  it("counts what narrows the list, and knows when it needs every player", () => {
+  it("reads eligibility years sorted, once each, and only real ones", () => {
+    expect(
+      filtersFromSearch(
+        "?elig=3&elig=1&elig=3&elig=0&elig=7&elig=-1&elig=2.5&elig=two&elig=",
+      ).eligibility,
+    ).toEqual([0, 1, 3]);
+  });
+
+  it("reads the announced tab and caps the page", () => {
+    expect(filtersFromSearch("?status=announced&page=99999")).toEqual({
+      ...EMPTY_FILTERS,
+      status: "announced",
+      page: 2000,
+    });
+    // Picks come back sorted and once each, so one set is one cached view.
+    expect(
+      filtersFromSearch(new URLSearchParams("pos=WR&pos=QB&pos=WR&pos="))
+        .position,
+    ).toEqual(["QB", "WR"]);
+    expect(
+      filtersFromSearch(
+        `?${"ABCDEFGHIJ"
+          .split("")
+          .map((code) => `pos=${code}`)
+          .join("&")}`,
+      ).position,
+    ).toHaveLength(8);
+  });
+
+  it("counts what narrows the list", () => {
     expect(activeFilterCount(EMPTY_FILTERS)).toBe(0);
     expect(
       activeFilterCount({ ...EMPTY_FILTERS, q: "a", gradTransfer: true }),
     ).toBe(2);
-    expect(needsFullWire(EMPTY_FILTERS)).toBe(false);
-    expect(needsFullWire({ ...EMPTY_FILTERS, sort: "oldest" })).toBe(true);
-    expect(needsFullWire({ ...EMPTY_FILTERS, page: 2 })).toBe(true);
-    expect(needsFullWire({ ...EMPTY_FILTERS, position: "QB" })).toBe(true);
+    expect(
+      activeFilterCount({ ...EMPTY_FILTERS, position: ["QB", "WR"] }),
+    ).toBe(1);
+    expect(
+      activeFilterCount({ ...EMPTY_FILTERS, sort: "oldest", page: 2 }),
+    ).toBe(0);
   });
 });
 
@@ -208,53 +299,33 @@ describe("players", () => {
       isGradTransfer: true,
     }),
   ];
-  const data = wireData(rows);
-  const ids = (filters: Partial<typeof EMPTY_FILTERS>) =>
-    filterWirePlayers(data, { ...EMPTY_FILTERS, ...filters }).map(
-      (player) => player.recruitmentId,
-    );
-
   it("groups moves by player, latest first", () => {
     const players = groupWirePlayers(rows);
     expect(players.map((player) => player.recruitmentId)).toEqual([1, 2, 3]);
     expect(players[0]!.moves.map((move) => move.eventId)).toEqual([4, 3]);
   });
 
-  it("filters on everything but status, and sorts", () => {
-    expect(ids({})).toEqual([1, 2, 3]);
-    expect(ids({ position: "WR" })).toEqual([2]);
-    expect(ids({ playerClass: "SO" })).toEqual([1]);
-    expect(ids({ gradTransfer: true })).toEqual([3]);
-    expect(ids({ level: "fcs" })).toEqual([1, 3]);
-    expect(ids({ level: "fbs" })).toEqual([1]);
-    expect(ids({ level: "naia" })).toEqual([2]);
-    expect(ids({ level: "nope" })).toEqual([]);
-    expect(ids({ school: "boise-state" })).toEqual([1]);
-    expect(ids({ school: "montana" })).toEqual([1, 3]);
-    expect(ids({ school: "name:Carroll College" })).toEqual([2]);
-    expect(ids({ q: "hill" })).toEqual([2, 3]);
-    expect(ids({ q: "zane boise" })).toEqual([1]);
-    expect(ids({ q: "carroll" })).toEqual([2]);
-    expect(ids({ q: "  " })).toEqual([1, 2, 3]);
-    expect(ids({ sort: "oldest" })).toEqual([3, 2, 1]);
-    // By last name, then first.
-    expect(ids({ sort: "name" })).toEqual([3, 2, 1]);
-  });
-
-  it("splits players into status tabs and counts them", () => {
-    const players = filterWirePlayers(data, EMPTY_FILTERS);
+  it("puts signed and enrolled players under Committed", () => {
     expect(statusTab("signed")).toBe("committed");
+    expect(statusTab("enrolled")).toBe("committed");
     expect(statusTab("withdrawn")).toBe("withdrawn");
-    expect(byStatus(players, "committed").map((p) => p.recruitmentId)).toEqual([
-      1,
+  });
+});
+
+describe("announced players", () => {
+  it("have their own tab, on the portal only", () => {
+    expect(statusTab("announced")).toBe("announced");
+    expect(statusTabs("transfer").map((tab) => tab.label)).toEqual([
+      "All",
+      "Announced",
+      "Entered",
+      "Committed",
+      "Withdrawn",
     ]);
-    expect(byStatus(players, "")).toHaveLength(3);
-    expect(wireCounts(players)).toEqual({
-      all: 3,
-      entered: 1,
-      committed: 1,
-      withdrawn: 1,
-    });
+    // Only a transfer can be staged: recruits have no Announced tab.
+    expect(statusTabs("high_school").map((tab) => tab.value)).not.toContain(
+      "announced",
+    );
   });
 });
 
@@ -266,11 +337,46 @@ describe("numbers and pages", () => {
     expect(share(0, 0)).toBe("0%");
   });
 
-  it("lists pages around the current one, with gaps", () => {
-    expect(pageList(1, 1)).toEqual([1]);
-    expect(pageList(1, 3)).toEqual([1, 2, 3]);
-    expect(pageList(1, 36)).toEqual([1, 2, null, 36]);
-    expect(pageList(8, 36)).toEqual([1, null, 7, 8, 9, null, 36]);
-    expect(pageList(36, 36)).toEqual([1, null, 35, 36]);
+  it("adds a page under the last, skipping players already shown", () => {
+    const all = Array.from({ length: 4 }, (_, index) =>
+      wireRow({ eventId: 10 - index, recruitmentId: 10 - index }),
+    );
+    const first = fakeWirePage(all, "", 2);
+    // A new player pushes the list down, so page 2 repeats player 9.
+    all.unshift(wireRow({ eventId: 11, recruitmentId: 11, schoolId: "boise" }));
+    const merged = appendWirePage(first, fakeWirePage(all, "page=2", 2));
+    expect(merged.rows.map((row) => row.recruitmentId)).toEqual([10, 9, 8]);
+    expect(merged).toMatchObject({ page: 2, total: 5 });
+  });
+});
+
+describe("eligibility", () => {
+  it("offers the years reported, and keeps a pick no one has now", () => {
+    const counts = {
+      years: [
+        { years: 1, players: 4 },
+        { years: 3, players: 2 },
+      ],
+      unknown: 9,
+    };
+    expect(eligibilityChoices(counts, [])).toEqual(counts.years);
+    expect(eligibilityChoices(counts, [2, 3])).toEqual([
+      { years: 1, players: 4 },
+      { years: 2, players: 0 },
+      { years: 3, players: 2 },
+    ]);
+  });
+
+  it("gives one player's own count, past four too", () => {
+    expect(yearCount(1)).toBe("1 yr");
+    expect(yearsLeft(1)).toBe("1 yr left");
+    expect(yearsLeft(5)).toBe("5 yrs left");
+  });
+
+  it("sums up the picks in one line", () => {
+    expect(eligibilitySummary([])).toBe("All years");
+    expect(eligibilitySummary([1])).toBe("1 yr");
+    expect(eligibilitySummary([2])).toBe("2 yrs");
+    expect(eligibilitySummary([1, 5])).toBe("1, 5 yrs");
   });
 });

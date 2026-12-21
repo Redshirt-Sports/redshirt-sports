@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactElement, ReactNode } from "react";
 
-import { wireData, wireRow } from "../../helpers/portal-wire";
+import { fakeWirePage, wireRow } from "@/__tests__/helpers/portal-wire";
 
 const { mockPublic, mockCycles, mockWire, mockGetPageMetadata } = vi.hoisted(
   () => ({
@@ -12,26 +12,26 @@ const { mockPublic, mockCycles, mockWire, mockGetPageMetadata } = vi.hoisted(
   }),
 );
 
-vi.mock("@/lib/portal-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/portal-data")>()),
+vi.mock("@/features/portal/portal-queries", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/portal/portal-queries")
+  >()),
   portalIsPublic: mockPublic,
   getCachedPortalCycles: mockCycles,
-  getCachedPortalWire: mockWire,
+  getPortalWirePage: mockWire,
 }));
 vi.mock("@/lib/global-seo-settings", () => ({
   getPageMetadata: mockGetPageMetadata,
 }));
-vi.mock("@/components/portal/wire-view", () => ({
+vi.mock("@/features/portal/components/wire-view", () => ({
   WireView: (props: {
-    initialCounts: unknown;
-    totalPlayers: number;
     jsonUrl: string;
-    initial: { rows: unknown[] };
+    initial: { rows: unknown[]; counts: unknown; total: number };
   }) => (
     <div
       data-testid="wire-view"
-      data-total={props.totalPlayers}
-      data-counts={JSON.stringify(props.initialCounts)}
+      data-total={props.initial.total}
+      data-counts={JSON.stringify(props.initial.counts)}
       data-json={props.jsonUrl}
       data-initial={props.initial.rows.length}
     />
@@ -44,7 +44,7 @@ vi.mock("@/components/json-ld", () => ({
     </script>
   ),
 }));
-vi.mock("@/components/portal/wire-scope", () => ({
+vi.mock("@/features/portal/components/wire-scope", () => ({
   WireScope: (props: {
     year: number;
     years: number[];
@@ -91,16 +91,21 @@ import Loading from "@/app/college/[sport]/transfer-portal/loading";
 import TransferPortalPage, {
   generateMetadata,
 } from "@/app/college/[sport]/transfer-portal/page";
-import { portalSportLabel } from "@/components/portal/wire-page";
+import { portalSportLabel } from "@/features/portal/components/wire-page";
 
 /** The async content a page wraps in Suspense, rendered to an element. */
 async function content(page: ReactElement) {
-  const suspense = page as ReactElement<{ children: ReactElement }>;
-  const child = suspense.props.children as ReactElement<object>;
-  const Component = child.type as (props: object) => Promise<ReactElement>;
-  const inner = await Component(child.props);
-  const Wire = inner.type as (props: object) => Promise<ReactElement>;
-  return Wire(inner.props as object);
+  const suspense = page as ReactElement<{ children: Promise<ReactElement> }>;
+  // Unwrap the async components down to the rendered tracker.
+  let element = await suspense.props.children;
+  while (typeof element.type === "function") {
+    const next = (element.type as (props: object) => unknown)(
+      element.props as object,
+    );
+    if (!(next instanceof Promise)) break;
+    element = await next;
+  }
+  return element;
 }
 
 const rows = [
@@ -123,7 +128,7 @@ describe("transfer portal pages", () => {
   beforeEach(() => {
     mockPublic.mockReturnValue(true);
     mockCycles.mockResolvedValue({ cycles: [2026, 2025], current: 2026 });
-    mockWire.mockResolvedValue(wireData(rows));
+    mockWire.mockResolvedValue(fakeWirePage(rows));
   });
   afterEach(() => vi.clearAllMocks());
 
@@ -180,7 +185,13 @@ describe("transfer portal pages", () => {
     expect(screen.getByTestId("wire-view")).toHaveAttribute("data-total", "2");
     expect(screen.getByTestId("wire-view")).toHaveAttribute(
       "data-counts",
-      JSON.stringify({ all: 2, entered: 0, committed: 1, withdrawn: 1 }),
+      JSON.stringify({
+        all: 2,
+        announced: 0,
+        entered: 0,
+        committed: 1,
+        withdrawn: 1,
+      }),
     );
   });
 
@@ -238,7 +249,7 @@ describe("transfer portal pages", () => {
 
   it("offers the current season even before anything is published", async () => {
     mockCycles.mockResolvedValue({ cycles: [], current: 2027 });
-    mockWire.mockResolvedValue(wireData([]));
+    mockWire.mockResolvedValue(fakeWirePage([]));
     render(
       await content(
         TransferPortalPage({ params: Promise.resolve({ sport: "football" }) }),
@@ -259,7 +270,7 @@ describe("transfer portal pages", () => {
         }),
       ),
     );
-    expect(mockWire).toHaveBeenCalledWith("football", 2025);
+    expect(mockWire).toHaveBeenCalledWith("football", 2025, "transfer");
     expect(screen.getByTestId("wire-scope")).toHaveAttribute(
       "data-year",
       "2025",
@@ -308,7 +319,7 @@ describe("transfer portal pages", () => {
       noIndex: false,
     });
     // An empty cycle stays out of search until someone moves.
-    mockWire.mockResolvedValueOnce(wireData([]));
+    mockWire.mockResolvedValueOnce(fakeWirePage([]));
     expect(
       await generateMetadata({
         params: Promise.resolve({ sport: "football" }),

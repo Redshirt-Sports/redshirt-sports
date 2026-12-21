@@ -2,7 +2,7 @@ import {
   digestIssueKey,
   digestWeekLabel,
   digestWindow,
-} from "@/lib/newsletter/digest";
+} from "@/features/newsletter/digest";
 
 describe("weekly digest dates", () => {
   const sundayMorning = new Date("2026-11-22T13:00:00.000Z"); // 8 AM Eastern

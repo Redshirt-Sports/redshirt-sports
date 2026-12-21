@@ -1,7 +1,7 @@
 const { mockListPolls } = vi.hoisted(() => ({ mockListPolls: vi.fn() }));
 vi.mock("@redshirt-sports/db/queries", () => ({ listPolls: mockListPolls }));
 
-import { readChoices } from "@/lib/newsletter/choices";
+import { readChoices } from "@/features/newsletter/choices";
 
 function form(entries: [string, string][]) {
   const data = new FormData();

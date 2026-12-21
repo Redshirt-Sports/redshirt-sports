@@ -5,11 +5,13 @@ import {
   bigint,
   boolean,
   check,
+  date,
   doublePrecision,
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   serial,
   smallint,
   text,
@@ -22,7 +24,10 @@ import {
 import {
   CLOSED_RECRUITMENT_STATUSES,
   EVENT_SOURCE_TYPES,
+  FILM_KINDS,
+  FILM_SITES,
   FIRST_PLAYER_ID,
+  INTEREST_EVENT_TYPES,
   PLAYER_CLASS_CODES,
   PLAYER_ID_PROVIDERS,
   PLAYER_SUBMISSION_STATUSES,
@@ -32,7 +37,8 @@ import {
   RECRUITMENT_KINDS,
   RECRUITMENT_STATUSES,
   SCHOOL_EVENT_TYPES,
-  STORY_SLUG_PATTERN,
+  VISIT_EVENT_TYPES,
+  VISIT_TYPES,
 } from "./portal/constants";
 
 const timestamps = {
@@ -51,12 +57,7 @@ const defaultColumns = {
   ...timestamps,
 };
 
-export const SEASON_TYPE_CODES = {
-  PRESEASON: 1,
-  REGULAR_SEASON: 2,
-  POSTSEASON: 3,
-  OFF_SEASON: 4,
-} as const;
+export { SEASON_TYPE_CODES } from "./season-type-codes";
 
 export const sportsTable = pgTable("sports", {
   id: text("id").primaryKey(),
@@ -145,7 +146,7 @@ export const usersTable = pgTable(
   (table) => [
     check(
       "users_table_roles_check",
-      sql`${table.roles} <@ array['portal', 'ballots']::text[]`,
+      sql`${table.roles} <@ array['portal', 'recruiting', 'ballots', 'postseason']::text[]`,
     ),
   ],
 );
@@ -393,9 +394,9 @@ export const pollVotersTable = pgTable(
     lockedOutAt: timestamp("locked_out_at", { withTimezone: true }),
   },
   (table) => [
+    // Also serves poll_id lookups (its leading column).
     unique().on(table.pollId, table.userId),
     index().on(table.userId),
-    index().on(table.pollId),
     index("poll_voters_active_poll_id_index")
       .on(table.pollId)
       .where(sql`${table.revokedAt} is null`),
@@ -442,9 +443,9 @@ export const ballotEntriesTable = pgTable(
     points: integer("points").notNull(),
   },
   (table) => [
+    // Both also serve ballot_id lookups (their leading column).
     unique().on(table.ballotId, table.rank),
     unique().on(table.ballotId, table.schoolId),
-    index().on(table.ballotId),
     index().on(table.schoolId),
   ],
 );
@@ -478,7 +479,7 @@ export const pollMissedBallotsTable = pgTable(
   ],
 );
 
-/** Published Top 25 + others receiving votes. `rank` null = ORV only. */
+/** Published Top 25 + others receiving votes. Rank > 25 (or a legacy null) = ORV only. */
 export const pollRankingsTable = pgTable(
   "poll_rankings",
   {
@@ -849,6 +850,11 @@ export const bracketGamesTable = pgTable(
     homeSide: text("home_side"),
     siteLabel: text("site_label"),
     kickoffAt: timestamp("kickoff_at", { withTimezone: true }),
+    /**
+     * The date is set but the time isn't: `kickoff_at` holds noon Eastern on
+     * that day and the time shows as TBA.
+     */
+    kickoffTimeTba: boolean("kickoff_time_tba").notNull().default(false),
     status: text("status").notNull().default("scheduled"),
     sideAScore: integer("side_a_score"),
     sideBScore: integer("side_b_score"),
@@ -884,6 +890,166 @@ export const bracketGamesTable = pgTable(
       sql`(${table.sideAScore} is null or ${table.sideAScore} >= 0) and (${table.sideBScore} is null or ${table.sideBScore} >= 0)`,
     ),
     index("bracket_games_game_id_index").on(table.gameId),
+  ],
+);
+
+/**
+ * A bowl played in a season, set up from its Sanity `bowl` document. Name,
+ * short name and logo are copied in when the season is set up, so a later
+ * rename in Sanity never changes how a past season shows the bowl.
+ */
+export const bowlSeasonGamesTable = pgTable(
+  "bowl_season_games",
+  {
+    ...defaultColumns,
+    seasonId: text("season_id")
+      .notNull()
+      .references(() => seasonsTable.id, { onDelete: "cascade" }),
+    bowlSanityId: text("bowl_sanity_id").notNull(),
+    name: text("name").notNull(),
+    shortName: text("short_name").notNull(),
+    /** Stays the same through sponsor changes. */
+    slug: text("slug").notNull(),
+    /** Sanity image, as `schools.image`. */
+    logo: jsonb("logo"),
+    siteLabel: text("site_label"),
+    kickoffAt: timestamp("kickoff_at", { withTimezone: true }),
+    /** As `bracket_games.kickoff_time_tba`: noon Eastern, time shows as TBA. */
+    kickoffTimeTba: boolean("kickoff_time_tba").notNull().default(false),
+    /** Conference abbreviations with a contracted spot, a hint for pickers. */
+    tieIns: text("tie_ins").array().notNull().default(sql`'{}'::text[]`),
+    /**
+     * The playoff round the bowl hosts this season ("quarterfinal",
+     * "semifinal"), else null. Writer projections leave these bowls out.
+     */
+    playoffRound: text("playoff_round"),
+  },
+  (table) => [
+    check(
+      "bowl_season_games_playoff_round_check",
+      sql`${table.playoffRound} is null or ${table.playoffRound} in ('quarterfinal', 'semifinal')`,
+    ),
+    unique("bowl_season_games_season_id_bowl_sanity_id_unique").on(
+      table.seasonId,
+      table.bowlSanityId,
+    ),
+    unique("bowl_season_games_season_id_slug_unique").on(
+      table.seasonId,
+      table.slug,
+    ),
+  ],
+);
+
+/**
+ * One writer's bowl projection for a week (`kind` "projection"), or the
+ * season's official matchups once the bowls announce them ("official", no
+ * writer or week). Published editions are edited in place, so every article
+ * that embeds one shows the fix.
+ */
+export const bowlProjectionsTable = pgTable(
+  "bowl_projections",
+  {
+    ...defaultColumns,
+    seasonId: text("season_id")
+      .notNull()
+      .references(() => seasonsTable.id),
+    kind: text("kind").notNull(),
+    status: text("status").notNull().default("draft"),
+    weekId: text("week_id").references(() => weeksTable.id),
+    /** The byline: a Sanity `author` document. */
+    authorSanityId: text("author_sanity_id"),
+    /** Who made it in admin; staff without admin can edit only their own. */
+    createdByUserId: text("created_by_user_id").references(
+      () => usersTable.id,
+      { onDelete: "set null" },
+    ),
+    articleUrl: text("article_url"),
+    publicNote: text("public_note"),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
+    publishedByUserId: text("published_by_user_id").references(
+      () => usersTable.id,
+      { onDelete: "set null" },
+    ),
+  },
+  (table) => [
+    check(
+      "bowl_projections_kind_check",
+      sql`${table.kind} in ('projection', 'official')`,
+    ),
+    check(
+      "bowl_projections_status_check",
+      sql`${table.status} in ('draft', 'published')`,
+    ),
+    check(
+      "bowl_projections_identity_check",
+      sql`(${table.kind} = 'projection') = (${table.weekId} is not null and ${table.authorSanityId} is not null) and (${table.kind} = 'projection' or (${table.weekId} is null and ${table.authorSanityId} is null))`,
+    ),
+    check(
+      "bowl_projections_published_at_check",
+      sql`${table.status} <> 'published' or ${table.publishedAt} is not null`,
+    ),
+    check(
+      "bowl_projections_article_url_check",
+      sql`${table.articleUrl} is null or ${table.articleUrl} ~ '^https?://'`,
+    ),
+    // One projection per writer per week and one official lineup per season.
+    unique("bowl_projections_identity_unique")
+      .on(table.seasonId, table.kind, table.authorSanityId, table.weekId)
+      .nullsNotDistinct(),
+    index("bowl_projections_week_id_index").on(table.weekId),
+    index("bowl_projections_created_by_user_id_index").on(
+      table.createdByUserId,
+    ),
+    index("bowl_projections_published_by_user_id_index").on(
+      table.publishedByUserId,
+    ),
+  ],
+);
+
+/**
+ * A school placed on one side of a bowl in a projection. `replacesSchoolId`
+ * is the team that declined the bid this school took ("Rice, replacing
+ * Kansas State").
+ */
+export const bowlProjectionPicksTable = pgTable(
+  "bowl_projection_picks",
+  {
+    ...defaultColumns,
+    projectionId: text("projection_id")
+      .notNull()
+      .references(() => bowlProjectionsTable.id, { onDelete: "cascade" }),
+    seasonGameId: text("season_game_id")
+      .notNull()
+      .references(() => bowlSeasonGamesTable.id, { onDelete: "cascade" }),
+    side: text("side").notNull(),
+    schoolId: text("school_id")
+      .notNull()
+      .references(() => schoolsTable.id),
+    replacesSchoolId: text("replaces_school_id").references(
+      () => schoolsTable.id,
+    ),
+  },
+  (table) => [
+    check("bowl_projection_picks_side_check", sql`${table.side} in ('a', 'b')`),
+    check(
+      "bowl_projection_picks_replaces_check",
+      sql`${table.replacesSchoolId} is null or ${table.replacesSchoolId} <> ${table.schoolId}`,
+    ),
+    unique("bowl_projection_picks_projection_game_side_unique").on(
+      table.projectionId,
+      table.seasonGameId,
+      table.side,
+    ),
+    // A team plays in one bowl.
+    unique("bowl_projection_picks_projection_school_unique").on(
+      table.projectionId,
+      table.schoolId,
+    ),
+    index("bowl_projection_picks_season_game_id_index").on(table.seasonGameId),
+    index("bowl_projection_picks_school_id_index").on(table.schoolId),
+    index("bowl_projection_picks_replaces_school_id_index").on(
+      table.replacesSchoolId,
+    ),
   ],
 );
 
@@ -1072,6 +1238,9 @@ export const gamesTable = pgTable(
     index("games_week_id_index").on(table.weekId),
     index("games_home_school_id_index").on(table.homeSchoolId),
     index("games_away_school_id_index").on(table.awaySchoolId),
+    // The Studio's game picker: a kickoff window, newest first, stopping at
+    // the 20th name match instead of scanning every game ever ingested.
+    index("games_kickoff_at_index").on(table.kickoffAt),
   ],
 );
 
@@ -1413,6 +1582,37 @@ const inList = (column: AnyPgColumn, values: readonly string[]) =>
 const hasSchool = (schoolId: AnyPgColumn, schoolName: AnyPgColumn) =>
   sql`(${schoolId} is not null or ${schoolName} is not null)`;
 
+/**
+ * A high school players attended, picked from a list instead of retyped on
+ * every player. Managed on the admin High schools page (add, edit, merge).
+ */
+export const highSchoolsTable = pgTable(
+  "high_schools",
+  {
+    id: identityId(),
+    name: text("name").notNull(),
+    city: text("city"),
+    state: text("state"),
+    ...requiredTimestamps,
+  },
+  (table) => [
+    check(
+      "high_schools_name_check",
+      sql`length(trim(${table.name})) between 1 and 120`,
+    ),
+    // One row per school: "Central High School" can exist once per town.
+    uniqueIndex("high_schools_name_city_state_unique").on(
+      sql`lower(${table.name})`,
+      sql`lower(coalesce(${table.city}, ''))`,
+      sql`lower(coalesce(${table.state}, ''))`,
+    ),
+    index("high_schools_name_trgm_index").using(
+      "gin",
+      sql`${table.name} extensions.gin_trgm_ops`,
+    ),
+  ],
+);
+
 /** A person. One row for life, across sports, schools, and recruitments. */
 export const playersTable = pgTable(
   "players",
@@ -1430,6 +1630,16 @@ export const playersTable = pgTable(
     nameSearch: text("name_search").notNull(),
     hometownCity: text("hometown_city"),
     hometownState: text("hometown_state"),
+    /** The high school they attended, from `high_schools`. */
+    highSchoolId: bigint("high_school_id", { mode: "number" }).references(
+      (): AnyPgColumn => highSchoolsTable.id,
+      { onDelete: "set null" },
+    ),
+    /**
+     * A copy of the linked high school's name, kept in step by every write
+     * that sets `high_school_id` (and by rename and merge), so the push, the
+     * duplicate checks and submissions read it without a join.
+     */
     highSchoolName: text("high_school_name"),
     hsGradYear: smallint("hs_grad_year"),
     /** Reserved. The site shows a silhouette while this is null. */
@@ -1456,6 +1666,7 @@ export const playersTable = pgTable(
       "gin",
       sql`${table.nameSearch} extensions.gin_trgm_ops`,
     ),
+    index("players_high_school_id_index").on(table.highSchoolId),
     index("players_pending_since_index")
       .on(table.pendingSince)
       .where(sql`${table.pendingSince} is not null`),
@@ -1480,12 +1691,18 @@ export const playerSportsTable = pgTable(
     position: text("position"),
     heightIn: smallint("height_in"),
     weightLb: smallint("weight_lb"),
+    /** The number they wear now. Cleared when they enroll somewhere new. */
+    jerseyNumber: smallint("jersey_number"),
     ...requiredTimestamps,
   },
   (table) => [
     unique("player_sports_player_id_sport_id_unique").on(
       table.playerId,
       table.sportId,
+    ),
+    check(
+      "player_sports_jersey_number_check",
+      sql`${table.jerseyNumber} is null or ${table.jerseyNumber} between 0 and 99`,
     ),
     check(
       "player_sports_height_in_check",
@@ -1496,6 +1713,48 @@ export const playerSportsTable = pgTable(
       sql`${table.weightLb} is null or ${table.weightLb} between 80 and 500`,
     ),
     index("player_sports_sport_id_index").on(table.sportId),
+  ],
+);
+
+/**
+ * Links to a player's film on another site (Hudl, YouTube, ...). Published:
+ * the page links out to them. We never host or embed the video.
+ */
+export const playerFilmTable = pgTable(
+  "player_film",
+  {
+    id: identityId(),
+    playerSportId: bigint("player_sport_id", { mode: "number" })
+      .notNull()
+      .references(() => playerSportsTable.id, { onDelete: "cascade" }),
+    url: text("url").notNull(),
+    /** From the URL's host by `parseFilmUrl`; one of `FILM_SITES`. */
+    site: text("site").notNull(),
+    title: text("title").notNull(),
+    kind: text("kind").notNull(),
+    postedOn: date("posted_on", { mode: "string" }),
+    createdByUserId: text("created_by_user_id").references(
+      () => usersTable.id,
+      { onDelete: "set null" },
+    ),
+    ...requiredTimestamps,
+  },
+  (table) => [
+    unique("player_film_player_sport_id_url_unique").on(
+      table.playerSportId,
+      table.url,
+    ),
+    check(
+      "player_film_url_check",
+      sql`${table.url} ~ '^https://' and length(${table.url}) <= 500`,
+    ),
+    check("player_film_site_check", inList(table.site, FILM_SITES)),
+    check("player_film_kind_check", inList(table.kind, FILM_KINDS)),
+    check(
+      "player_film_title_check",
+      sql`length(${table.title}) between 1 and 120`,
+    ),
+    index("player_film_created_by_user_id_index").on(table.createdByUserId),
   ],
 );
 
@@ -1587,7 +1846,8 @@ export const recruitmentsTable = pgTable(
     isGradTransfer: boolean("is_grad_transfer").notNull().default(false),
     status: text("status").notNull().default("entered"),
     statusAt: timestamp("status_at", { withTimezone: true }).notNull(),
-    enteredAt: timestamp("entered_at", { withTimezone: true }).notNull(),
+    /** Null while staged: announced, not yet in the portal. */
+    enteredAt: timestamp("entered_at", { withTimezone: true }),
     destinationSchoolId: text("destination_school_id").references(
       () => schoolsTable.id,
     ),
@@ -1626,6 +1886,16 @@ export const recruitmentsTable = pgTable(
       "recruitments_closed_check",
       sql`(${inList(table.status, CLOSED_RECRUITMENT_STATUSES)}) = (${table.closedAt} is not null)`,
     ),
+    // Only a staged recruitment (or a staged player who never entered and
+    // withdrew) has no entry date. The push publishes neither.
+    check(
+      "recruitments_entered_at_check",
+      sql`${table.enteredAt} is not null or ${table.status} in ('announced', 'withdrawn')`,
+    ),
+    check(
+      "recruitments_staged_transfer_check",
+      sql`${table.status} <> 'announced' or ${table.kind} = 'transfer'`,
+    ),
     check(
       "recruitments_destination_check",
       sql`${table.status} not in ('committed', 'signed', 'enrolled') or ${hasSchool(table.destinationSchoolId, table.destinationSchoolName)}`,
@@ -1643,6 +1913,10 @@ export const recruitmentsTable = pgTable(
       table.playerSportId,
       table.enteredAt,
     ),
+    // The Staged page: only staged entries, a few hundred at most.
+    index("recruitments_staged_index")
+      .on(table.playerSportId)
+      .where(sql`${table.status} = 'announced'`),
     index("recruitments_kind_cycle_year_status_at_index").on(
       table.kind,
       table.cycleYear,
@@ -1690,12 +1964,14 @@ export const recruitmentEventsTable = pgTable(
     occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull(),
     schoolId: text("school_id").references(() => schoolsTable.id),
     schoolName: text("school_name"),
+    /** The coach who recruited the player, on an offer, contact, or visit. Published. */
+    recruiterName: text("recruiter_name"),
+    /** Official or unofficial, on a planned or made campus visit. Published. */
+    visitType: text("visit_type"),
     // Source fields are internal. They are never copied to the published tables.
     sourceType: text("source_type"),
     sourceUrl: text("source_url"),
     sourceNote: text("source_note"),
-    /** The Redshirt article this move came from. Public: published with the move. */
-    storySlug: text("story_slug"),
     voidedAt: timestamp("voided_at", { withTimezone: true }),
     voidReason: text("void_reason"),
     createdByUserId: text("created_by_user_id").references(
@@ -1718,8 +1994,16 @@ export const recruitmentEventsTable = pgTable(
       sql`(${inList(table.type, SCHOOL_EVENT_TYPES)}) = ${hasSchool(table.schoolId, table.schoolName)}`,
     ),
     check(
-      "recruitment_events_story_slug_check",
-      sql`${table.storySlug} is null or ${table.storySlug} ~ ${sql.raw(`'${STORY_SLUG_PATTERN}'`)}`,
+      "recruitment_events_recruiter_name_check",
+      sql`${table.recruiterName} is null or (${inList(table.type, INTEREST_EVENT_TYPES)} and length(${table.recruiterName}) between 1 and 80)`,
+    ),
+    check(
+      "recruitment_events_coach_visit_recruiter_check",
+      sql`${table.type} <> 'coach_visit' or ${table.recruiterName} is not null`,
+    ),
+    check(
+      "recruitment_events_visit_type_check",
+      sql`${table.visitType} is null or (${inList(table.type, VISIT_EVENT_TYPES)} and ${inList(table.visitType, VISIT_TYPES)})`,
     ),
     check(
       "recruitment_events_source_url_check",
@@ -1830,6 +2114,38 @@ export const playerDuplicateDismissalsTable = pgTable(
   ],
 );
 
+/**
+ * Players whose names look alike, found once when one of them is added or
+ * renamed (its 10 closest names at trigram similarity 0.4 or more). The
+ * duplicate queue reads these instead of searching names on every load,
+ * which grew with the table: 6.8 s at 200,000 players.
+ */
+export const playerDuplicatePairsTable = pgTable(
+  "player_duplicate_pairs",
+  {
+    playerAId: bigint("player_a_id", { mode: "number" })
+      .notNull()
+      .references(() => playersTable.id, { onDelete: "cascade" }),
+    playerBId: bigint("player_b_id", { mode: "number" })
+      .notNull()
+      .references(() => playersTable.id, { onDelete: "cascade" }),
+    /** Trigram similarity of the two names, 0 to 1. */
+    score: doublePrecision("score").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    // Stored smaller id first so a pair has exactly one row.
+    check(
+      "player_duplicate_pairs_order_check",
+      sql`${table.playerAId} < ${table.playerBId}`,
+    ),
+    primaryKey({ columns: [table.playerAId, table.playerBId] }),
+    index("player_duplicate_pairs_player_b_id_index").on(table.playerBId),
+  ],
+);
+
 /** Each "Push to site". `revalidated_at` stays null until the web caches were expired. */
 export const portalPushesTable = pgTable(
   "portal_pushes",
@@ -1910,6 +2226,10 @@ export const publishedPlayersTable = pgTable(
       .primaryKey()
       .references(() => playersTable.id, { onDelete: "cascade" }),
     slug: text("slug").notNull(),
+    /**
+     * Unused: every published player is open to search engines. Kept so the
+     * deploy before this one keeps working; drop it in a later migration.
+     */
     indexable: boolean("indexable").notNull().default(false),
     /** Set for a merged player: the URL redirects to this one. */
     redirectToPlayerId: bigint("redirect_to_player_id", {
@@ -1981,6 +2301,105 @@ export const publishedWireEventsTable = pgTable(
     index("published_wire_events_recruitment_id_index").on(table.recruitmentId),
     index("published_wire_events_player_id_index").on(table.playerId),
     index("published_wire_events_push_id_index").on(table.pushId),
+  ],
+);
+
+/**
+ * The tracker, one row per player per cycle: their latest move's facts as
+ * columns, so the public tracker filters, sorts, counts, and pages in
+ * Postgres instead of shipping the whole cycle to every browser. Built by
+ * the push from `published_wire_events`, which stays the source of truth.
+ */
+export const publishedWirePlayersTable = pgTable(
+  "published_wire_players",
+  {
+    recruitmentId: bigint("recruitment_id", { mode: "number" })
+      .primaryKey()
+      .references(() => recruitmentsTable.id, { onDelete: "cascade" }),
+    playerId: bigint("player_id", { mode: "number" })
+      .notNull()
+      .references(() => playersTable.id, { onDelete: "cascade" }),
+    sportId: text("sport_id")
+      .notNull()
+      .references(() => sportsTable.id),
+    kind: text("kind").notNull(),
+    cycleYear: smallint("cycle_year").notNull(),
+    /** The recruitment's status: announced, entered, committed, signed, enrolled, withdrawn. */
+    status: text("status").notNull(),
+    /** The status tab it counts under: signed and enrolled are committed. */
+    statusTab: text("status_tab")
+      .notNull()
+      .generatedAlwaysAs(
+        sql`case when status in ('signed', 'enrolled') then 'committed' else status end`,
+      ),
+    /** The latest move: "newest first" sorts by this, then `lastEventId`. */
+    lastAt: timestamp("last_at", { withTimezone: true }).notNull(),
+    lastEventId: bigint("last_event_id", { mode: "number" }).notNull(),
+    firstName: text("first_name").notNull(),
+    lastName: text("last_name").notNull(),
+    position: text("position"),
+    classAtEntry: text("class_at_entry"),
+    /** Years left as the player or public reports say; null when unknown. */
+    eligibilityYears: smallint("eligibility_years"),
+    isGradTransfer: boolean("is_grad_transfer").notNull(),
+    /** A school id, or null with only a name for a school we don't have. */
+    originSchoolId: text("origin_school_id"),
+    originSchoolName: text("origin_school_name"),
+    originDivisionId: text("origin_division_id"),
+    originSubdivisionId: text("origin_subdivision_id"),
+    destinationSchoolId: text("destination_school_id"),
+    destinationSchoolName: text("destination_school_name"),
+    destinationDivisionId: text("destination_division_id"),
+    destinationSubdivisionId: text("destination_subdivision_id"),
+    /** Lowercase player name and both schools' names, for the search box. */
+    searchText: text("search_text").notNull(),
+    /** The player's wire rows this cycle, newest first, as the site renders them. */
+    rows: jsonb("rows").notNull(),
+    pushId: bigint("push_id", { mode: "number" }).references(
+      () => portalPushesTable.id,
+      { onDelete: "set null" },
+    ),
+  },
+  (table) => [
+    check(
+      "published_wire_players_kind_check",
+      inList(table.kind, RECRUITMENT_KINDS),
+    ),
+    // Newest first, the default view, and its reverse.
+    index("published_wire_players_newest_index").on(
+      table.sportId,
+      table.kind,
+      table.cycleYear,
+      table.lastAt.desc().nullsFirst(),
+      table.lastEventId.desc().nullsFirst(),
+    ),
+    index("published_wire_players_name_index").on(
+      table.sportId,
+      table.kind,
+      table.cycleYear,
+      table.lastName,
+      table.firstName,
+    ),
+    // The status tabs: counts, and a tab's newest first.
+    index("published_wire_players_status_index").on(
+      table.sportId,
+      table.kind,
+      table.cycleYear,
+      table.statusTab,
+      table.lastAt.desc().nullsFirst(),
+    ),
+    index("published_wire_players_origin_school_index").on(
+      table.originSchoolId,
+    ),
+    index("published_wire_players_destination_school_index").on(
+      table.destinationSchoolId,
+    ),
+    index("published_wire_players_search_trgm_index").using(
+      "gin",
+      sql`${table.searchText} extensions.gin_trgm_ops`,
+    ),
+    index("published_wire_players_player_id_index").on(table.playerId),
+    index("published_wire_players_push_id_index").on(table.pushId),
   ],
 );
 
@@ -2074,6 +2493,17 @@ export const playerSportsTableRelations = relations(
     }),
     enrollments: many(playerEnrollmentsTable),
     recruitments: many(recruitmentsTable),
+    film: many(playerFilmTable),
+  }),
+);
+
+export const playerFilmTableRelations = relations(
+  playerFilmTable,
+  ({ one }) => ({
+    playerSport: one(playerSportsTable, {
+      fields: [playerFilmTable.playerSportId],
+      references: [playerSportsTable.id],
+    }),
   }),
 );
 

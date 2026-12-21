@@ -3,8 +3,8 @@ import { render, screen } from "@testing-library/react";
 import {
   getCachedVoterBreakdown,
   RankingsVoterBreakdown,
-} from "@/components/rankings/rankings-voter-breakdown";
-import VoterBallotBreakdown from "@/components/rankings/voter-ballot-breakdown";
+} from "@/features/rankings/components/rankings-voter-breakdown";
+import VoterBallotBreakdown from "@/features/rankings/components/voter-ballot-breakdown";
 
 const {
   mockGetSportIdBySlug,
@@ -23,7 +23,7 @@ vi.mock("@redshirt-sports/db/queries", () => ({
   getVotesForWeekAndYearByVoter: mockGetVotesForWeekAndYearByVoter,
 }));
 
-vi.mock("@/lib/rankings-data", () => ({
+vi.mock("@/features/rankings/rankings-queries", () => ({
   RANKINGS_CACHE_LIFE: { stale: 300, revalidate: 604800, expire: 2592000 },
   RANKINGS_CACHE_TAG: "rankings",
   rankingsSportTag: (sport: string) => `rankings:${sport}`,
@@ -37,15 +37,15 @@ vi.mock("@/lib/rankings-data", () => ({
   ) => `rankings:${sport}:${division}:${year}:${week}`,
 }));
 
-vi.mock("@/utils/process-ballots", () => ({
+vi.mock("@/features/voting/process-ballots", () => ({
   processVoterBallots: mockProcessVoterBallots,
 }));
 
-vi.mock("@/lib/ballot-match", () => ({
+vi.mock("@/features/rankings/ballot-match", () => ({
   computeBallotMatchPercent: mockComputeBallotMatchPercent,
 }));
 
-vi.mock("@/components/rankings/voter-ballot-breakdown", () => ({
+vi.mock("@/features/rankings/components/voter-ballot-breakdown", () => ({
   __esModule: true,
   default: ({ voterBreakdown }: { voterBreakdown: unknown[] }) => (
     <div data-testid="voter-breakdown">{voterBreakdown.length}</div>

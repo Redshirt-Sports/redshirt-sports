@@ -5,7 +5,7 @@ vi.mock("@redshirt-sports/sanity/client", async (importOriginal) => ({
   client: { fetch: mockFetch },
 }));
 
-import { emailLogos, toEmailLogo } from "@/lib/newsletter/email-logos";
+import { emailLogos, toEmailLogo } from "@/features/newsletter/email-logos";
 
 const svg = (id: string) => ({
   asset: { _ref: `image-${id}-2931x485-svg` },

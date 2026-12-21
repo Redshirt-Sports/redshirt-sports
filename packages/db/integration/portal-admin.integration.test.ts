@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import { PortalWriteError } from "../src/queries/players";
 import {
+  countPortalPlayers,
   createPortalPlayer,
   getPortalPlayer,
   listPortalPlayers,
@@ -13,7 +14,7 @@ import {
   updatePlayerBio,
   updatePlayerSport,
 } from "../src/queries/portal-admin";
-import { pushPortal } from "../src/queries/portal-publish";
+import { pushPortal, setPlayerHidden } from "../src/queries/portal-publish";
 import {
   recordRecruitmentEvent,
   voidRecruitmentEvent,
@@ -217,6 +218,37 @@ describe("portal admin queries", () => {
     ).toEqual([ids[0]]);
   });
 
+  it("searches, filters, counts and pages the desk list", async () => {
+    const jalen = await createPortalPlayer({
+      firstName: "Jálen",
+      lastName: "Brooks",
+      entry: entry(),
+    });
+    const marcus = await createPortalPlayer({
+      firstName: "Marcus",
+      lastName: "Brookshire",
+    });
+    const other = await createPortalPlayer({
+      firstName: "Ty",
+      lastName: "Lee",
+    });
+    await setPlayerHidden({ playerId: other.id, hidden: true });
+
+    const ids = async (filters: Parameters<typeof listPortalPlayers>[0]) =>
+      (await listPortalPlayers(filters)).map((player) => player.id);
+
+    expect(await ids({ search: "brook" })).toEqual([marcus.id, jalen.id]);
+    expect(await ids({ search: "jalen br" })).toEqual([jalen.id]);
+    expect(await ids({ search: `#${other.id}` })).toEqual([other.id]);
+    expect(await ids({ status: "entered" })).toEqual([jalen.id]);
+    expect(await ids({ status: "committed" })).toEqual([]);
+    expect(await ids({ sportId: footballId })).toEqual([jalen.id]);
+    expect(await ids({ visibility: "hidden" })).toEqual([other.id]);
+    expect(await ids({ visibility: "visible" })).toEqual([marcus.id, jalen.id]);
+    expect(await countPortalPlayers({ search: "brook" })).toBe(2);
+    expect(await ids({ limit: 1, offset: 1 })).toEqual([marcus.id]);
+  });
+
   it("shows each sport's latest recruitment in the list", async () => {
     const { id } = await createPortalPlayer({
       firstName: "Jalen",
@@ -287,7 +319,7 @@ describe("portal admin queries", () => {
       updatePlayerSport({
         playerId: id,
         sportId: footballId,
-        attributes: { position: "C" },
+        attributes: { position: "PG" },
       }),
     ).rejects.toMatchObject({ code: "invalid_position" });
   });
@@ -304,6 +336,13 @@ describe("portal admin queries", () => {
       montana,
     ]);
     expect(await searchPortalSchools("m")).toEqual([]);
+    // A prefix beats a match in the middle, even with no abbreviation.
+    await db
+      .insert(schoolsTable)
+      .values({ name: "Belmont Abbey", sanityId: "sanity-belmont-abbey" });
+    expect(
+      (await searchPortalSchools("mon")).map((school) => school.name),
+    ).toEqual(["Montana", "Belmont Abbey"]);
     expect(await searchPortalSchools("%")).toEqual([]);
   });
 });

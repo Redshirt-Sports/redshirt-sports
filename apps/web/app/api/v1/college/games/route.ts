@@ -1,7 +1,7 @@
 import { searchGamesForPicker } from "@redshirt-sports/db/queries";
 import { NextResponse } from "next/server";
 
-import { clientIp } from "@/lib/rankings-api-route";
+import { clientIp } from "@/features/rankings/rankings-api-route";
 import { rankingsApiRatelimit } from "@/server/ratelimit";
 
 /**

@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { BracketSkeleton } from "@/components/bracket/bracket-skeleton";
-import { BracketBuilder } from "@/components/bracket/builder/bracket-builder";
-import { bracketBuilderName } from "@/lib/bracket-builder";
-import { bracketPaths, loadBracketBuilder } from "@/lib/bracket-data";
+import { bracketBuilderName } from "@/features/brackets/bracket-builder";
 import {
-  fetchGlobalSeoSettings,
-  getPageMetadata,
-} from "@/lib/global-seo-settings";
+  bracketPaths,
+  loadBracketBuilder,
+} from "@/features/brackets/brackets-queries";
+import { BracketBuilderSection } from "@/features/brackets/components/bracket-pages";
+import { BracketSkeleton } from "@/features/brackets/components/bracket-skeleton";
+import { getPageMetadata } from "@/lib/global-seo-settings";
 
 type Params = Promise<{ sport: string; division: string }>;
 
@@ -31,20 +31,12 @@ export async function generateMetadata({
   });
 }
 
-async function Builder({ params }: { params: Params }) {
-  const { sport, division } = await params;
-  // The settings are already fetched for this page's metadata.
-  const [model, settings] = await Promise.all([
-    loadBracketBuilder({ sport, division }),
-    fetchGlobalSeoSettings(),
-  ]);
-  return <BracketBuilder model={model} logo={settings?.footerLogo} />;
-}
-
 export default function BracketBuilderPage({ params }: { params: Params }) {
   return (
     <Suspense fallback={<BracketSkeleton />}>
-      <Builder params={params} />
+      {params.then(({ sport, division }) => (
+        <BracketBuilderSection sport={sport} division={division} />
+      ))}
     </Suspense>
   );
 }

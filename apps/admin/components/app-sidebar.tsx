@@ -11,6 +11,7 @@ import {
 } from "@redshirt-sports/ui/components/sidebar";
 import {
   type Icon,
+  IconBallAmericanFootball,
   IconBinaryTree,
   IconChartBar,
   IconChecklist,
@@ -18,6 +19,7 @@ import {
   IconHome,
   IconId,
   IconListDetails,
+  IconSchool,
   IconTransfer,
   IconTrophy,
   IconUserShield,
@@ -35,7 +37,7 @@ import type { Area } from "@/lib/access";
  * Every page in the nav and the area it belongs to. Items outside the
  * signed-in user's areas are left out; the pages 404 for them anyway.
  */
-export const NAV_ITEMS: {
+const NAV_ITEMS: {
   title: string;
   url: string;
   icon: Icon;
@@ -58,6 +60,12 @@ export const NAV_ITEMS: {
     area: "portal",
   },
   {
+    title: "High school recruiting",
+    url: "/recruiting",
+    icon: IconSchool,
+    area: "recruiting",
+  },
+  {
     title: "Ratings & SOS",
     url: "/ratings",
     icon: IconChartBar,
@@ -68,7 +76,13 @@ export const NAV_ITEMS: {
     title: "Playoff brackets",
     url: "/brackets",
     icon: IconBinaryTree,
-    area: "admin",
+    area: "brackets",
+  },
+  {
+    title: "Bowl projections",
+    url: "/bowls",
+    icon: IconBallAmericanFootball,
+    area: "bowls",
   },
   { title: "Staff", url: "/staff", icon: IconUserShield, area: "admin" },
   {

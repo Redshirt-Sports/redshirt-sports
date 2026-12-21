@@ -13,6 +13,7 @@ import type { Header } from "next/dist/lib/load-custom-routes";
 import { sanity } from "next-sanity/live/cache-life";
 
 import { env } from "@/env";
+import { type CmsRedirectRow, toCmsRedirects } from "@/lib/cms-redirects";
 
 const client = createClient({
   dataset,
@@ -85,6 +86,10 @@ const securityHeaders = [
 
 let nextConfig: NextConfig = {
   ...config,
+  // Lets a phone on the same Wi-Fi run the dev site at this machine's IP.
+  // Without it Next blocks the dev socket and the page never hydrates.
+  // `next dev` only; builds ignore it.
+  allowedDevOrigins: ["192.168.*.*"],
   cacheComponents: true,
   partialPrefetching: true,
   cacheLife: { default: sanity },
@@ -136,26 +141,9 @@ let nextConfig: NextConfig = {
   async redirects() {
     const query =
       '*[_type == "redirect" && !(_id in path("drafts.**")) && defined(source.current) && defined(destination.current)]{source,destination,permanent}';
-    const results =
-      await client.fetch<
-        Array<{
-          source: { current: string };
-          destination: { current: string };
-          permanent?: boolean;
-        }>
-      >(query);
-
-    const cmsRedirects = results
-      .filter(
-        (redirect) =>
-          redirect.source.current.startsWith("/") &&
-          redirect.destination.current.startsWith("/"),
-      )
-      .map((redirect) => ({
-        source: redirect.source.current,
-        destination: redirect.destination.current,
-        permanent: redirect.permanent === true,
-      }));
+    const cmsRedirects = toCmsRedirects(
+      await client.fetch<CmsRedirectRow[]>(query),
+    );
 
     return [
       {

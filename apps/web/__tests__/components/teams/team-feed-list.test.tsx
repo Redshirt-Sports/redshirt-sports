@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import { TeamFeedList } from "@/components/teams/team-feed-list";
+import { TeamFeedList } from "@/features/teams/components/team-feed-list";
 
 vi.mock("next/link", () => ({
   __esModule: true,

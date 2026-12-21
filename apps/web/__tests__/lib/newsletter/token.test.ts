@@ -2,7 +2,7 @@ import {
   CONFIRM_TOKEN_TTL_MS,
   signConfirmToken,
   verifyConfirmToken,
-} from "@/lib/newsletter/token";
+} from "@/features/newsletter/token";
 
 const SECRET = "a".repeat(64);
 const fan = (email = "fan@example.test") => ({

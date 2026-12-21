@@ -1,5 +1,5 @@
 export const TEST_USER_ID = "user_test_123";
-export const TEST_SPORT_ID = "sport_football";
+const TEST_SPORT_ID = "sport_football";
 export const TEST_POLL_ID = "poll_fbs";
 export const TEST_WEEK_ID = "week_2025_1";
 
@@ -57,10 +57,10 @@ export function schoolIdMap(
   return map;
 }
 
-/** Legacy shape: sanityId → schoolId only (for older helpers). */
-export function schoolIdOnlyMap() {
-  return new Map(
-    [...schoolIdMap().entries()].map(([sanityId, s]) => [sanityId, s.id]),
+/** The Sanity ids `schoolIdMap()` uses, as the poll's eligible schools. */
+export function eligibleSanityIds() {
+  return new Set(
+    Array.from({ length: 25 }, (_, i) => `sanity-school-${i + 1}`),
   );
 }
 

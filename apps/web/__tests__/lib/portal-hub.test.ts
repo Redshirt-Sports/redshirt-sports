@@ -3,16 +3,21 @@ const { mockCycles, mockWire } = vi.hoisted(() => ({
   mockWire: vi.fn(),
 }));
 
-vi.mock("@/lib/portal-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/portal-data")>()),
+vi.mock("@/features/portal/portal-queries", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/portal/portal-queries")
+  >()),
   getCachedPortalCycles: mockCycles,
-  getCachedPortalWire: mockWire,
+  getPortalWirePage: mockWire,
 }));
 
-import { getPortalHubData, latestPortalMoves } from "@/lib/portal-hub";
-import { wireData, wireRow } from "../helpers/portal-wire";
+import { fakeWirePage, wireRow } from "@/__tests__/helpers/portal-wire";
+import {
+  getPortalHubData,
+  latestPortalMoves,
+} from "@/features/portal/portal-hub-queries";
 
-const football = wireData([
+const football = fakeWirePage([
   wireRow({
     eventId: 3,
     playerId: 100001,
@@ -35,7 +40,7 @@ const football = wireData([
     occurredAt: "2026-01-05T17:00:00.000Z",
   }),
 ]);
-const hoops = wireData([
+const hoops = fakeWirePage([
   wireRow({
     eventId: 9,
     playerId: 100009,
@@ -93,18 +98,41 @@ describe("portal hub data", () => {
     );
     const hub = await getPortalHubData();
     expect(mockWire).toHaveBeenCalledWith("football", 2026);
+    // Each sport's own newest players, for its tracker tab.
+    expect(
+      hub.sports.map(({ sport, latest }) => [
+        sport,
+        latest.every((move) => move.sport === sport),
+        latest.length,
+      ]),
+    ).toEqual([
+      ["football", true, 2],
+      ["mens-basketball", true, 2],
+    ]);
     expect(mockWire).toHaveBeenCalledWith("womens-basketball", 2027);
     // A sport with no data is left out.
-    expect(hub.sports).toEqual([
+    expect(hub.sports.map(({ latest: _latest, ...sport }) => sport)).toEqual([
       {
         sport: "football",
         cycleYear: 2026,
-        counts: { all: 2, entered: 1, committed: 1, withdrawn: 0 },
+        counts: {
+          all: 2,
+          announced: 0,
+          entered: 1,
+          committed: 1,
+          withdrawn: 0,
+        },
       },
       {
         sport: "mens-basketball",
         cycleYear: 2026,
-        counts: { all: 2, entered: 1, committed: 0, withdrawn: 1 },
+        counts: {
+          all: 2,
+          announced: 0,
+          entered: 1,
+          committed: 0,
+          withdrawn: 1,
+        },
       },
     ]);
     expect(hub.moves).toHaveLength(4);

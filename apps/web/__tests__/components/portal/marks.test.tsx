@@ -1,18 +1,41 @@
 import { render, screen } from "@testing-library/react";
 
-import { SchoolMark } from "@/components/portal/marks";
+import { ClassChip, SchoolMark } from "@/features/portal/components/marks";
 
-vi.mock("@/components/rankings/team-mark", () => ({
-  TeamMark: (props: { shortName: string; name: string }) => (
+vi.mock("@/features/rankings/components/team-mark", () => ({
+  TeamMark: (props: { shortName: string; name: string; size: string }) => (
     <span
       data-testid="logo"
       data-short={props.shortName}
       data-name={props.name}
+      data-size={props.size}
     />
   ),
 }));
 
 describe("SchoolMark", () => {
+  it("sizes the logo to the circle, whatever size the circle is", () => {
+    render(
+      <SchoolMark
+        className="size-16"
+        view={{
+          key: "x",
+          name: "Montana",
+          school: {
+            name: "Montana",
+            shortName: "Montana",
+            abbreviation: null,
+            slug: null,
+            image: { asset: { _ref: "image-a" } },
+          },
+        }}
+      />,
+    );
+    const logo = screen.getByTestId("logo");
+    expect(logo).toHaveAttribute("data-size", "fill");
+    expect(logo.parentElement).toHaveClass("size-[68%]");
+  });
+
   it("draws the logo, naming it by whatever the school row has", () => {
     render(
       <SchoolMark
@@ -60,5 +83,19 @@ describe("SchoolMark", () => {
     expect(container).toHaveTextContent("CARR");
     rerender(<SchoolMark view={null} />);
     expect(screen.getByTitle("Undecided")).toHaveTextContent("?");
+  });
+});
+
+describe("ClassChip", () => {
+  it("shows the short class and reads out the long one", () => {
+    render(<ClassChip code="R-Jr" />);
+    expect(
+      screen.getByRole("img", { name: "Redshirt Junior" }),
+    ).toHaveTextContent("R-Jr");
+  });
+
+  it("reads out a class it doesn't know as written", () => {
+    render(<ClassChip code="5th" />);
+    expect(screen.getByRole("img", { name: "5th" })).toBeInTheDocument();
   });
 });

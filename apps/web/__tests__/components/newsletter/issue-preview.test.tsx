@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import { IssuePreview } from "@/components/newsletter/issue-preview";
+import { IssuePreview } from "@/features/newsletter/components/issue-preview";
 
 describe("IssuePreview", () => {
   it("shows placeholder rows while the headlines stream in", () => {
