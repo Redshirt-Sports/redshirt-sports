@@ -433,6 +433,53 @@ describe("getPublishedWirePage: filters, counts, and pages", () => {
     expect((await page({ q: "100%" }))!.total).toBe(0);
   });
 
+  it("searches from the start of words, and not by a state in parentheses alone", async () => {
+    const schools = await db
+      .insert(schoolsTable)
+      .values([
+        {
+          name: "Augustana University (South Dakota)",
+          shortName: "Augustana (SD)",
+        },
+        { name: "University of South Dakota", shortName: "South Dakota" },
+        { name: "University of Arkansas", shortName: "Arkansas" },
+        { name: "Kansas University", shortName: "Kansas" },
+      ])
+      .returning({ id: schoolsTable.id });
+    const lastNames = ["Viking", "Coyote", "Razorback", "O'Hawk"];
+    for (const [index, lastName] of lastNames.entries()) {
+      await createPortalPlayer({
+        firstName: "Test",
+        lastName,
+        highSchoolName: "Sentinel",
+        hometownCity: "Missoula",
+        hometownState: "MT",
+        entry: {
+          sportId: ids.football,
+          cycleYear: 2026,
+          origin: { schoolId: schools[index]!.id },
+          enteredAt: day(2),
+        },
+      });
+    }
+    await pushPortal({ trigger: "admin" });
+    const search = async (q: string) => names(await page({ q }));
+
+    expect(await search("South Dakota")).toEqual(["Coyote"]);
+    // Still being typed.
+    expect(await search("south dak")).toEqual(["Coyote"]);
+    // With the school's or the player's name, the state narrows.
+    expect(await search("augustana south dakota")).toEqual(["Viking"]);
+    expect(await search("Augustana (SD)")).toEqual(["Viking"]);
+    expect(await search("viking south dakota")).toEqual(["Viking"]);
+    expect(await search("kansas")).toEqual(["O'Hawk"]);
+    expect(await search("ark")).toEqual(["Razorback"]);
+    expect(await search("o'hawk")).toEqual(["O'Hawk"]);
+    // Regular expression syntax is only text.
+    expect(await search("kansas.*")).toEqual([]);
+    expect(await search("[(")).toHaveLength(8);
+  });
+
   it("lists the cycle's schools with the levels they were at", async () => {
     const schools = await listPublishedWireSchools("football", 2026);
     expect(schools.map((school) => [school.key, school.name])).toEqual([
