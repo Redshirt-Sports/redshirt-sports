@@ -92,7 +92,7 @@ export const WIRE_ELIGIBILITY_RANGE = { min: 0, max: 6 } as const;
 
 /** What a tracker view asks for: its filters, sort, and page. */
 export interface WireQuery {
-  /** Player or school name; every word must match. */
+  /** Player or school name; every word must start a word of either. */
   q: string;
   status: WireStatusTab;
   /** Position codes; a player at any of them matches. */
