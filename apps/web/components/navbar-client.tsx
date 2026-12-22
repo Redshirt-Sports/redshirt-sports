@@ -227,13 +227,13 @@ function HeaderActions() {
         className={cn(headerBreakpoints.searchField, searchFieldWidth)}
       />
       <Button
-        type="button"
         variant="ghost"
         size="icon"
         className={headerBreakpoints.searchButton}
         aria-label="Search"
+        render={<Link href="/search" prefetch={false} />}
       >
-        <Search className="size-4" />
+        <Search className="size-4" aria-hidden />
       </Button>
       <ModeToggle />
     </div>

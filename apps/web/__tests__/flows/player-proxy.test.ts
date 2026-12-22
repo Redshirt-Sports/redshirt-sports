@@ -1,17 +1,22 @@
 import { NextRequest } from "next/server";
 
-const { mockPublic, mockAddress, mockAuthProxy } = vi.hoisted(() => ({
-  mockPublic: vi.fn(),
-  mockAddress: vi.fn(),
-  mockAuthProxy: vi.fn(),
-}));
+const { mockPublic, mockAddress, mockAuthProxy, mockRedis } = vi.hoisted(
+  () => ({
+    mockRedis: { get: vi.fn(), set: vi.fn() },
+    mockPublic: vi.fn(),
+    mockAddress: vi.fn(),
+    mockAuthProxy: vi.fn(),
+  }),
+);
 
 vi.mock("@/features/portal/portal-queries", () => ({
   portalIsPublic: mockPublic,
 }));
 vi.mock("@redshirt-sports/db/queries", () => ({
   getPublishedPlayerAddress: mockAddress,
+  getPollBySportSlugAndPollSlug: vi.fn(),
 }));
+vi.mock("@/utils/redis", () => ({ default: mockRedis }));
 // One address per test file would hide repeat lookups, so don't cache here.
 vi.mock("@/features/portal/player-address-cache", () => ({
   createPlayerAddressCache:
@@ -34,6 +39,8 @@ const rewrittenTo = (res: Response) => res.headers.get("x-middleware-rewrite");
 
 describe("player proxy", () => {
   beforeEach(() => {
+    mockRedis.get.mockResolvedValue(null);
+    mockRedis.set.mockResolvedValue("OK");
     mockPublic.mockReturnValue(true);
     mockAddress.mockResolvedValue({ id: 100007, slug: "darnell-okafor" });
   });
@@ -45,6 +52,25 @@ describe("player proxy", () => {
     );
     expect(passedThrough(res)).toBe(true);
     expect(mockAddress).toHaveBeenCalledWith(100007);
+  });
+
+  it("answers from the shared cache without asking the database", async () => {
+    mockRedis.get.mockResolvedValueOnce({
+      address: { id: 100007, slug: "darnell-okafor" },
+    });
+    const res = await handlePlayerProxy(
+      request("/players/darnell-okafor-100007"),
+    );
+    expect(passedThrough(res)).toBe(true);
+    expect(mockAddress).not.toHaveBeenCalled();
+  });
+
+  it("asks the database when the shared cache is down", async () => {
+    mockRedis.get.mockRejectedValueOnce(new Error("redis down"));
+    mockRedis.set.mockRejectedValueOnce(new Error("redis down"));
+    mockAddress.mockResolvedValueOnce(null);
+    const res = await handlePlayerProxy(request("/players/nobody-999999"));
+    expect(res.status).toBe(404);
   });
 
   it("301s a stale slug, keeping the query string", async () => {
@@ -139,6 +165,11 @@ describe("player proxy", () => {
 describe("proxy routing", () => {
   afterEach(() => vi.clearAllMocks());
 
+  beforeEach(() => {
+    mockRedis.get.mockResolvedValue(null);
+    mockRedis.set.mockResolvedValue("OK");
+  });
+
   it("handles player URLs without Clerk and sends the rest to auth", async () => {
     mockPublic.mockReturnValue(true);
     mockAddress.mockResolvedValue(null);
@@ -153,10 +184,14 @@ describe("proxy routing", () => {
     expect(mockAuthProxy).toHaveBeenCalledWith(vote, event);
   });
 
-  it("runs on top-level paths, player profiles and the auth paths only", () => {
+  it("runs on top-level paths, player and section pages, and the auth paths only", () => {
     expect(config.matcher).toEqual([
       "/:slug",
       "/players/:slugId",
+      "/players/:slugId/:subpage",
+      "/people/:slug",
+      "/legal/:slug",
+      "/college/:sport/:path+",
       "/admin/:path*",
       "/vote/:path*",
       "/onboarding/:path*",

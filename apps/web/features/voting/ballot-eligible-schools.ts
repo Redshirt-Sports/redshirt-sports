@@ -1,5 +1,5 @@
 import type { SportParam } from "@redshirt-sports/clients/espn";
-import { client } from "@redshirt-sports/sanity/client";
+import { cachedSanityRemote } from "@redshirt-sports/sanity/live";
 import { ballotSchoolIdsBySportAndSubgroupingQuery } from "@redshirt-sports/sanity/queries";
 
 /**
@@ -10,9 +10,9 @@ export async function getBallotEligibleSanityIds(
   sport: SportParam,
   pollSlug: string,
 ): Promise<Set<string>> {
-  const ids = await client.fetch(ballotSchoolIdsBySportAndSubgroupingQuery, {
-    sport,
-    subgrouping: pollSlug,
+  const { data: ids } = await cachedSanityRemote({
+    query: ballotSchoolIdsBySportAndSubgroupingQuery,
+    params: { sport, subgrouping: pollSlug },
   });
   return new Set(ids ?? []);
 }

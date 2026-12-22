@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import { PostHog } from "posthog-node";
 
 import { keys } from "./keys";
@@ -13,6 +14,16 @@ export const analytics =
         // Don't batch events and flush immediately - we're running in a serverless environment
         flushAt: 1,
         flushInterval: 0,
+
+        // Without this the function can freeze as soon as it responds, with
+        // the event still unsent.
+        waitUntil: (promise) => {
+          try {
+            after(() => promise);
+          } catch {
+            // Not in a request (a build, or a cached render): nothing to hold.
+          }
+        },
 
         // Flags gate page renders; fall back fast rather than hold the page.
         featureFlagsRequestTimeoutMs: 1500,

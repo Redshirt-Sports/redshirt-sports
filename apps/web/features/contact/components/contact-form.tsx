@@ -12,6 +12,7 @@ import {
 } from "@redshirt-sports/ui/components/select";
 import { whenSelected } from "@redshirt-sports/ui/lib/utils";
 import { type ChangeEvent, type FormEvent, useState } from "react";
+import { z } from "zod";
 
 const TOPICS = [
   "General",
@@ -23,6 +24,44 @@ const TOPICS = [
 
 type Topic = (typeof TOPICS)[number];
 
+const contactSchema = z.object({
+  name: z.string().trim().min(1, "Enter your name."),
+  email: z.email("Enter an email address like name@example.com."),
+  articleUrl: z
+    .url("Enter a full link, starting with https://.")
+    .or(z.literal("")),
+  message: z.string().trim().min(1, "Write a message."),
+});
+
+type Field = keyof z.infer<typeof contactSchema>;
+type FieldErrors = Partial<Record<Field, string>>;
+
+/** Order on screen: the first of these with an error takes focus. */
+const FIELD_IDS: Record<Field, string> = {
+  name: "contact-name",
+  email: "contact-email",
+  articleUrl: "contact-url",
+  message: "contact-message",
+};
+
+function FieldError({ field, errors }: { field: Field; errors: FieldErrors }) {
+  const error = errors[field];
+  return error ? (
+    <p id={`${FIELD_IDS[field]}-error`} className="text-sm text-destructive">
+      {error}
+    </p>
+  ) : null;
+}
+
+function errorProps(field: Field, errors: FieldErrors) {
+  return errors[field]
+    ? {
+        "aria-invalid": true,
+        "aria-describedby": `${FIELD_IDS[field]}-error`,
+      }
+    : {};
+}
+
 export function ContactForm({ contactEmail }: { contactEmail: string }) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -30,9 +69,29 @@ export function ContactForm({ contactEmail }: { contactEmail: string }) {
   const [articleUrl, setArticleUrl] = useState("");
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [errors, setErrors] = useState<FieldErrors>({});
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    const parsed = contactSchema.safeParse({
+      name,
+      email: email.trim(),
+      articleUrl: articleUrl.trim(),
+      message,
+    });
+    if (!parsed.success) {
+      const found: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        found[issue.path[0] as Field] ??= issue.message;
+      }
+      setErrors(found);
+      setSubmitted(false);
+      const inOrder = Object.keys(FIELD_IDS) as Field[];
+      const first = inOrder.filter((field) => found[field])[0] as Field;
+      document.getElementById(FIELD_IDS[first])?.focus();
+      return;
+    }
+    setErrors({});
     const subject = encodeURIComponent(topic);
     const body = encodeURIComponent(
       [
@@ -43,7 +102,7 @@ export function ContactForm({ contactEmail }: { contactEmail: string }) {
         "",
         message,
       ]
-        .filter(Boolean)
+        .filter((line) => line !== null)
         .join("\n"),
     );
     window.location.href = `mailto:${contactEmail}?subject=${subject}&body=${body}`;
@@ -79,7 +138,9 @@ export function ContactForm({ contactEmail }: { contactEmail: string }) {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
+              {...errorProps("name", errors)}
             />
+            <FieldError field="name" errors={errors} />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="contact-email">
@@ -96,7 +157,9 @@ export function ContactForm({ contactEmail }: { contactEmail: string }) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              {...errorProps("email", errors)}
             />
+            <FieldError field="email" errors={errors} />
           </div>
         </div>
         <div className="grid gap-1.5">
@@ -139,7 +202,9 @@ export function ContactForm({ contactEmail }: { contactEmail: string }) {
             placeholder="https://example.com/your-story"
             value={articleUrl}
             onChange={(e) => setArticleUrl(e.target.value)}
+            {...errorProps("articleUrl", errors)}
           />
+          <FieldError field="articleUrl" errors={errors} />
         </div>
         <div className="grid gap-1.5">
           <Label htmlFor="contact-message">
@@ -158,9 +223,15 @@ export function ContactForm({ contactEmail }: { contactEmail: string }) {
             onChange={(event: ChangeEvent<HTMLTextAreaElement>) =>
               setMessage(event.target.value)
             }
-            aria-describedby="contact-message-hint"
+            aria-invalid={errors.message ? true : undefined}
+            aria-describedby={
+              errors.message
+                ? "contact-message-error contact-message-hint"
+                : "contact-message-hint"
+            }
             className="border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:bg-input/30 flex field-sizing-content min-h-16 w-full rounded-md border bg-transparent px-3 py-2 text-base shadow-xs transition-[color,box-shadow] outline-none focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
           />
+          <FieldError field="message" errors={errors} />
           <p
             id="contact-message-hint"
             className="text-sm text-muted-foreground"

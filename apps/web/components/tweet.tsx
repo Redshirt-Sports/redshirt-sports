@@ -1,7 +1,7 @@
 import { cacheLife, cacheTag } from "next/cache";
 import { Suspense } from "react";
 import { EmbeddedTweet, TweetSkeleton } from "react-tweet";
-import { fetchTweet, type Tweet } from "react-tweet/api";
+import { fetchTweet, type Tweet, TwitterApiError } from "react-tweet/api";
 
 import redis from "@/utils/redis";
 
@@ -11,6 +11,9 @@ export type TweetResult =
   | { status: "unavailable" }
   /** Twitter couldn't be reached or returned nothing; worth retrying. */
   | { status: "error" };
+
+/** How long a stored post is shown before checking its author still has it up. */
+const STORED_TWEET_SECONDS = 7 * 24 * 60 * 60;
 
 /** Redis is an optimization; an outage should fall through to Twitter. */
 async function bestEffort<T>(op: () => Promise<T>): Promise<T | undefined> {
@@ -34,7 +37,7 @@ export async function getAndCacheTweet(id: string): Promise<TweetResult> {
 
   const stored = await bestEffort(() => redis.get<Tweet>(`tweet:${id}`));
   if (stored) {
-    cacheLife("max");
+    cacheLife("weeks");
     return { status: "ok", tweet: stored };
   }
 
@@ -42,8 +45,10 @@ export async function getAndCacheTweet(id: string): Promise<TweetResult> {
     const { data, tombstone, notFound } = await fetchTweet(id);
 
     if (data) {
-      await bestEffort(() => redis.set(`tweet:${id}`, data));
-      cacheLife("max");
+      await bestEffort(() =>
+        redis.set(`tweet:${id}`, data, { ex: STORED_TWEET_SECONDS }),
+      );
+      cacheLife("weeks");
       return { status: "ok", tweet: data };
     }
     if (tombstone || notFound) {
@@ -53,6 +58,12 @@ export async function getAndCacheTweet(id: string): Promise<TweetResult> {
       return { status: "unavailable" };
     }
   } catch (error) {
+    if (error instanceof TwitterApiError && error.status === 403) {
+      // X won't embed this one (age-restricted, for example). Asking again
+      // every hour gets the same answer, so link to it and check daily.
+      cacheLife("days");
+      return { status: "error" };
+    }
     console.error("fetching the tweet failed with:", error);
   }
 

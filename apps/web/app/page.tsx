@@ -24,7 +24,7 @@ export async function generateMetadata(): Promise<Metadata> {
   );
 }
 
-export default async function HomePage() {
+export default function HomePage() {
   return draftAwarePage(<HomeRouteLoading />, async (options) => (
     <HomePageBody {...options} />
   ));

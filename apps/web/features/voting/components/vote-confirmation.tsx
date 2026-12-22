@@ -9,7 +9,8 @@ import {
   resolveWeekIdForLegacyWeek,
   type SportParam,
 } from "@redshirt-sports/db/queries";
-import { client, urlFor } from "@redshirt-sports/sanity/client";
+import { urlFor } from "@redshirt-sports/sanity/client";
+import { cachedSanityRemote } from "@redshirt-sports/sanity/live";
 import { schoolsByIdQuery } from "@redshirt-sports/sanity/queries";
 import { buttonVariants } from "@redshirt-sports/ui/components/button";
 import { Skeleton } from "@redshirt-sports/ui/components/skeleton";
@@ -102,9 +103,10 @@ export async function VoteConfirmationContent({
       : false;
   const canEdit = !published;
 
-  const [schools, voter, settings] = await Promise.all([
-    client.fetch(schoolsByIdQuery, {
-      ids: transformBallotToTeamIds(ballot),
+  const [{ data: schools }, voter, settings] = await Promise.all([
+    cachedSanityRemote({
+      query: schoolsByIdQuery,
+      params: { ids: transformBallotToTeamIds(ballot) },
     }),
     getUserDisplayFields(userId),
     fetchGlobalSeoSettings(),
@@ -150,9 +152,9 @@ export async function VoteConfirmationContent({
           </p>
         )}
       </div>
-      <div className="grid grid-cols-2 gap-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
+      <ol className="grid grid-cols-2 gap-6 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7">
         {schools.map((school, index) => (
-          <div className="flex flex-col items-center gap-2" key={school._id}>
+          <li className="flex flex-col items-center gap-2" key={school._id}>
             <div className="flex h-16 w-16 flex-col justify-center">
               <CustomImage image={school.image} width={60} height={60} />
             </div>
@@ -160,9 +162,9 @@ export async function VoteConfirmationContent({
               {index + 1}.{" "}
               {school.shortName ?? school.abbreviation ?? school.name}
             </p>
-          </div>
+          </li>
         ))}
-      </div>
+      </ol>
       <BallotShare
         input={share}
         pollUrl={`${baseUrl}/college/${sport}/rankings/${division}`}

@@ -521,6 +521,8 @@ export function WireView({
   const copy = TRACKER_COPY[scope.kind];
   const [filters, setFilters] = useState<WireFilters>(EMPTY_FILTERS);
   const [data, setData] = useState<PortalWirePage>(initial);
+  /** Bumped by "Try again" to run the same request once more. */
+  const [attempt, setAttempt] = useState(0);
   const [loadState, setLoadState] = useState<"idle" | "loading" | "error">(
     "idle",
   );
@@ -606,7 +608,7 @@ export function WireView({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [search, filters.q, initial, jsonUrl, urlRead]);
+  }, [search, filters.q, initial, jsonUrl, urlRead, attempt]);
 
   const { counts, total, page, pageSize } = data;
   const hasMore = page * pageSize < total;
@@ -956,11 +958,20 @@ export function WireView({
                 {loadState === "loading"
                   ? "Loading players…"
                   : loadState === "error"
-                    ? "Couldn't load these players. Try again."
+                    ? "Couldn't load these players."
                     : total === 0
                       ? "No players"
                       : `Showing ${visible.length.toLocaleString("en-US")} of ${total.toLocaleString("en-US")}`}
               </span>
+              {loadState === "error" ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAttempt((current) => current + 1)}
+                >
+                  Try again
+                </Button>
+              ) : null}
               {chips.map((chip) => (
                 <button
                   key={chip.key}
@@ -1045,7 +1056,7 @@ export function WireView({
               </Button>
               {moreState === "error" ? (
                 <p className="text-muted-foreground text-xs" role="status">
-                  Couldn't load more players. Try again.
+                  Couldn't load more players. Press Load more to try again.
                 </p>
               ) : null}
             </div>

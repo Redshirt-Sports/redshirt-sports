@@ -56,10 +56,15 @@ export async function handleRankingsApiGet(
     week?: string;
   },
 ) {
-  const { success: withinRateLimit } = await rankingsApiRatelimit.limit(
-    `rankings-api:${clientIp(request)}`,
-  );
-  if (!withinRateLimit) {
+  // Fails open: a limiter outage shouldn't take the API down with it.
+  const allowed = await rankingsApiRatelimit
+    .limit(`rankings-api:${clientIp(request)}`)
+    .then((result) => result.success)
+    .catch((error: unknown) => {
+      console.warn("Rankings API rate limiter unavailable:", error);
+      return true;
+    });
+  if (!allowed) {
     return jsonError("Too many requests. Please try again shortly.", 429);
   }
 

@@ -31,7 +31,7 @@ describe("BreadCrumbs", () => {
     );
 
     expect(
-      screen.getByRole("navigation", { name: "breadcrumb" }),
+      screen.getByRole("navigation", { name: "Breadcrumb" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Home" })).toHaveAttribute(
       "href",

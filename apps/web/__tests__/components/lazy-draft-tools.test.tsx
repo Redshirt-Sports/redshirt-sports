@@ -5,6 +5,10 @@ import {
   LazyVisualEditing,
 } from "@/components/lazy-draft-tools";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn() }),
+}));
+
 vi.mock("next-sanity/visual-editing/client-component", () => ({
   VisualEditing: ({
     onPerspectiveChange,

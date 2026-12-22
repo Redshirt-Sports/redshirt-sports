@@ -80,12 +80,11 @@ vi.mock("@redshirt-sports/sanity/live", () => ({
     perspective: "published",
     stega: false,
   },
+  cachedSanityRemote: async (options: unknown) => ({
+    data: await mockClientFetch(options),
+  }),
   getDynamicFetchOptions: vi.fn(),
   defineLive: vi.fn(),
-}));
-
-vi.mock("@redshirt-sports/sanity/client", () => ({
-  client: { fetch: mockClientFetch },
 }));
 
 vi.mock("@redshirt-sports/sanity/queries", () => ({

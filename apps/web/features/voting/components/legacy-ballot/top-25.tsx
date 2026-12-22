@@ -37,12 +37,12 @@ export type Top25FormRef = {
 };
 
 function rankString(rank: number) {
-  return z.string({
-    error: (issue) =>
-      issue.input === undefined
-        ? `Please select a team for rank ${rank}.`
-        : undefined,
-  });
+  const message = `Please select a team for rank ${rank}.`;
+  return z
+    .string({
+      error: (issue) => (issue.input === undefined ? message : undefined),
+    })
+    .min(1, message);
 }
 
 export const formSchema = z

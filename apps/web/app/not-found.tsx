@@ -12,14 +12,20 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-[calc(100vh-400px)] flex-col items-center justify-center gap-4 p-4">
-      <h1 className="text-foreground animate-bounce text-6xl font-bold">404</h1>
-      <p className="text-muted-foreground animate-fade-in text-lg">
-        The page you are looking for does not exist.
-      </p>
-      <Link href="/" aria-label="Return Home" className={buttonVariants()}>
-        Return Home
-      </Link>
+    <div className="flex min-h-[calc(100vh-400px)] flex-col items-center justify-center p-4">
+      {/* A fixed width and left edge, so the text stays put when the web font
+          replaces the fallback; centered text would move. */}
+      <div className="flex w-64 flex-col items-start gap-4">
+        <h1 className="text-foreground text-6xl motion-safe:animate-bounce font-bold">
+          404
+        </h1>
+        <p className="text-muted-foreground animate-fade-in text-lg">
+          This page doesn't exist.
+        </p>
+        <Link href="/" className={buttonVariants()}>
+          Return Home
+        </Link>
+      </div>
     </div>
   );
 }

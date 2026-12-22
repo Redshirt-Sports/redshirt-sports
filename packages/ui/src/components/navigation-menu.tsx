@@ -54,10 +54,7 @@ function NavigationMenuList({
 }: WithClassName<ComponentProps<typeof NavigationMenuListPrimitive>>) {
   return (
     <NavigationMenuListPrimitive
-      className={cn(
-        "flex flex-1 list-none items-center justify-center gap-1",
-        className,
-      )}
+      className={cn("flex flex-1 items-center justify-center gap-1", className)}
       {...props}
     />
   );

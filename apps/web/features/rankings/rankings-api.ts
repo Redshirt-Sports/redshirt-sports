@@ -12,6 +12,7 @@ import {
 import {
   getCachedFinalRankings,
   getCachedLatestFinalRankings,
+  getCachedWeeksThatHaveVotes,
 } from "@/features/rankings/rankings-queries";
 import {
   type ValidDivision,
@@ -199,7 +200,18 @@ export async function resolvePublicRankings({
   let resolvedYear = year;
   let resolvedWeek = week;
 
-  if (resolvedYear == null || resolvedWeek == null) {
+  if (resolvedYear != null && resolvedWeek != null) {
+    // Checked up front: an error thrown inside a cached read loses its message
+    // in production, so it can't tell "no such week" from a real failure.
+    const weeks = await getCachedWeeksThatHaveVotes({
+      year: resolvedYear,
+      division,
+      sport,
+    });
+    if (!weeks.some((entry) => entry.week === resolvedWeek)) {
+      return { ok: false, status: 404, error: "Rankings not found" };
+    }
+  } else {
     const latest = await getCachedLatestFinalRankings({ sport, division });
     if (!latest) {
       return { ok: false, status: 404, error: "Rankings not found" };
@@ -208,29 +220,20 @@ export async function resolvePublicRankings({
     resolvedWeek = latest.week;
   }
 
-  try {
-    const data = await getCachedFinalRankings({
-      year: resolvedYear,
-      week: resolvedWeek,
-      division,
-      sport,
-    });
+  const data = await getCachedFinalRankings({
+    year: resolvedYear,
+    week: resolvedWeek,
+    division,
+    sport,
+  });
 
-    return {
-      ok: true,
-      body: toPublicRankingsResponse({
-        sport,
-        division,
-        pollName: poll.name,
-        data,
-      }),
-    };
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Rankings not found";
-    if (message.includes("not found") || message.includes("Unable to find")) {
-      return { ok: false, status: 404, error: "Rankings not found" };
-    }
-    throw error;
-  }
+  return {
+    ok: true,
+    body: toPublicRankingsResponse({
+      sport,
+      division,
+      pollName: poll.name,
+      data,
+    }),
+  };
 }

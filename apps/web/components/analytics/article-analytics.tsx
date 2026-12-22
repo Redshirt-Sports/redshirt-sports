@@ -38,7 +38,9 @@ export function ArticleAnalytics({
     tags,
     publishedAt,
   });
-  propsRef.current = { title, sport, storyType, authors, tags, publishedAt };
+  useEffect(() => {
+    propsRef.current = { title, sport, storyType, authors, tags, publishedAt };
+  });
 
   useEffect(() => {
     const { title, sport, storyType, authors, tags, publishedAt } =

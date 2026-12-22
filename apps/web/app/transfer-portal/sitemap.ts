@@ -1,5 +1,6 @@
 import { PORTAL_SPORT_SLUGS } from "@redshirt-sports/db/portal";
 import type { MetadataRoute } from "next";
+import { connection } from "next/server";
 
 import {
   getCachedPortalCycles,
@@ -16,6 +17,9 @@ import { getBaseUrl } from "@/lib/get-base-url";
  * joins once recruiting is public. Empty while the portal is hidden.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // Built per request from the tagged cache. Regenerated as a static file, it
+  // fails on `Date.now()` and keeps serving the last good copy.
+  await connection();
   if (!portalIsPublic()) return [];
   const base = getBaseUrl().replace(/\/$/, "");
   const entries: MetadataRoute.Sitemap = [

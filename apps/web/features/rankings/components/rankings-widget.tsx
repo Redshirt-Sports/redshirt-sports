@@ -1,5 +1,6 @@
 "use client";
 
+import { weekTitle } from "@redshirt-sports/db/utils/week-mapping";
 import { Button } from "@redshirt-sports/ui/components/button";
 import {
   Card,
@@ -44,7 +45,7 @@ export function RankingsWidget({ polls }: { polls: RankingsWidgetPoll[] }) {
             {activePoll.label} Top 25
           </CardTitle>
           <CardDescription>
-            Week {activePoll.week} · {activePoll.year}
+            {weekTitle(activePoll.week)} · {activePoll.year}
           </CardDescription>
         </div>
         {polls.length > 1 ? (

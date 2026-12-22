@@ -67,7 +67,10 @@ describe("PersonPageContent", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "About" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: author.name }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 2 })).toBeNull();
     expect(screen.queryByTestId("pagination")).not.toBeInTheDocument();
   });
 

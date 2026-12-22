@@ -4,6 +4,7 @@ import { Button } from "@redshirt-sports/ui/components/button";
 import {
   Menu,
   MenuContent,
+  MenuGroup,
   MenuGroupLabel,
   MenuItem,
   MenuSeparator,
@@ -55,24 +56,28 @@ export function RatingsDownloadMenu({
         <ChevronDown className="size-4" />
       </MenuTrigger>
       <MenuContent align="end" className="w-64">
-        <MenuGroupLabel>{weekLabel}</MenuGroupLabel>
-        <Item
-          href={csvHref}
-          title="CSV"
-          detail="Opens in Excel, Numbers, or Sheets"
-        />
-        <Item
-          href={jsonHref}
-          title="JSON"
-          detail="Every number plus each team's games"
-        />
+        <MenuGroup>
+          <MenuGroupLabel>{weekLabel}</MenuGroupLabel>
+          <Item
+            href={csvHref}
+            title="CSV"
+            detail="Opens in Excel, Numbers, or Sheets"
+          />
+          <Item
+            href={jsonHref}
+            title="JSON"
+            detail="Every number plus each team's games"
+          />
+        </MenuGroup>
         <MenuSeparator />
-        <MenuGroupLabel>{year} season</MenuGroupLabel>
-        <Item
-          href={seasonHref}
-          title="Excel workbook"
-          detail="One sheet per week, plus column notes"
-        />
+        <MenuGroup>
+          <MenuGroupLabel>{year} season</MenuGroupLabel>
+          <Item
+            href={seasonHref}
+            title="Excel workbook"
+            detail="One sheet per week, plus column notes"
+          />
+        </MenuGroup>
       </MenuContent>
     </Menu>
   );

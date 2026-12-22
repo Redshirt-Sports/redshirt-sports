@@ -116,7 +116,6 @@ DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/redshirt_perf pnpm e
 
 Use `-v n=200000` for the 10x run in Phase 4. The bench refuses any `DATABASE_URL` that isn't `redshirt_perf` on the local stack.
 
-
 ## Phase 1 results: article-to-player links
 
 Measured on the same 1,065 posts, server `ms`, 10 uncached runs. Fair comparisons use `tags[]._ref`, an array every post has, because no post has `players` yet.

@@ -29,10 +29,15 @@ export async function GET(request: Request) {
     );
   }
 
-  const { success } = await rankingsApiRatelimit.limit(
-    `games-api:${clientIp(request)}`,
-  );
-  if (!success) {
+  // Fails open: a limiter outage shouldn't break the picker.
+  const allowed = await rankingsApiRatelimit
+    .limit(`games-api:${clientIp(request)}`)
+    .then((result) => result.success)
+    .catch((error: unknown) => {
+      console.warn("Game search rate limiter unavailable:", error);
+      return true;
+    });
+  if (!allowed) {
     return NextResponse.json(
       { error: "Too many requests. Please try again shortly." },
       { status: 429, headers: HEADERS },

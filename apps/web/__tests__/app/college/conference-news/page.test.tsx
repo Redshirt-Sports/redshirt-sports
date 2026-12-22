@@ -155,7 +155,7 @@ describe("ConferenceNewsPage", () => {
   it("generateMetadata throws notFound when conference data is missing", async () => {
     mockSanityFetchMetadata
       .mockResolvedValueOnce({ data: { displayName: "FBS" } })
-      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ data: null })
       .mockResolvedValueOnce({ data: { title: "Football" } });
 
     await expect(

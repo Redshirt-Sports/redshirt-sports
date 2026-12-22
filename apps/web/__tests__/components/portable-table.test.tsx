@@ -236,7 +236,11 @@ describe("PortableTable", () => {
     );
 
     const wrapper = container.firstElementChild as HTMLElement;
-    expect(wrapper).toHaveClass("not-prose", "overflow-x-auto");
-    expect(within(wrapper).getByRole("table")).toBeInTheDocument();
+    expect(wrapper).toHaveClass("not-prose");
+    const scroller = within(wrapper).getByRole("region", {
+      name: "Table, scrollable",
+    });
+    expect(scroller).toHaveClass("overflow-x-auto");
+    expect(within(scroller).getByRole("table")).toBeInTheDocument();
   });
 });
