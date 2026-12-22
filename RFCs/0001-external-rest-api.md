@@ -2,7 +2,7 @@
 
 - **Status:** Draft
 - **Author:** @colinkey
-- **Date:** 2026-12-20
+- **Date:** 2026-12-21
 
 ## Summary
 
@@ -29,10 +29,10 @@ This API is intentionally decoupled from `apps/web`'s internal endpoints and exi
 ### Runtime & monorepo fit
 
 - **Location:** `apps/api` (picked up automatically by `pnpm-workspace.yaml`'s `apps/*` glob and Turborepo).
-- **Framework:** Minimal **Next.js App Router** API-only app (no React UI, only route handlers under `src/app/`).
-  - Plugs directly into `@redshirt-sports/db` (which depends on `server-only` and `@t3-oss/env-nextjs`) with no shims or package refactors.
-  - Matches how `apps/web` and `apps/admin` deploy on Vercel (bind to `api.<domain>`).
-  - We can migrate the handler layer to Hono or another runtime later without changing the external HTTP contract or DB query layer.
+- **Framework:** **Hono** (lightweight, web-standard HTTP framework running on Node/Vercel Functions).
+  - Cleaner middleware composition, routing, and lower overhead than an API-only Next.js app.
+  - **`server-only` boundary:** `@redshirt-sports/db` only imports `server-only` in `packages/db/src/queries/index.ts` (which throws in plain Node without `--conditions react-server`). `apps/api` will import individual query modules via direct subpath exports in `packages/db/package.json` (e.g. `./queries/public-catalog`, `./queries/api-keys`, `./queries/rankings`), bypassing the barrel `index.ts` while keeping the `server-only` guard intact for `apps/web` and `apps/admin`.
+  - Deployed to the `api.<domain>` subdomain (e.g. via Vercel's Hono/Node adapter or a standalone Node runtime).
 
 ### Domain model constraint
 
@@ -79,6 +79,17 @@ Add an `api_keys` table in Postgres (`packages/db/src/schema.ts`):
 - Raw keys are never stored in the database; only shown once at issuance.
 - Hash comparison uses `crypto.timingSafeEqual`.
 
+### Admin UI for API key management
+
+Add an API keys management section in `apps/admin` so admins can manage partner integrations without CLI access:
+
+- List existing keys (name, `key_prefix`, rate limit, `last_used_at`, `created_at`, status: active/revoked).
+- Issue a new key (choose name and optional rate limit override; display the raw key **once** on creation with a copy action).
+- Revoke an active key (sets `revoked_at`, preserving history).
+- Update a key's rate limit override (optional nice-to-have).
+
+Reuses `apps/admin`'s existing auth/admin gating and `@redshirt-sports/db` queries.
+
 ### Rate limiting
 
 - Upstash Redis sliding window (matching `apps/web/server/ratelimit.ts`), keyed by `api_key.id` instead of client IP.
@@ -121,7 +132,7 @@ GET /v1/{sport}/rankings/{division}/{year}/{week}    # specific season week
 ### Routing notes
 
 - Single-school detail lives at `/v1/schools/{school}` (not `/v1/{sport}/schools/{school}`) so `{segment}` under `/v1/{sport}/schools/` unambiguously means `{division}` slug.
-- Nested routes (`/divisions`, `/conferences`, `/schools`) can be implemented with Next.js optional catch-all handlers (`[[...segments]]/route.ts`) delegating to shared query functions in `packages/db`.
+- Nested routes (`/divisions`, `/conferences`, `/schools`) are registered cleanly on Hono routers delegating to shared query functions in `packages/db`.
 - Future reserved path: `GET /v1/schools/{school}/rankings` for school rankings history.
 
 ## Response & Error Contract
@@ -187,39 +198,44 @@ Supported on every list endpoint (`sports`, `divisions`, `conferences`, `schools
 ## Proposed File Layout
 
 ```text
-packages/db/src/
-  schema.ts                                          # add api_keys table (+ migration)
-  queries/api-keys.ts                                # lookup by key hash, touch lastUsedAt
-  queries/public-catalog.ts                          # paginated catalog + single school queries
+packages/db/
+  package.json                                       # add subpath exports for ./queries/api-keys, ./queries/public-catalog, ./queries/rankings
+  src/
+    schema.ts                                        # add api_keys table (+ migration)
+    queries/api-keys.ts                              # lookup by key hash, list, create, revoke, touch lastUsedAt
+    queries/public-catalog.ts                        # paginated catalog + single school queries
 
 apps/api/
   package.json
   tsconfig.json
-  next.config.ts
-  src/lib/auth.ts                                    # X-Redshirt-API-Key validation + rate limit
-  src/lib/http.ts                                    # parsePagination, jsonOk, jsonList, jsonError, withApiAuth
-  src/app/health/route.ts
-  src/app/v1/sports/route.ts
-  src/app/v1/schools/[school]/route.ts
-  src/app/v1/[sport]/divisions/[[...segments]]/route.ts
-  src/app/v1/[sport]/conferences/[[...segments]]/route.ts
-  src/app/v1/[sport]/schools/[[...segments]]/route.ts
-  src/app/v1/[sport]/rankings/[division]/route.ts
-  src/app/v1/[sport]/rankings/[division]/[year]/[week]/route.ts
+  src/index.ts                                       # Hono app entry point + /health + /v1 mount
+  src/middleware/auth.ts                             # X-Redshirt-API-Key validation + per-key rate limit
+  src/lib/http.ts                                    # parsePagination, envelope helpers, error handler
+  src/routes/sports.ts                               # GET /v1/sports
+  src/routes/divisions.ts                            # GET /v1/:sport/divisions(/:division)?
+  src/routes/conferences.ts                          # GET /v1/:sport/conferences(/:division(/:conference)?)?
+  src/routes/schools.ts                              # GET /v1/:sport/schools(...), GET /v1/schools/:school
+  src/routes/rankings.ts                             # GET /v1/:sport/rankings/:division(/:year/:week)?
+
+apps/admin/
+  app/.../api-keys/                                  # admin UI to list, issue (show once), and revoke API keys
 ```
 
 ## Implementation Plan
 
-1. **DB layer:** Add `api_keys` table + Drizzle migration, `queries/api-keys.ts`, and `queries/public-catalog.ts`. Add unit tests covering division resolution precedence (`subdivisionOverrideId` → `conference_sport_subdivisions` → `conferences.divisionId`) and pagination bounds.
-2. **App scaffold:** Create `apps/api` with Next.js config, `withApiAuth`, `parsePagination`, response helpers, and `/health`.
-3. **Endpoints:** Wire `/v1/*` handlers reusing `packages/db` rankings and catalog queries, plus route validation tests (`400`, `401`, `404`).
-4. **Ops & docs:** Add a small script to mint/revoke API keys and publish `docs/external-api.md`.
+1. **DB layer:** Add `api_keys` table + Drizzle migration, `queries/api-keys.ts` (create, list, revoke, lookup by hash), and `queries/public-catalog.ts`. Add unit tests covering division resolution precedence (`subdivisionOverrideId` → `conference_sport_subdivisions` → `conferences.divisionId`) and pagination bounds.
+2. **DB subpath exports:** Add direct subpath exports in `packages/db/package.json` for the query modules `apps/api` needs so it bypasses `src/queries/index.ts`'s `server-only` import without modifying `apps/web` or `apps/admin`.
+3. **App scaffold:** Create `apps/api` with Hono, auth/rate-limit middleware, `parsePagination`, envelope helpers, and `GET /health`.
+4. **Endpoints:** Wire `/v1/*` route modules reusing `packages/db` rankings and catalog queries, plus route validation tests (`400`, `401`, `404`).
+5. **Admin UI:** Add the API key management screen in `apps/admin` (list, issue with one-time secret reveal, revoke).
+6. **Docs:** Publish `docs/external-api.md` covering auth, rate limits, pagination, and endpoint examples.
 
 ## Risks & Data Checks
 
+- **Barrel re-imports in `packages/db`:** Subpath exports only bypass `server-only` as long as those individual query modules do not import from `src/queries/index.ts` or `next/*`.
 - **Slug uniqueness:** `schools.slug` and `sports.slug` have `unique()` constraints in `packages/db/src/schema.ts`, while `divisions.slug` and `conferences.slug` currently do not. Verify production data for null/duplicate slugs and add constraints if safe before relying on slug lookups.
 - **Unlisted/legacy divisions:** Confirm which `divisions` rows should be exposed externally (e.g. only active Browse Scopes / divisions tied to `division_sports` vs raw parent classifications).
-- **Deployment wiring:** Vercel project setup, environment variables (DB URL, Upstash Redis credentials), and DNS for the `api` subdomain.
+- **Deployment wiring:** Vercel project / runtime setup for Hono, environment variables (DB URL, Upstash Redis credentials), and DNS for the `api` subdomain.
 
 ## Open Questions
 
@@ -227,4 +243,3 @@ apps/api/
 2. Should `GET /v1/schools/{school}` accept both `slug` and `id`, or canonical `slug` only?
 3. Should we share the rankings mapping helper (`apps/web/lib/rankings-api.ts`) via a workspace package so `apps/web` and `apps/api` stay in sync?
 4. Do any initial partners need browser-side CORS, or is server-to-server sufficient for v1?
-5. Do we want an admin UI or just a CLI script for issuing/revoking API keys in v1?
