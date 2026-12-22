@@ -42,7 +42,7 @@ function DrawerContent({
         {showCloseButton && (
           <DrawerClose
             aria-label="Close"
-            className="absolute top-4 right-4 rounded-xs opacity-70 outline-none transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="absolute top-3 right-3 flex size-8 items-center justify-center rounded-xs opacity-70 outline-none transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <XIcon aria-hidden="true" className="size-4" />
           </DrawerClose>

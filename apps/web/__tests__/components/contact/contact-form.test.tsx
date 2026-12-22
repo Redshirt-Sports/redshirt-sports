@@ -26,6 +26,7 @@ vi.mock("@redshirt-sports/ui/components/select", () => ({
   SelectItem: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
+import { accessibilityIssues } from "@/__tests__/helpers/axe";
 import { ContactForm } from "@/features/contact/components/contact-form";
 
 describe("ContactForm", () => {
@@ -97,5 +98,37 @@ describe("ContactForm", () => {
       expect.stringContaining("subject=Correction"),
     );
     expect(screen.getByRole("status")).toHaveTextContent("Ready to send");
+  });
+
+  it("says what's missing, focuses it, and opens nothing", async () => {
+    const setHref = vi.fn();
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        get href() {
+          return "";
+        },
+        set href(value: string) {
+          setHref(value);
+        },
+      },
+    });
+    const user = userEvent.setup();
+    render(<ContactForm contactEmail="hello@example.com" />);
+    await user.type(screen.getByLabelText(/Email address/i), "nope");
+    await user.type(screen.getByLabelText(/Article URL/i), "nope");
+    await user.click(screen.getByRole("button", { name: "Send message" }));
+
+    expect(setHref).not.toHaveBeenCalled();
+    const name = screen.getByLabelText(/Name/i);
+    expect(name).toHaveFocus();
+    expect(name).toBeInvalid();
+    expect(name).toHaveAccessibleDescription("Enter your name.");
+    expect(screen.getByLabelText(/Email address/i)).toBeInvalid();
+    expect(screen.getByLabelText(/Article URL/i)).toBeInvalid();
+    expect(screen.getByLabelText(/^Message/i)).toHaveAccessibleDescription(
+      /^Write a message\./,
+    );
+    expect(await accessibilityIssues(document.body)).toEqual([]);
   });
 });

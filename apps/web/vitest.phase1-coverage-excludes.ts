@@ -110,6 +110,7 @@ export const PHASE1_COVERAGE_EXCLUDES = [
   "app/college/[sport]/transfer-portal/layout.tsx",
   "components/icons.tsx",
   "components/navbar-skeleton.tsx",
+  "components/page-intro-skeleton.tsx",
   "components/providers.tsx",
   "features/brackets/components/bracket-skeleton.tsx",
   "features/home/components/home-page-skeleton.tsx",

@@ -223,7 +223,9 @@ describe("PersonPage", () => {
     render(await renderable(page));
 
     expect(screen.getByTestId("json-ld")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "About" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: /Jane/ }),
+    ).toBeInTheDocument();
   });
 
   it("renders author profile and article list", async () => {
@@ -282,26 +284,23 @@ describe("PersonPage", () => {
               title: "Rich Story",
               slug: "rich-story",
               publishedAt: "2026-02-01",
-              sport: { slug: "football", title: "Football" },
               division: { name: "FCS" },
               sportSubgrouping: { shortName: "SoCon", name: "Southern" },
-              tags: [{ name: "News" }, "invalid", null],
+              tags: [{ name: "News" }, null],
               storyType: "feature",
             },
             {
               _id: "sparse",
               title: "Sparse Story",
               slug: "sparse-story",
-              sport: { title: "Football" },
-              division: "FCS",
+              division: null,
               sportSubgrouping: null,
-              tags: "not-array",
+              tags: null,
             },
             {
               _id: "nullish",
               title: "Nullish Story",
               slug: "nullish-story",
-              sport: { slug: null, title: null },
               division: { name: null },
               sportSubgrouping: { shortName: null, name: null },
               tags: [{ name: null }],
@@ -333,7 +332,20 @@ describe("PersonPage", () => {
     });
     render(await renderable(page));
 
-    expect(screen.getByRole("heading", { name: "About" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: /Jane/ }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Latest Story")).not.toBeInTheDocument();
+  });
+
+  it("404s past the last page", async () => {
+    mockSanityFetchPage
+      .mockResolvedValueOnce({ data: sampleAuthor })
+      .mockResolvedValueOnce({ data: { posts: [], totalPosts: 3 } });
+    const page = await PersonPage({
+      params: Promise.resolve({ slug: "jane-author" }),
+      searchParams: Promise.resolve({ page: "9" }),
+    });
+    await expect(renderable(page)).rejects.toThrow("NEXT_NOT_FOUND");
   });
 });

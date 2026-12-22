@@ -77,7 +77,7 @@ export async function generateMetadata({
   );
 }
 
-export default async function PostPage({
+export default function PostPage({
   params,
 }: {
   params: Promise<{ slug: string }>;

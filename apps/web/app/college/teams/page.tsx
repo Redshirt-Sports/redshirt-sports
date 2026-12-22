@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
   );
 }
 
-export default async function CollegeTeamsPage() {
+export default function CollegeTeamsPage() {
   return draftAwarePage(<CollegeTeamsLoading />, async (options) => (
     <TeamDirectoryPage {...options} />
   ));

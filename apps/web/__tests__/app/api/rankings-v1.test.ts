@@ -1,11 +1,13 @@
 const {
   mockGetCachedFinalRankings,
   mockGetCachedLatestFinalRankings,
+  mockGetCachedWeeks,
   mockGetPollBySportSlugAndPollSlug,
   mockRatelimit,
 } = vi.hoisted(() => ({
   mockGetCachedFinalRankings: vi.fn(),
   mockGetCachedLatestFinalRankings: vi.fn(),
+  mockGetCachedWeeks: vi.fn(),
   mockGetPollBySportSlugAndPollSlug: vi.fn(),
   mockRatelimit: vi.fn(),
 }));
@@ -17,6 +19,7 @@ vi.mock("@redshirt-sports/db/queries", () => ({
 vi.mock("@/features/rankings/rankings-queries", () => ({
   getCachedFinalRankings: mockGetCachedFinalRankings,
   getCachedLatestFinalRankings: mockGetCachedLatestFinalRankings,
+  getCachedWeeksThatHaveVotes: mockGetCachedWeeks,
 }));
 
 vi.mock("@/lib/get-base-url", () => ({
@@ -92,6 +95,9 @@ function weekParams(overrides?: {
 describe("GET /api/v1/college/[sport]/rankings/[division]", () => {
   beforeEach(() => {
     mockGetCachedFinalRankings.mockReset();
+    mockGetCachedWeeks.mockReset();
+    // 999 is the "final-rankings" segment.
+    mockGetCachedWeeks.mockResolvedValue([{ week: 5 }, { week: 999 }]);
     mockGetCachedLatestFinalRankings.mockReset();
     mockGetPollBySportSlugAndPollSlug.mockReset();
     mockRatelimit.mockReset();
@@ -197,6 +203,23 @@ describe("GET /api/v1/college/[sport]/rankings/[division]", () => {
     expect(body.error).toMatch(/Invalid division/);
   });
 
+  it("still answers when the rate limiter is down", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mockRatelimit.mockRejectedValue(new Error("Redis is down"));
+
+    const res = await getLatest(
+      new Request(
+        "https://www.redshirtsports.com/api/v1/college/football/rankings/d1",
+      ),
+      { params: Promise.resolve({ sport: "football", division: "d1" }) },
+    );
+
+    // Past the limiter, to the ordinary "no such division" answer.
+    expect(res.status).toBe(400);
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it("returns 429 when rate limited", async () => {
     mockRatelimit.mockResolvedValue({ success: false });
 
@@ -214,6 +237,9 @@ describe("GET /api/v1/college/[sport]/rankings/[division]", () => {
 describe("GET /api/v1/college/[sport]/rankings/[division]/[year]/[week]", () => {
   beforeEach(() => {
     mockGetCachedFinalRankings.mockReset();
+    mockGetCachedWeeks.mockReset();
+    // 999 is the "final-rankings" segment.
+    mockGetCachedWeeks.mockResolvedValue([{ week: 5 }, { week: 999 }]);
     mockGetCachedLatestFinalRankings.mockReset();
     mockGetPollBySportSlugAndPollSlug.mockReset();
     mockRatelimit.mockReset();
@@ -328,9 +354,7 @@ describe("GET /api/v1/college/[sport]/rankings/[division]/[year]/[week]", () => 
   });
 
   it("returns 404 when the week has no published rankings", async () => {
-    mockGetCachedFinalRankings.mockRejectedValue(
-      new Error("Rankings not found"),
-    );
+    mockGetCachedWeeks.mockResolvedValue([{ week: 4 }]);
 
     const res = await getWeek(
       new Request(

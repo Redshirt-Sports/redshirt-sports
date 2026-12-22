@@ -57,6 +57,7 @@ vi.mock("@redshirt-sports/ui/components/menu", () => {
     MenuTrigger: Pass,
     MenuContent: Pass,
     MenuItem: Pass,
+    MenuGroup: Pass,
     MenuGroupLabel: Pass,
     MenuSeparator: () => <hr />,
   };

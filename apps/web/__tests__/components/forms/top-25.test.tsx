@@ -112,7 +112,7 @@ function makePreviousBallot(count: number) {
     schoolShortName: `S${i + 1}`,
     schoolAbbreviation: `S${i + 1}`,
     schoolNickname: "Nick",
-    schoolImageUrl: "",
+    schoolImage: null,
   }));
 }
 

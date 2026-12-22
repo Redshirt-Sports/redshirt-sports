@@ -11,7 +11,7 @@ export const completeOnboarding = async (formData: FormData) => {
     return { error: "No Logged In User" };
   }
 
-  // The form posts natively, so client-side validation isn't guaranteed.
+  // An action can be called without the form, so check again here.
   const parsed = onboardingSchema.safeParse({
     organizationName: formData.get("organizationName"),
     organizationRole: formData.get("organizationRole"),

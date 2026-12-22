@@ -8,6 +8,7 @@ import {
   schoolsTable,
   sportsTable,
 } from "../schema";
+import { anyColumnChanged } from "./upsert-changed";
 
 export type SchoolBySanityId = {
   id: string;
@@ -118,6 +119,15 @@ export async function upsertSchoolFromSanity(payload: SanitySchoolSyncPayload) {
     .onConflictDoUpdate({
       target: schoolsTable.sanityId,
       set: values,
+      setWhere: anyColumnChanged([
+        schoolsTable.name,
+        schoolsTable.shortName,
+        schoolsTable.abbreviation,
+        schoolsTable.nickname,
+        schoolsTable.slug,
+        schoolsTable.image,
+        schoolsTable.top25Eligible,
+      ]),
     })
     .returning({
       id: schoolsTable.id,
@@ -125,7 +135,14 @@ export async function upsertSchoolFromSanity(payload: SanitySchoolSyncPayload) {
     });
 
   if (!row) {
-    throw new Error("School upsert did not return a row");
+    // Nothing differed, so nothing was written.
+    const [existing] = await db
+      .select({ id: schoolsTable.id })
+      .from(schoolsTable)
+      .where(eq(schoolsTable.sanityId, payload.sanityId))
+      .limit(1);
+    if (!existing) throw new Error("School upsert did not return a row");
+    return { action: "unchanged" as const, id: existing.id };
   }
 
   const inserted = row.inserted === true || `${row.inserted}` === "t";

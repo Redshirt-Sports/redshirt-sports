@@ -3,7 +3,7 @@ import {
   sanityFetchMetadata,
 } from "@redshirt-sports/sanity/live";
 import { newsSitemapQuery } from "@redshirt-sports/sanity/queries";
-import { NextResponse } from "next/server";
+import { connection, NextResponse } from "next/server";
 
 import { getBaseUrl } from "@/lib/get-base-url";
 
@@ -13,6 +13,9 @@ type NewsSitemapPost = {
   publishedAt: string;
   slug: string;
 };
+
+/** Google News ignores articles older than two days. */
+const NEWS_WINDOW_MS = 48 * 60 * 60 * 1000;
 
 const XML_ESCAPES: Record<string, string> = {
   "&": "&amp;",
@@ -64,7 +67,13 @@ export async function GET() {
     query: newsSitemapQuery,
     perspective: PUBLISHED_FETCH_OPTIONS.perspective,
   });
-  const posts = (data ?? []) as NewsSitemapPost[];
+  // The cached list only changes when something is published, so the two-day
+  // window is applied again here, per request, to drop articles that aged out.
+  await connection();
+  const oldest = Date.now() - NEWS_WINDOW_MS;
+  const posts = ((data ?? []) as NewsSitemapPost[]).filter(
+    (post) => Date.parse(post.publishedAt) > oldest,
+  );
 
   return new NextResponse(
     buildNewsSitemap(

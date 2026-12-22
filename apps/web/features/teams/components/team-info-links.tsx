@@ -1,7 +1,7 @@
 import type { SchoolBySlugQueryResult } from "@redshirt-sports/sanity/types";
 import { ExternalLink, Star, User } from "lucide-react";
 
-import { socialHandle } from "@/features/teams/components/team-connect-widget";
+import { socialHandle } from "@/features/teams/social-handle";
 import {
   buildTeamInfoAthleticsLink,
   buildTeamInfoFactRows,

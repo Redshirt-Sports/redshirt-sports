@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import z from "zod";
 
+import { PageIntroSkeleton } from "@/components/page-intro-skeleton";
 import { VotePageAuth } from "@/features/voting/components/vote-page";
 import { draftAwareParamsPage } from "@/lib/draft-cache";
 import { noIndexRobots } from "@/lib/seo";
@@ -46,14 +47,16 @@ async function renderVotePage(
   );
 }
 
-export default async function VotePage({
+export default function VotePage({
   params,
   searchParams,
 }: {
   params: Promise<{ sport: string; division: string }>;
   searchParams: Promise<{ edit?: string }>;
 }) {
-  return draftAwareParamsPage(params, null, (resolved, options) =>
-    renderVotePage(resolved, options, searchParams),
+  return draftAwareParamsPage(
+    params,
+    <PageIntroSkeleton />,
+    (resolved, options) => renderVotePage(resolved, options, searchParams),
   );
 }

@@ -10,6 +10,7 @@ import {
 } from "drizzle-orm";
 
 import { primaryDb as db } from "../../client";
+import { schoolLogoImage } from "../../queries/rankings";
 import {
   conferencesTable,
   ratingPoolsTable,
@@ -269,7 +270,7 @@ function selectSnapshotRows(where: SQL | undefined) {
       fullName: schoolsTable.name,
       abbreviation: schoolsTable.abbreviation,
       slug: schoolsTable.slug,
-      image: schoolsTable.image,
+      image: schoolLogoImage,
       conference: conferencesTable.shortName,
       conferenceName: conferencesTable.name,
     })

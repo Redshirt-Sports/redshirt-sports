@@ -1,6 +1,7 @@
 "use client";
 
 import type { QueryGlobalSeoSettingsResult } from "@redshirt-sports/sanity/types";
+import { Button } from "@redshirt-sports/ui/components/button";
 import {
   Drawer,
   DrawerContent,
@@ -9,7 +10,8 @@ import {
 import { Input } from "@redshirt-sports/ui/components/input";
 import { ChevronDown, Search } from "lucide-react";
 import Link from "next/link";
-import { type ReactNode, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { type FormEvent, type ReactNode, useCallback } from "react";
 
 import {
   columnFeature,
@@ -207,13 +209,23 @@ export default function MobileNavDrawer({
   menuOpen: boolean;
   setMenuOpen: (open: boolean) => void;
 }) {
+  const router = useRouter();
   const close = useCallback(() => setMenuOpen(false), [setMenuOpen]);
+
+  function handleSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const term = String(new FormData(event.currentTarget).get("q")).trim();
+    if (!term) return;
+    close();
+    router.push(`/search?q=${encodeURIComponent(term)}`);
+  }
 
   return (
     <Drawer side="left" open={menuOpen} onOpenChange={setMenuOpen}>
       <DrawerContent
         className="flex w-[85%] max-w-sm flex-col gap-2 overflow-y-auto p-5"
         aria-label="Site menu"
+        showCloseButton
       >
         <DrawerTitle className="sr-only">Site menu</DrawerTitle>
         <div className="flex items-center justify-between">
@@ -225,21 +237,34 @@ export default function MobileNavDrawer({
             priority
           />
         </div>
-        <label className="sr-only" htmlFor="sheet-search">
-          Search Redshirt Sports
-        </label>
-        <div className="relative mt-3">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
-            aria-hidden
-          />
-          <Input
-            id="sheet-search"
-            type="search"
-            placeholder="Search Redshirt Sports"
-            className="pl-8"
-          />
-        </div>
+        <search aria-label="Site" className="mt-3">
+          <form
+            action="/search"
+            onSubmit={handleSearch}
+            className="flex items-center gap-2"
+          >
+            <label className="sr-only" htmlFor="sheet-search">
+              Search Redshirt Sports
+            </label>
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+                aria-hidden
+              />
+              <Input
+                id="sheet-search"
+                name="q"
+                type="search"
+                enterKeyHint="search"
+                placeholder="Search Redshirt Sports"
+                className="pl-8"
+              />
+            </div>
+            <Button type="submit" variant="outline">
+              Search
+            </Button>
+          </form>
+        </search>
         <nav aria-label="Site" className="divide-y">
           {items.map((item) => (
             <MobileNavItem key={item._key} item={item} onNavigate={close} />

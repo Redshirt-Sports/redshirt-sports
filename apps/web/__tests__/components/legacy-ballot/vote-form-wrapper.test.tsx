@@ -94,7 +94,7 @@ const previousBallot = [
     schoolShortName: "Alabama",
     schoolAbbreviation: "ALA",
     schoolNickname: "Crimson Tide",
-    schoolImageUrl: "",
+    schoolImage: null,
   },
 ];
 

@@ -106,42 +106,54 @@ export function RankingsHistoryWeekMatrix({
         <table className="w-max border-collapse text-sm">
           <thead>
             <tr className="border-b">
-              <th className="sticky top-0 left-0 z-50 border-r-0 bg-card p-2 text-left text-sm uppercase tracking-wide text-muted-foreground shadow-[1px_0_0_0_var(--card)] sm:border-r sm:shadow-[4px_0_6px_-4px_rgba(0,0,0,0.25)]">
+              <th
+                scope="col"
+                className="sticky top-0 left-0 z-50 border-r-0 bg-card p-2 text-left text-sm uppercase tracking-wide text-muted-foreground shadow-[1px_0_0_0_var(--card)] sm:border-r sm:shadow-[4px_0_6px_-4px_rgba(0,0,0,0.25)]"
+              >
                 Team
               </th>
               {activeSeason.weeks.map((week, weekIndex) => (
                 <th
                   key={week.week}
+                  scope="col"
                   title={week.weekLabel}
                   className="sticky top-0 z-40 bg-card p-2 text-center text-sm uppercase tracking-wide text-muted-foreground"
                 >
-                  {shortPollWeekLabel(week, weekIndex)}
+                  <span aria-hidden>{shortPollWeekLabel(week, weekIndex)}</span>
+                  <span className="sr-only">{week.weekLabel}</span>
                 </th>
               ))}
               <th
+                scope="col"
                 title="Best rank this season (lowest number)"
                 className="sticky top-0 z-40 bg-card p-2 text-center text-sm uppercase tracking-wide text-muted-foreground"
               >
-                High
+                High<span className="sr-only"> rank</span>
               </th>
               <th
+                scope="col"
                 title="Worst rank this season (highest number)"
                 className="sticky top-0 z-40 bg-card p-2 text-center text-sm uppercase tracking-wide text-muted-foreground"
               >
-                Low
+                Low<span className="sr-only"> rank</span>
               </th>
               <th
+                scope="col"
                 title="Weeks ranked in the Top 25"
                 className="sticky top-0 z-40 bg-card p-2 pr-4 text-center text-sm uppercase tracking-wide text-muted-foreground"
               >
-                Wks
+                <span aria-hidden>Wks</span>
+                <span className="sr-only">Weeks ranked</span>
               </th>
             </tr>
           </thead>
           <tbody>
             {rows.map((team) => (
               <tr key={team.teamId} className="group border-b">
-                <td className="sticky left-0 z-30 border-r-0 bg-card px-3 py-1 shadow-[1px_0_0_0_var(--card)] group-hover:bg-muted sm:border-r sm:shadow-[4px_0_6px_-4px_rgba(0,0,0,0.2)]">
+                <th
+                  scope="row"
+                  className="text-left sticky left-0 z-30 border-r-0 bg-card px-3 py-1 shadow-[1px_0_0_0_var(--card)] group-hover:bg-muted sm:border-r sm:shadow-[4px_0_6px_-4px_rgba(0,0,0,0.2)]"
+                >
                   <div className="relative z-10 flex w-36 max-w-[9rem] items-center gap-2 bg-inherit sm:w-40 sm:max-w-none">
                     <TeamPageLink
                       slug={team.teamSlug}
@@ -150,7 +162,7 @@ export function RankingsHistoryWeekMatrix({
                       {team.teamShortName}
                     </TeamPageLink>
                   </div>
-                </td>
+                </th>
                 {team.ranks.map((rank, weekIndex) => (
                   <td
                     key={`${team.teamId}-${weekIndex}`}
@@ -164,7 +176,12 @@ export function RankingsHistoryWeekMatrix({
                           : undefined
                       }
                     >
-                      {rank ?? "–"}
+                      {rank ?? (
+                        <>
+                          <span aria-hidden>–</span>
+                          <span className="sr-only">Unranked</span>
+                        </>
+                      )}
                     </div>
                   </td>
                 ))}

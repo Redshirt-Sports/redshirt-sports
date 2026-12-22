@@ -177,23 +177,37 @@ export function TeamSheet({
           Opponent strength leaves out every game against {row.name}. p =
           Φ((strength + site − {benchmark.toFixed(2)}) / {sigma.toFixed(2)}),
           the chance a #25-level team loses that game. SOS is the average p; SOV
-          is the average over wins.
+          is the average over wins. Game power is that game's margin plus the
+          opponent's power, adjusted for site.
         </p>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[40rem] text-sm">
             <thead className="text-muted-foreground text-left text-xs">
               <tr>
-                <th className="py-1 pr-3">Wk</th>
-                <th className="py-1 pr-3">Opponent</th>
-                <th className="py-1 pr-3">Result</th>
-                <th className="py-1 pr-3 text-right">Opp. strength</th>
-                <th className="py-1 pr-3 text-right">Site</th>
-                <th className="py-1 pr-3 text-right">p</th>
-                <th className="py-1 pr-3 text-right">Tier</th>
-                <th
-                  className="py-1 text-right"
-                  title="This game's single-game power: margin plus opponent power, adjusted for site"
-                >
+                <th scope="col" className="py-1 pr-3">
+                  <abbr title="Week" className="no-underline">
+                    Wk
+                  </abbr>
+                </th>
+                <th scope="col" className="py-1 pr-3">
+                  Opponent
+                </th>
+                <th scope="col" className="py-1 pr-3">
+                  Result
+                </th>
+                <th scope="col" className="py-1 pr-3 text-right">
+                  Opp. strength
+                </th>
+                <th scope="col" className="py-1 pr-3 text-right">
+                  Site
+                </th>
+                <th scope="col" className="py-1 pr-3 text-right">
+                  p
+                </th>
+                <th scope="col" className="py-1 pr-3 text-right">
+                  Tier
+                </th>
+                <th scope="col" className="py-1 text-right">
                   Game power
                 </th>
               </tr>

@@ -14,6 +14,10 @@ import { sanity } from "next-sanity/live/cache-life";
 
 import { env } from "@/env";
 import { type CmsRedirectRow, toCmsRedirects } from "@/lib/cms-redirects";
+import {
+  clerkFrontendApi,
+  contentSecurityPolicy,
+} from "@/lib/content-security-policy";
 
 const client = createClient({
   dataset,
@@ -21,12 +25,6 @@ const client = createClient({
   useCdn: process.env.NODE_ENV === "production",
   apiVersion,
 });
-
-const sanityStudioOrigins = [
-  "'self'",
-  "http://localhost:3333",
-  ...(studioUrl ? [studioUrl] : []),
-].join(" ");
 
 const clerkDomain = env.NEXT_PUBLIC_CLERK_DOMAIN;
 const clerkOrigin = clerkDomain
@@ -38,28 +36,20 @@ const clerkHost = clerkDomain
   ? clerkDomain.replace(/^https?:\/\//, "").replace(/\/$/, "")
   : undefined;
 
-// Clerk Frontend API host for this application instance (not a brand domain).
-const clerkFrontendApi = "https://electric-alien-91.clerk.accounts.dev";
-
-// https://nextjs.org/docs/advanced-features/security-headers
-const ContentSecurityPolicy = `
-    default-src 'self' vercel.live;
-    script-src 'self' 'unsafe-eval' 'unsafe-inline' https://p.redshirtsports.com vercel.live ${clerkFrontendApi} ${clerkOrigin ?? ""} https://challenges.cloudflare.com https://va.vercel-scripts.com https://*.posthog.com https://*.i.posthog.com;
-    style-src 'self' 'unsafe-inline' https://*.posthog.com https://*.i.posthog.com;
-    img-src * blob: data: https://img.clerk.com https://cdn.sanity.io https://*.posthog.com https://*.i.posthog.com;
-    media-src 'none';
-    connect-src * ${clerkFrontendApi} ${clerkOrigin ?? ""};
-    font-src 'self' fonts.gstatic.com https://*.posthog.com https://*.i.posthog.com;
-    frame-src 'self' https://challenges.cloudflare.com https://vercel.live https://www.youtube-nocookie.com;
-    frame-ancestors ${sanityStudioOrigins};
-    worker-src 'self' blob:;
-`;
+const clerkApi = clerkFrontendApi(env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY);
 
 const securityHeaders = [
   // https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP
   {
     key: "Content-Security-Policy",
-    value: ContentSecurityPolicy.replace(/\n/g, ""),
+    value: contentSecurityPolicy({
+      isDev: process.env.NODE_ENV === "development",
+      clerkOrigins: [clerkApi, clerkOrigin].filter((origin) => origin != null),
+      frameAncestors: [
+        "http://localhost:3333",
+        ...(studioUrl ? [studioUrl] : []),
+      ],
+    }),
   },
   // https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Referrer-Policy
   {

@@ -48,12 +48,17 @@ vi.mock("@redshirt-sports/db/queries", () => ({
 }));
 
 vi.mock("@redshirt-sports/sanity/client", () => ({
-  client: { fetch: mockClientFetch },
   urlFor: () => ({
     width: () => ({
       height: () => ({ url: () => "logo.png" }),
       url: () => "wordmark.png",
     }),
+  }),
+}));
+
+vi.mock("@redshirt-sports/sanity/live", () => ({
+  cachedSanityRemote: async (options: unknown) => ({
+    data: await mockClientFetch(options),
   }),
 }));
 

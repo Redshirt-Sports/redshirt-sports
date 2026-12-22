@@ -129,7 +129,9 @@ export function TeamFeaturedArticle({
         <Link
           href={href}
           className="block"
-          prefetch={true}
+          aria-hidden
+          tabIndex={-1}
+          prefetch={false}
           transitionTypes={[...NAV_FORWARD_TRANSITION]}
         >
           {image}
@@ -179,7 +181,9 @@ export function TeamNewsItem({ post }: { post: StegaBranded<TeamPost> }) {
           <Link
             href={href}
             className="block h-full"
-            prefetch={true}
+            aria-hidden
+            tabIndex={-1}
+            prefetch={false}
             transitionTypes={[...NAV_FORWARD_TRANSITION]}
           >
             <ArticleHeroTransition slug={slug}>

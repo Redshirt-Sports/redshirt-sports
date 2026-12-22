@@ -25,6 +25,10 @@ function StatTile({
   );
 }
 
+function pickSentence(row: PickRecord & { label: string }) {
+  return `${row.label}: ${row.correct} of ${row.games} right (${formatPct(row.pct)}), average miss ${row.averageMiss.toFixed(1)} points`;
+}
+
 /**
  * Horizontal bars of right-winner percentage, one hue, value printed on every
  * bar, with the 50% coin-flip line for reference. Each row is a hover target.
@@ -53,28 +57,28 @@ function PickBars({
       </div>
       <ul className="flex flex-col gap-1.5">
         {rows.map((row) => (
-          <li
-            key={row.label}
-            className="grid grid-cols-[9rem_1fr_7.5rem] items-center gap-3 text-sm"
-            title={`${row.label}: ${row.correct} of ${row.games} right (${formatPct(row.pct)}), average miss ${row.averageMiss.toFixed(1)} points`}
-          >
-            <span className="truncate">{row.label}</span>
-            <span className="bg-muted relative h-5 rounded">
-              <span
-                className="bg-primary absolute inset-y-0 left-0 rounded-r"
-                style={{ width: `${Math.max(row.pct * 100, 1)}%` }}
-              />
-              <span
-                aria-hidden
-                className="bg-foreground/70 absolute inset-y-[-3px] left-1/2 w-0.5 -translate-x-1/2"
-              />
-            </span>
-            <span className="text-right tabular-nums">
-              {formatPct(row.pct)}{" "}
-              <span className="text-muted-foreground text-xs">
-                {row.correct}/{row.games}
+          <li key={row.label} className="relative">
+            <span className="sr-only">{pickSentence(row)}</span>
+            <div
+              aria-hidden
+              title={pickSentence(row)}
+              className="grid grid-cols-[9rem_1fr_7.5rem] items-center gap-3 text-sm"
+            >
+              <span className="truncate">{row.label}</span>
+              <span className="bg-muted relative h-5 rounded">
+                <span
+                  className="bg-primary absolute inset-y-0 left-0 rounded-r"
+                  style={{ width: `${Math.max(row.pct * 100, 1)}%` }}
+                />
+                <span className="bg-foreground/70 absolute inset-y-[-3px] left-1/2 w-0.5 -translate-x-1/2" />
               </span>
-            </span>
+              <span className="text-right tabular-nums">
+                {formatPct(row.pct)}{" "}
+                <span className="text-muted-foreground text-xs">
+                  {row.correct}/{row.games}
+                </span>
+              </span>
+            </div>
           </li>
         ))}
       </ul>
@@ -180,16 +184,26 @@ export function RatingsAccuracy({
         <table className="w-full text-sm">
           <thead className="text-muted-foreground text-left text-xs">
             <tr>
-              <th className="py-1 pr-4">Season</th>
-              <th className="py-1 pr-4">Games</th>
-              <th className="py-1 pr-4">Winners right</th>
-              <th className="py-1">Average miss</th>
+              <th scope="col" className="py-1 pr-4">
+                Season
+              </th>
+              <th scope="col" className="py-1 pr-4">
+                Games
+              </th>
+              <th scope="col" className="py-1 pr-4">
+                Winners right
+              </th>
+              <th scope="col" className="py-1">
+                Average miss
+              </th>
             </tr>
           </thead>
           <tbody>
             {summary.seasons.map((season) => (
               <tr key={season.year} className="border-t">
-                <td className="py-1.5 pr-4">{season.year}</td>
+                <th scope="row" className="py-1.5 pr-4 text-left font-normal">
+                  {season.year}
+                </th>
                 <td className="py-1.5 pr-4 tabular-nums">{season.games}</td>
                 <td className="py-1.5 pr-4 tabular-nums">
                   {formatPct(season.pct)}
@@ -214,17 +228,29 @@ export function RatingsAccuracy({
           <table className="w-full text-sm">
             <thead className="text-muted-foreground text-left text-xs">
               <tr>
-                <th className="py-1 pr-4">Season</th>
-                <th className="py-1 pr-4">Champion</th>
-                <th className="py-1 pr-4">Strength of record</th>
-                <th className="py-1 pr-4">Power</th>
-                <th className="py-1">Strength of schedule</th>
+                <th scope="col" className="py-1 pr-4">
+                  Season
+                </th>
+                <th scope="col" className="py-1 pr-4">
+                  Champion
+                </th>
+                <th scope="col" className="py-1 pr-4">
+                  Strength of record
+                </th>
+                <th scope="col" className="py-1 pr-4">
+                  Power
+                </th>
+                <th scope="col" className="py-1">
+                  Strength of schedule
+                </th>
               </tr>
             </thead>
             <tbody>
               {report.championRanks.map((row) => (
                 <tr key={row.year} className="border-t">
-                  <td className="py-1.5 pr-4">{row.year}</td>
+                  <th scope="row" className="py-1.5 pr-4 text-left font-normal">
+                    {row.year}
+                  </th>
                   <td className="py-1.5 pr-4">{row.champion ?? "—"}</td>
                   <td className="py-1.5 pr-4 tabular-nums">
                     {row.sorRank ? `#${row.sorRank}` : "—"}

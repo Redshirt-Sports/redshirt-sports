@@ -10,6 +10,7 @@ import {
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { PageIntroSkeleton } from "@/components/page-intro-skeleton";
 import { LegalDocument } from "@/features/legal/components/legal-document";
 import { draftAwareParamsPage } from "@/lib/draft-cache";
 import { getPageMetadata } from "@/lib/global-seo-settings";
@@ -48,14 +49,14 @@ export async function generateMetadata({
   );
 }
 
-export default async function LegalDocumentPage({
+export default function LegalDocumentPage({
   params,
 }: {
   params: Promise<{ slug: string }>;
 }) {
   return draftAwareParamsPage(
     params,
-    null,
+    <PageIntroSkeleton />,
     async ({ slug }, options) => <LegalDocument slug={slug} {...options} />,
     {
       prerenderPublished: true,

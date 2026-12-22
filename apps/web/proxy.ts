@@ -1,8 +1,16 @@
 import { authMiddleware } from "@redshirt-sports/auth/proxy";
 import { parsePlayerSlugId, playerPath } from "@redshirt-sports/db/portal";
-import { getPublishedPlayerAddress } from "@redshirt-sports/db/queries";
+import {
+  getPollBySportSlugAndPollSlug,
+  getPublishedPlayerAddress,
+} from "@redshirt-sports/db/queries";
 import { client } from "@redshirt-sports/sanity/client";
-import { queryPostSlugExists } from "@redshirt-sports/sanity/queries";
+import {
+  queryAuthorPageExists,
+  queryDocumentSlugExists,
+  queryNewsArchiveExists,
+  queryPostSlugExists,
+} from "@redshirt-sports/sanity/queries";
 import {
   type NextFetchEvent,
   type NextRequest,
@@ -15,6 +23,10 @@ import {
   type PlayerAddress,
 } from "@/features/portal/player-address-cache";
 import { portalIsPublic } from "@/features/portal/portal-queries";
+import { findSport } from "@/features/rankings/vote-ballot";
+import { perPage } from "@/lib/constants";
+import redis from "@/utils/redis";
+import { validatePageIndex } from "@/utils/validate-page-index";
 
 function isOnboardingRoute(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -58,9 +70,34 @@ const PLAYERS_PREFIX = "/players/";
 /** Pages under a player's profile that the proxy checks like the profile. */
 const PLAYER_SUBPAGES = new Set(["schools", "visits", "film"]);
 
-const playerAddress = createPlayerAddressCache(getPublishedPlayerAddress);
+const SHARED_ADDRESS_TTL_SECONDS = 5 * 60;
 
-/** The app's own not-found page, with a real 404 status. */
+/**
+ * A new server instance has an empty in-process cache and no database
+ * connection yet, which made the first lookup slow. Redis answers those; if
+ * it's down, the database does.
+ */
+async function loadPlayerAddress(
+  playerId: number,
+): Promise<PlayerAddress | null> {
+  const key = `player-address:${playerId}`;
+  const shared = await redis
+    .get<{ address: PlayerAddress | null }>(key)
+    .catch(() => null);
+  if (shared) return shared.address;
+  const address = await getPublishedPlayerAddress(playerId);
+  await redis
+    .set(key, { address }, { ex: SHARED_ADDRESS_TTL_SECONDS })
+    .catch(() => null);
+  return address;
+}
+
+const playerAddress = createPlayerAddressCache(loadPlayerAddress);
+
+/**
+ * The app's own not-found page, with a real 404 status. It has to be
+ * `/_not-found`: rewriting to any other page drops the status and answers 200.
+ */
 function notFoundResponse(req: NextRequest) {
   return NextResponse.rewrite(new URL("/_not-found", req.url), {
     status: 404,
@@ -190,16 +227,113 @@ export async function handleArticleProxy(req: NextRequest) {
   return exists ? NextResponse.next() : notFoundResponse(req);
 }
 
+/** `/people/<slug>`, `/legal/<slug>` and `/college/teams/<slug>` by type. */
+const DOCUMENT_SECTIONS: Record<string, string> = {
+  people: "author",
+  legal: "legal",
+  teams: "school",
+};
+
+const sanityLookup = client.withConfig({ useCdn: true, stega: false });
+
+/** Whether the page at `pathname` can exist. Paths it doesn't know pass. */
+async function findSectionPath(pathname: string): Promise<boolean> {
+  const [section = "", first = "", area = "", segment = "", conference = ""] =
+    pathname.slice(1).split("/");
+  const documentExists = (type: string | undefined, slug: string) =>
+    sanityLookup.fetch<boolean>(queryDocumentSlugExists, { type, slug });
+
+  if (section !== "college") {
+    return documentExists(DOCUMENT_SECTIONS[section], first);
+  }
+
+  if (first === "teams") {
+    return documentExists(DOCUMENT_SECTIONS.teams, area);
+  }
+  if (area === "news") {
+    return sanityLookup.fetch<boolean>(queryNewsArchiveExists, {
+      sport: first,
+      division: segment,
+      conference,
+    });
+  }
+  // Every other section (rankings, ratings, bowls…) is only for these sports.
+  const sport = findSport(first);
+  if (!sport) return false;
+  if (area === "rankings" && segment) {
+    return Boolean(
+      await getPollBySportSlugAndPollSlug({
+        sportSlug: sport,
+        pollSlug: segment,
+      }),
+    );
+  }
+  return true;
+}
+
+const sectionPathExists = createArticleSlugCache(findSectionPath);
+
+/** Whether `/people/<slug>?page=<n>`, given as `<slug>/<n>`, has articles. */
+const authorPageExists = createArticleSlugCache((key) => {
+  const [slug, page] = key.split("/");
+  return sanityLookup.fetch<boolean>(queryAuthorPageExists, {
+    slug,
+    from: (Number(page) - 1) * perPage,
+  });
+});
+
+/**
+ * Teams, people, legal pages and the sport sections: a page for something
+ * that doesn't exist is a real 404, for the same reason as articles. It
+ * checks that the team, person, sport, division or poll exists, and that an
+ * author has that many pages. Whether a week was published, or a news archive
+ * goes that far, is still the page's own check.
+ */
+export async function handleSectionProxy(req: NextRequest) {
+  const { pathname } = req.nextUrl;
+  if (pathname.includes(".") || req.cookies.has("__prerender_bypass")) {
+    return NextResponse.next();
+  }
+
+  let path: string;
+  try {
+    path = decodeURIComponent(pathname.replace(/\/$/, ""));
+  } catch {
+    return new NextResponse("Not Found", { status: 404 });
+  }
+
+  let exists: boolean;
+  try {
+    const page = validatePageIndex(
+      req.nextUrl.searchParams.get("page") ?? undefined,
+    );
+    exists =
+      path.startsWith("/people/") && page > 1
+        ? await authorPageExists(`${path.slice("/people/".length)}/${page}`)
+        : await sectionPathExists(path);
+  } catch (error) {
+    console.warn("Section proxy lookup failed; passing through", error);
+    return NextResponse.next();
+  }
+  return exists ? NextResponse.next() : notFoundResponse(req);
+}
+
+/** `/people/x`, `/legal/x`, `/college/teams/x` and `/college/<sport>/…`. */
+const SECTION_PATH = /^\/(?:people|legal)\/[^/]+\/?$|^\/college\/[^/]+\/[^/]+/;
+
 const authProxy = authMiddleware(handleAuthProxy);
 
 /**
- * Player URLs and article URLs skip Clerk entirely; everything else
+ * Player, section and article URLs skip Clerk entirely; everything else
  * matched is auth.
  */
 export default function proxy(req: NextRequest, event: NextFetchEvent) {
   const { pathname } = req.nextUrl;
   if (pathname.startsWith(PLAYERS_PREFIX)) {
     return handlePlayerProxy(req);
+  }
+  if (SECTION_PATH.test(pathname)) {
+    return handleSectionProxy(req);
   }
   const segment = topLevelSegment(pathname);
   if (segment && !AUTH_TOP_LEVEL.has(segment)) {
@@ -212,6 +346,10 @@ export const config = {
   matcher: [
     "/:slug",
     "/players/:slugId",
+    "/players/:slugId/:subpage",
+    "/people/:slug",
+    "/legal/:slug",
+    "/college/:sport/:path+",
     "/admin/:path*",
     "/vote/:path*",
     "/onboarding/:path*",

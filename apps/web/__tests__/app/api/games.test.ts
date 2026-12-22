@@ -55,4 +55,15 @@ describe("/api/v1/college/games", () => {
     expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
     expect(res.headers.get("Cache-Control")).toContain("s-maxage=300");
   });
+
+  it("still searches when the rate limiter is down", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mockLimit.mockRejectedValueOnce(new Error("redis down"));
+    const res = await GET(
+      new Request("https://x.test/api/v1/college/games?q=montana"),
+    );
+    expect(res.status).not.toBe(429);
+    expect(res.status).toBeLessThan(500);
+    warn.mockRestore();
+  });
 });

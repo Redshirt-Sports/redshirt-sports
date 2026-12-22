@@ -16,7 +16,10 @@ import { notFound } from "next/navigation";
 import { JsonLdScript } from "@/components/json-ld";
 import PaginationControls from "@/components/pagination-controls";
 import { NewsArchiveHeader } from "@/features/articles/components/news-archive-header";
-import { NewsArchiveRiver } from "@/features/articles/components/news-archive-river";
+import {
+  NewsArchiveNoResults,
+  NewsArchiveRiver,
+} from "@/features/articles/components/news-archive-river";
 import type {
   ArchiveSort,
   NewsArchiveSearchParams,
@@ -154,11 +157,26 @@ export async function cachedRenderNewsArchivePage(
     } | null;
   } | null;
 
-  if (!news?.posts?.length) {
+  if (!news?.posts) {
     notFound();
   }
 
   if (scope.type === "conference" && !news.conferenceInfo) {
+    notFound();
+  }
+
+  // An archive with nothing in it, or a page past the end, isn't a page. A
+  // search or type filter that matches nothing is: it keeps the filters.
+  const isFiltered = Boolean(search || storyType);
+  if (news.posts.length === 0 && !(isFiltered && pageIndex === 1)) {
+    notFound();
+  }
+  // An unknown sport or division matches nothing whatever the filters say.
+  if (
+    news.posts.length === 0 &&
+    ((needsSportMeta && !sportInfoResponse?.data) ||
+      (divisionSlugForDisplay && !divisionNameResponse?.data))
+  ) {
     notFound();
   }
 
@@ -181,14 +199,17 @@ export async function cachedRenderNewsArchivePage(
       </div>
     ) : null;
 
-  const river = (
+  const river = news.posts.length ? (
     <NewsArchiveRiver
       posts={news.posts}
       pageIndex={pageIndex}
       totalPosts={news.totalPosts ?? news.posts.length}
       totalPages={totalPages}
       showSportLabels={scope.type === "college"}
+      latestFirst={sort === "newest" && !isFiltered}
     />
+  ) : (
+    <NewsArchiveNoResults search={search} />
   );
 
   const grid = (

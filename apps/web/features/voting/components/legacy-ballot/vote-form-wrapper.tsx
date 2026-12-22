@@ -73,7 +73,7 @@ export function CreateVoteFormWrapper({
                 <span className="w-8 text-right font-bold">{team.rank}.</span>
                 <div className="flex grow items-center space-x-2">
                   <CustomImage
-                    image={team.schoolImageUrl}
+                    image={team.schoolImage}
                     width={32}
                     height={32}
                     className="size-8"

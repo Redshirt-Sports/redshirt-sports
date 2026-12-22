@@ -9,7 +9,7 @@ const DISALLOW = [
   "/vote/",
   "/sign-in/",
   "/sign-up/",
-  "/search/",
+  "/search",
   "/onboarding/",
 ];
 

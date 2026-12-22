@@ -1,4 +1,7 @@
-import type { SanityImageAsset } from "@redshirt-sports/sanity/types";
+import type {
+  SanityImageAsset,
+  SchoolsForVotesQueryResult,
+} from "@redshirt-sports/sanity/types";
 
 import type { Ballot } from "@/types/common";
 
@@ -55,5 +58,5 @@ export type VoterBallotWithSchool = {
   schoolShortName: string;
   schoolAbbreviation: string;
   schoolNickname: string;
-  schoolImageUrl: string;
+  schoolImage: SchoolsForVotesQueryResult[number]["image"] | null;
 };

@@ -1,9 +1,8 @@
 import "server-only";
 
 import type { SportParam } from "@redshirt-sports/clients/espn";
-import { client } from "@redshirt-sports/sanity/client";
+import { cachedSanityRemote } from "@redshirt-sports/sanity/live";
 import { schoolsByIdsQuery } from "@redshirt-sports/sanity/queries";
-import { token } from "@redshirt-sports/sanity/token";
 
 import {
   ABSENT_RANK,
@@ -113,19 +112,18 @@ export async function getCachedBallotsByVoterCards({
   }
   const missingIds = [...allBallotTeamIds].filter((id) => !teamMeta.has(id));
   if (missingIds.length > 0) {
-    const schools = await client.fetch<
-      Array<{
-        _id: string;
-        name: string;
-        shortName: string;
-        abbreviation: string;
-        image: unknown;
-      }>
-    >(
-      schoolsByIdsQuery,
-      { ids: missingIds },
-      { token, perspective: "published" },
-    );
+    // Sorted, so the same teams share one cache entry.
+    const { data } = await cachedSanityRemote({
+      query: schoolsByIdsQuery,
+      params: { ids: [...missingIds].sort() },
+    });
+    const schools = data as Array<{
+      _id: string;
+      name: string;
+      shortName: string;
+      abbreviation: string;
+      image: unknown;
+    }>;
     for (const school of schools) {
       teamMeta.set(school._id, {
         name: school.name,

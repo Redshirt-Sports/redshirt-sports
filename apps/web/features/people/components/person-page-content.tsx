@@ -30,10 +30,9 @@ type PersonPost = {
   slug: string;
   publishedAt?: string | null;
   image?: unknown;
-  sport?: { slug?: string | null; title?: string | null } | null;
   division?: { name?: string | null } | null;
   sportSubgrouping?: { shortName?: string | null; name?: string | null } | null;
-  tags?: Array<{ name?: string | null }> | null;
+  tags?: Array<{ name?: string | null } | null> | null;
   storyType?: string | null;
 };
 
@@ -69,7 +68,7 @@ export function PersonPageContent({
         <SiteBreadcrumb
           items={[
             { label: "Home", href: "/" },
-            { label: "People", href: "/about" },
+            { label: "About", href: "/about" },
             { label: author.name },
           ]}
         />
@@ -123,25 +122,7 @@ export function PersonPageContent({
     </div>
   );
 
-  if (!hasArticles) {
-    return (
-      <>
-        {hero}
-        <div className="mx-auto max-w-site px-4 pb-12 pt-6 lg:px-6">
-          <div className="mx-auto max-w-3xl">
-            <section className="border-t pt-6">
-              <h2 className="font-display text-3xl font-extrabold">About</h2>
-              <p className="mt-3 text-sm text-muted-foreground">
-                This profile is for Redshirt Sports staff who don&apos;t publish
-                articles on the site. Editorial profiles with story archives use
-                the same URL pattern once they have published work.
-              </p>
-            </section>
-          </div>
-        </div>
-      </>
-    );
-  }
+  if (!hasArticles) return hero;
 
   return (
     <>
@@ -172,7 +153,7 @@ export function PersonPageContent({
                           divisionLabel: post.division?.name ?? null,
                           tagNames:
                             post.tags
-                              ?.map((tag) => tag.name)
+                              ?.map((tag) => tag?.name)
                               .filter((name): name is string =>
                                 Boolean(name),
                               ) ?? null,
@@ -194,6 +175,8 @@ export function PersonPageContent({
                       href={`/${post.slug}`}
                       prefetch={false}
                       className="relative aspect-[4/3] overflow-hidden rounded-md bg-muted"
+                      aria-hidden
+                      tabIndex={-1}
                     >
                       <CustomImage
                         image={
