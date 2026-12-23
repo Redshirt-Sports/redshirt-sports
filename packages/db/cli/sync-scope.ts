@@ -66,10 +66,6 @@ export function scopedTables(sinceInput: number): ScopedTable[] {
     { table: "ballot_entries", where: `ballot_id in (${ballots(since)})` },
     { table: "poll_rankings", where: `week_id in (${weeks(since)})` },
     { table: "poll_missed_ballots", where: `week_id in (${weeks(since)})` },
-    // Legacy tables: no foreign keys, filtered the same way.
-    { table: "weekly_team_rankings", where: `week_id in (${weeks(since)})` },
-    { table: "voter_ballot", where: `year >= ${since}` },
-    { table: "weekly_final_rankings", where: `year >= ${since}` },
     { table: "bracket_editions", where: `season_id in (${seasons(since)})` },
     { table: "bracket_slots", where: `edition_id in (${editions(since)})` },
     { table: "bracket_games", where: `edition_id in (${editions(since)})` },

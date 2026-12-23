@@ -132,4 +132,4 @@ Avoid: using Division as the glossary name for FBS, FCS, Power Conference, Mid-M
 
 ## Retired poll storage
 
-Do not reintroduce `voter_ballot`, `weekly_final_rankings` (jsonb), or `weekly_team_rankings`. Drop them manually after cutover verify. New write/read path is `ballots` / `ballot_entries` / `poll_rankings`.
+`voter_ballot`, `weekly_final_rankings` (jsonb) and `weekly_team_rankings` were dropped in migration `0049_drop_retired_ranking_tables`; do not reintroduce them. The write/read path is `ballots` / `ballot_entries` / `poll_rankings`.
