@@ -1668,8 +1668,8 @@ export const playersTable = pgTable(
     ),
     /**
      * A copy of the linked high school's name, kept in step by every write
-     * that sets `high_school_id` (and by rename and merge), so the push, the
-     * duplicate checks and submissions read it without a join.
+     * that sets `high_school_id` (and by rename and merge). Reads prefer the
+     * linked school's name and use this only for a player with no link.
      */
     highSchoolName: text("high_school_name"),
     hsGradYear: smallint("hs_grad_year"),

@@ -20,6 +20,7 @@ import {
 } from "../portal/constants";
 import { normalizePlayerName, playerSlug } from "../portal/player-url";
 import {
+  highSchoolsTable,
   playerEnrollmentsTable,
   playerSportsTable,
   playersTable,
@@ -29,7 +30,7 @@ import {
   sportsTable,
   usersTable,
 } from "../schema";
-import { resolveHighSchool } from "./high-schools";
+import { playerHighSchoolName, resolveHighSchool } from "./high-schools";
 import { listPlayerFilm } from "./player-film";
 import {
   type CreatePlayerInput,
@@ -277,12 +278,16 @@ export async function listPortalPlayers({
       slug: playersTable.slug,
       hometownCity: playersTable.hometownCity,
       hometownState: playersTable.hometownState,
-      highSchoolName: playersTable.highSchoolName,
+      highSchoolName: playerHighSchoolName,
       hsGradYear: playersTable.hsGradYear,
       pendingSince: playersTable.pendingSince,
       hiddenAt: playersTable.hiddenAt,
     })
     .from(playersTable)
+    .leftJoin(
+      highSchoolsTable,
+      eq(highSchoolsTable.id, playersTable.highSchoolId),
+    )
     .where(
       and(
         portalPlayersWhere(filters),
@@ -410,13 +415,17 @@ export async function getPortalPlayer(playerId: number) {
       hometownCity: playersTable.hometownCity,
       hometownState: playersTable.hometownState,
       highSchoolId: playersTable.highSchoolId,
-      highSchoolName: playersTable.highSchoolName,
+      highSchoolName: playerHighSchoolName,
       hsGradYear: playersTable.hsGradYear,
       mergedIntoId: playersTable.mergedIntoId,
       hiddenAt: playersTable.hiddenAt,
       pendingSince: playersTable.pendingSince,
     })
     .from(playersTable)
+    .leftJoin(
+      highSchoolsTable,
+      eq(highSchoolsTable.id, playersTable.highSchoolId),
+    )
     .where(eq(playersTable.id, playerId));
   if (!player) return null;
 

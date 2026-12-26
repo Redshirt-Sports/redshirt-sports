@@ -2,7 +2,9 @@ import { eq, isNull } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
+  addDirectorySchools,
   createHighSchool,
+  listAllHighSchools,
   listHighSchoolDuplicates,
   listHighSchoolStates,
   listHighSchools,
@@ -84,6 +86,55 @@ describe("high schools", () => {
       highSchoolName: "Central",
     });
     expect((await player(id)).highSchoolId).toBe(texas.id);
+  });
+
+  it("links the only school by a name to a player from another state", async () => {
+    const img = await createHighSchool({
+      name: "IMG Academy",
+      city: "Bradenton",
+      state: "FL",
+    });
+    const { id } = await createPortalPlayer({
+      firstName: "A",
+      lastName: "One",
+      hometownState: "TX",
+      highSchoolName: "IMG Academy",
+    });
+    expect((await player(id)).highSchoolId).toBe(img.id);
+  });
+
+  it("never guesses between schools that share a name", async () => {
+    const taken = [];
+    for (const [city, state] of [
+      ["Greer", "SC"],
+      ["Dayton", "OH"],
+      ["Painesville", "OH"],
+    ] as const) {
+      taken.push(
+        (await createHighSchool({ name: "Riverside", city, state })).id,
+      );
+    }
+    const add = async (lastName: string, city?: string, state?: string) => {
+      const { id } = await createPortalPlayer({
+        firstName: "A",
+        lastName,
+        hometownCity: city,
+        hometownState: state,
+        highSchoolName: "Riverside",
+      });
+      return (await player(id)).highSchoolId;
+    };
+    // The town settles it, and so does the only one in the state.
+    expect(await add("Town", "Painesville", "OH")).toBe(taken[2]);
+    expect(await add("State", "Taylors", "SC")).toBe(taken[0]);
+    // Another state, two in the state, or no home: a new school to review.
+    const texas = await add("Texas", "Dallas", "TX");
+    const ohio = await add("Ohio", "Akron", "OH");
+    const nowhere = await add("Nowhere");
+    expect(new Set([...taken, texas, ohio, nowhere]).size).toBe(6);
+    // Typed again, each finds the one it made.
+    expect(await add("Again", "Akron", "OH")).toBe(ohio);
+    expect(await add("Still")).toBe(nowhere);
   });
 
   it("links a picked school by id, copying its name, and clears it", async () => {
@@ -240,6 +291,50 @@ describe("high schools", () => {
       "St. John Bosco",
     ]);
     expect(await searchHighSchools("%%")).toEqual([]);
+  });
+
+  it("narrows a search by state, and puts schools with players first", async () => {
+    await createHighSchool({ name: "Central", city: "Omaha", state: "NE" });
+    await createHighSchool({ name: "Central", city: "Keller", state: "TX" });
+    const played = await createHighSchool({
+      name: "Central Catholic",
+      city: "San Antonio",
+      state: "TX",
+    });
+    await createHighSchool({ name: "Mount Lawn", city: "Reno", state: "NV" });
+    await createPortalPlayer({
+      firstName: "A",
+      lastName: "One",
+      highSchoolId: played.id,
+    });
+    const found = async (query: string) =>
+      (await searchHighSchools(query)).map((s) => `${s.name}, ${s.state}`);
+    expect((await found("central"))[0]).toBe("Central Catholic, TX");
+    expect(await found("central tx")).toEqual([
+      "Central Catholic, TX",
+      "Central, TX",
+    ]);
+    expect(await found("Central, NE")).toEqual(["Central, NE"]);
+    // "La" is a state, and also the start of a word.
+    expect(await found("Mount La")).toEqual(["Mount Lawn, NV"]);
+  });
+
+  it("adds directory schools once and leaves listed ones alone", async () => {
+    const listed = await createHighSchool({
+      name: "Allen High School",
+      city: "Allen",
+      state: "TX",
+    });
+    const directory = [
+      { name: "Allen High School", city: "Allen", state: "TX" },
+      { name: "Plano Senior High School", city: "Plano", state: "TX" },
+    ];
+    expect(await addDirectorySchools(directory)).toBe(1);
+    expect(await addDirectorySchools(directory)).toBe(0);
+    expect(await addDirectorySchools([])).toBe(0);
+    const all = await listAllHighSchools();
+    expect(all).toHaveLength(2);
+    expect(all[0]).toEqual(listed);
   });
 
   it("pages, filters and sorts the list", async () => {

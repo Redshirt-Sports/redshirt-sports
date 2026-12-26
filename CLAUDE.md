@@ -53,6 +53,7 @@ Redshirt Sports is a college sports news website built as a Turborepo monorepo w
 - `pnpm db:push` - Push schema changes to database
 - `pnpm db:studio` - Open Drizzle Studio
 - `pnpm db:sync-from-prod` - Rebuild local Postgres from production (see `docs/local-database.md`)
+- `pnpm high-schools --private <file.csv>` - Add every US high school from the federal directory (NCES) to `high_schools`. A dry run unless `--apply`; `packages/db/cli/high-schools.mts` says where the file comes from
 
 **Packages**:
 
