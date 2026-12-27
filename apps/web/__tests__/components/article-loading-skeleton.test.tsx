@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import ArticlePageSkeleton from "@/components/article-loading-skeleton";
+import ArticlePageSkeleton from "@/features/articles/components/article-loading-skeleton";
 
 describe("ArticlePageSkeleton", () => {
   it("renders loading placeholders and status text", () => {

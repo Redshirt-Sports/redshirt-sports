@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { SchoolCombobox } from "@/components/portal/school-combobox";
+import { SchoolCombobox } from "@/features/portal/components/school-combobox";
 
 const options = [
   { key: "boise", name: "Boise State", school: null, levelIds: [] },

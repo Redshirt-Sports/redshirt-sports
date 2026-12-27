@@ -4,7 +4,7 @@ import {
   AddToFavoritesCallout,
   AddToFavoritesLink,
   googleFavoritesUrl,
-} from "@/components/article/add-to-favorites";
+} from "@/features/articles/components/add-to-favorites";
 
 vi.mock("@/lib/get-base-url", () => ({
   getSiteEmailDomain: () => "redshirtsports.com",

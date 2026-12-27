@@ -2,9 +2,10 @@ vi.mock("@redshirt-sports/db/queries", () => ({
   getPollBySportSlugAndPollSlug: vi.fn(),
 }));
 
-vi.mock("@/lib/rankings-data", () => ({
+vi.mock("@/features/rankings/rankings-queries", () => ({
   getCachedFinalRankings: vi.fn(),
   getCachedLatestFinalRankings: vi.fn(),
+  getCachedWeeksThatHaveVotes: vi.fn(),
 }));
 
 vi.mock("@/lib/get-base-url", () => ({
@@ -17,12 +18,13 @@ import {
   buildSourceUrl,
   resolvePublicRankings,
   toPublicRankingsResponse,
-} from "@/lib/rankings-api";
+} from "@/features/rankings/rankings-api";
 import {
   getCachedFinalRankings,
   getCachedLatestFinalRankings,
-} from "@/lib/rankings-data";
-import * as voteBallot from "@/lib/vote-ballot";
+  getCachedWeeksThatHaveVotes,
+} from "@/features/rankings/rankings-queries";
+import * as voteBallot from "@/features/rankings/vote-ballot";
 
 const mockGetCachedFinalRankings = vi.mocked(getCachedFinalRankings);
 const mockGetCachedLatestFinalRankings = vi.mocked(
@@ -204,21 +206,21 @@ describe("resolvePublicRankings", () => {
     });
   });
 
-  it("returns 404 when rankings lookup rejects a non-Error value", async () => {
-    mockGetPollBySportSlugAndPollSlug.mockResolvedValue({
-      id: "poll-1",
-      name: "FCS Top 25",
-      slug: "fcs",
-      sportId: "sport-1",
-      isActive: true,
-      autoPublish: false,
-      divisionSportId: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-    mockGetCachedFinalRankings.mockRejectedValue(
-      "Unable to find season or week for rankings",
-    );
+  const activePoll = {
+    id: "poll-1",
+    name: "FCS Top 25",
+    slug: "fcs",
+    sportId: "sport-1",
+    isActive: true,
+    autoPublish: false,
+    divisionSportId: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  };
+
+  it("returns 404 for a week the poll never published", async () => {
+    mockGetPollBySportSlugAndPollSlug.mockResolvedValue(activePoll);
+    vi.mocked(getCachedWeeksThatHaveVotes).mockResolvedValue([{ week: 4 }]);
 
     const result = await resolvePublicRankings({
       sportSlug: "football",
@@ -232,35 +234,21 @@ describe("resolvePublicRankings", () => {
       status: 404,
       error: "Rankings not found",
     });
+    expect(mockGetCachedFinalRankings).not.toHaveBeenCalled();
   });
 
-  it("returns 404 when rankings lookup fails with Unable to find", async () => {
-    mockGetPollBySportSlugAndPollSlug.mockResolvedValue({
-      id: "poll-1",
-      name: "FCS Top 25",
-      slug: "fcs",
-      sportId: "sport-1",
-      isActive: true,
-      autoPublish: false,
-      divisionSportId: null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    });
-    mockGetCachedFinalRankings.mockRejectedValue(
-      new Error("Unable to find season or week for rankings"),
-    );
+  it("lets a failed read surface instead of calling it a missing week", async () => {
+    mockGetPollBySportSlugAndPollSlug.mockResolvedValue(activePoll);
+    vi.mocked(getCachedWeeksThatHaveVotes).mockResolvedValue([{ week: 5 }]);
+    mockGetCachedFinalRankings.mockRejectedValue(new Error("not found: db"));
 
-    const result = await resolvePublicRankings({
-      sportSlug: "football",
-      divisionSlug: "fcs",
-      year: 2025,
-      week: 5,
-    });
-
-    expect(result).toEqual({
-      ok: false,
-      status: 404,
-      error: "Rankings not found",
-    });
+    await expect(
+      resolvePublicRankings({
+        sportSlug: "football",
+        divisionSlug: "fcs",
+        year: 2025,
+        week: 5,
+      }),
+    ).rejects.toThrow("not found: db");
   });
 });

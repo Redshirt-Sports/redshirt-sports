@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 
+import { renderable } from "@/__tests__/helpers/server-component";
+
 const {
   mockSanityFetchPage,
   mockGetDynamicFetchOptions,
@@ -55,16 +57,16 @@ vi.mock("@/components/sanity-image", () => ({
   default: () => <span data-testid="image" />,
 }));
 
-vi.mock("@/components/search/search-analytics", () => ({
+vi.mock("@/features/search/components/search-analytics", () => ({
   SearchAnalytics: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 
-vi.mock("@/lib/search/search-entities", () => ({
+vi.mock("@/features/search/search-queries", () => ({
   NO_ENTITIES: { shortcuts: [], teams: [], players: [], people: [] },
   searchEntities: mockSearchEntities,
 }));
 
-vi.mock("@/components/search/search-entity-sections", () => ({
+vi.mock("@/features/search/components/search-entity-sections", () => ({
   SearchEntitySections: ({
     entities,
   }: {
@@ -101,7 +103,7 @@ function post(id: string, overrides: Record<string, unknown> = {}) {
 
 async function renderPage(params: Record<string, string>) {
   const page = await SearchPage({ searchParams: Promise.resolve(params) });
-  render(page as ReactNode);
+  render(await renderable(page));
 }
 
 describe("SearchPage", () => {

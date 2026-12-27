@@ -2,7 +2,7 @@ import type { TeamRatingsHistory } from "@redshirt-sports/db/ratings";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 
-import { TeamRatingsInline } from "@/components/teams/team-ratings-inline";
+import { TeamRatingsInline } from "@/features/teams/components/team-ratings-inline";
 
 vi.mock("next/link", () => ({
   __esModule: true,

@@ -5,7 +5,7 @@ import {
   ballotShareTitle,
   buildPostText,
   xIntentUrl,
-} from "@/lib/ballot-share";
+} from "@/features/rankings/ballot-share";
 
 describe("ballotShareTitle", () => {
   it("names the poll and week", () => {

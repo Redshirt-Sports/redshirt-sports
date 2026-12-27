@@ -1,10 +1,10 @@
-import { META_DESCRIPTION_MAX_LENGTH } from "@/lib/meta-description";
 import {
   collegeNewsMetaDescription,
   conferenceNewsMetaDescription,
   divisionNewsMetaDescription,
   sportNewsMetaDescription,
-} from "@/lib/news-archive/meta-descriptions";
+} from "@/features/articles/news-archive/meta-descriptions";
+import { META_DESCRIPTION_MAX_LENGTH } from "@/lib/meta-description";
 
 describe("news archive meta descriptions", () => {
   beforeEach(() => {

@@ -8,7 +8,8 @@ import {
 import type { Mock } from "vitest";
 
 import HomeRouteLoading from "@/app/home-route-loading";
-import HomePage, { CachedHomePage, generateMetadata } from "@/app/page";
+import HomePage, { generateMetadata } from "@/app/page";
+import { HomePageBody as CachedHomePage } from "@/features/home/components/home-page-body";
 
 const { mockSanityFetchPage, mockGetDynamicFetchOptions } = vi.hoisted(() => ({
   mockSanityFetchPage: vi.fn(),
@@ -42,7 +43,7 @@ vi.mock("@/components/live-ad-slot", () => ({
   ),
 }));
 
-vi.mock("@/components/rankings-widget-slot", () => ({
+vi.mock("@/features/rankings/components/rankings-widget-slot", () => ({
   RankingsWidgetSlot: ({ sport = "football" }: { sport?: string }) => (
     <div data-testid="rankings-widget-slot" data-sport={sport} />
   ),
@@ -52,7 +53,7 @@ vi.mock("@redshirt-sports/sanity/queries", () => ({
   queryHomeFeed: "mock-home-feed",
 }));
 
-vi.mock("@/components/home/home-page-content", () => ({
+vi.mock("@/features/home/components/home-page-content", () => ({
   HomePageContent: ({
     posts,
     rankings,

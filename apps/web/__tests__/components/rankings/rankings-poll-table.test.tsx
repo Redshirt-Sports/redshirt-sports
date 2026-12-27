@@ -5,7 +5,7 @@ import {
   type PollTableTeam,
   RankingsPollTable,
   teamWeekDetails,
-} from "@/components/rankings/rankings-poll-table";
+} from "@/features/rankings/components/rankings-poll-table";
 
 vi.mock("@/components/sanity-image", () => ({
   __esModule: true,

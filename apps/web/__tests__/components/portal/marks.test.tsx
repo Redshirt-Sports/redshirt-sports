@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 
-import { ClassChip, SchoolMark } from "@/components/portal/marks";
+import { ClassChip, SchoolMark } from "@/features/portal/components/marks";
 
-vi.mock("@/components/rankings/team-mark", () => ({
+vi.mock("@/features/rankings/components/team-mark", () => ({
   TeamMark: (props: { shortName: string; name: string; size: string }) => (
     <span
       data-testid="logo"

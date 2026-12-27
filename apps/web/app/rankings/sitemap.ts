@@ -12,11 +12,12 @@ import {
 } from "@redshirt-sports/db/rankings-cache-tags";
 import type { MetadataRoute } from "next";
 import { cacheLife, cacheTag } from "next/cache";
+import { connection } from "next/server";
 
+import { pollLatestPath } from "@/features/rankings/poll-paths";
+import { RANKINGS_CACHE_LIFE } from "@/features/rankings/rankings-queries";
+import { SPORT_SLUG_MAP } from "@/features/rankings/vote-ballot";
 import { getBaseUrl } from "@/lib/get-base-url";
-import { pollLatestPath } from "@/lib/rankings/poll-paths";
-import { RANKINGS_CACHE_LIFE } from "@/lib/rankings-data";
-import { SPORT_SLUG_MAP } from "@/lib/vote-ballot";
 
 async function fetchPublishedWeeksForSitemap() {
   "use cache: remote";
@@ -38,6 +39,9 @@ async function fetchLatestPollForSitemap(sport: SportParam, division: string) {
  * publishing expires the published-rankings tag.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // Built per request from the tagged cache. Regenerated as a static file, it
+  // fails on `Date.now()` and keeps serving the last good copy.
+  await connection();
   const baseUrl = getBaseUrl();
   const divisionsBySport = new Map<SportParam, Set<string>>();
   const weekEntries: MetadataRoute.Sitemap = [];

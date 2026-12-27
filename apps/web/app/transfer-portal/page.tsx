@@ -8,10 +8,10 @@ import {
   PORTAL_HUB_TITLE,
   PortalHub,
   PortalHubSkeleton,
-} from "@/components/portal/hub-page";
+} from "@/features/portal/components/hub-page";
+import { portalIsPublic } from "@/features/portal/portal-queries";
 import { draftAwareSearchParamsPage } from "@/lib/draft-cache";
 import { getPageMetadata } from "@/lib/global-seo-settings";
-import { portalIsPublic } from "@/lib/portal-data";
 
 type SearchParams = Promise<{ page?: string }>;
 

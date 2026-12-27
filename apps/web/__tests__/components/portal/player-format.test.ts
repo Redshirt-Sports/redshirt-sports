@@ -1,4 +1,10 @@
 import {
+  playerData,
+  playerDoc,
+  playerSport,
+  recruitment,
+} from "@/__tests__/helpers/portal-player";
+import {
   currentEnrollment,
   enrollmentYears,
   eventText,
@@ -7,13 +13,7 @@ import {
   playerPageDescription,
   playerPageTitle,
   sportsByActivity,
-} from "@/components/portal/player-format";
-import {
-  playerData,
-  playerDoc,
-  playerSport,
-  recruitment,
-} from "../../helpers/portal-player";
+} from "@/features/portal/components/player-format";
 
 vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://redshirtsports.com/",

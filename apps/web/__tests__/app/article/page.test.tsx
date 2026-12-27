@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 
+import { renderable } from "@/__tests__/helpers/server-component";
+
 const {
   mockSanityFetchPage,
   mockSanityFetchMetadata,
@@ -48,9 +50,12 @@ vi.mock("@/lib/sanity-fetch", () => ({
   sanityFetchPage: mockSanityFetchPage,
 }));
 
-vi.mock("@/lib/post-lists", async (importOriginal) => ({
-  articleListParams: (await importOriginal<typeof import("@/lib/post-lists")>())
-    .articleListParams,
+vi.mock("@/features/articles/articles-queries", async (importOriginal) => ({
+  articleListParams: (
+    await importOriginal<
+      typeof import("@/features/articles/articles-queries")
+    >()
+  ).articleListParams,
   getCachedArticleLists: mockGetCachedArticleLists,
 }));
 
@@ -70,7 +75,7 @@ vi.mock("@/components/live-ad-slot", () => ({
   ),
 }));
 
-vi.mock("@/components/rankings-widget-slot", () => ({
+vi.mock("@/features/rankings/components/rankings-widget-slot", () => ({
   RankingsWidgetSlot: ({ sport = "football" }: { sport?: string }) => (
     <div data-testid="rankings-widget-slot" data-sport={sport} />
   ),
@@ -130,7 +135,7 @@ vi.mock("@/components/json-ld", () => ({
   buildLogoUrl: () => "https://example.com/image.jpg",
 }));
 
-vi.mock("@/components/article-loading-skeleton", () => ({
+vi.mock("@/features/articles/components/article-loading-skeleton", () => ({
   __esModule: true,
   default: () => <div data-testid="article-skeleton" />,
 }));
@@ -148,7 +153,7 @@ vi.mock("@/components/relative-time", () => ({
   ),
 }));
 
-vi.mock("@/components/posts/article-share", () => ({
+vi.mock("@/features/articles/components/article-share", () => ({
   ArticleShareToolbar: () => <div data-testid="share-toolbar" />,
 }));
 
@@ -162,7 +167,7 @@ vi.mock("@/components/sanity-image", () => ({
   IMAGE_SIZES: { articleHero: "100vw", articleCard: "192px" },
 }));
 
-vi.mock("@/components/article/more-from-author-card", () => ({
+vi.mock("@/features/articles/components/more-from-author-card", () => ({
   MoreFromAuthorCard: () => <div data-testid="more-from-author" />,
 }));
 
@@ -306,7 +311,7 @@ describe("PostPage", () => {
   it("throws notFound when post data is missing on render", async () => {
     mockSanityFetchPage.mockResolvedValue({ data: null });
     await expect(
-      PostPage({ params: Promise.resolve({ slug: "missing" }) }),
+      renderable(PostPage({ params: Promise.resolve({ slug: "missing" }) })),
     ).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
@@ -325,7 +330,7 @@ describe("PostPage", () => {
     const page = await PostPage({
       params: Promise.resolve({ slug: "big-game-preview" }),
     });
-    render(page as ReactNode);
+    render(await renderable(page));
 
     expect(
       screen.getByRole("heading", { name: "Big Game Preview" }),
@@ -345,7 +350,7 @@ describe("PostPage", () => {
     const page = await PostPage({
       params: Promise.resolve({ slug: "big-game-preview" }),
     });
-    render(page as ReactNode);
+    render(await renderable(page));
 
     expect(
       screen.getByRole("heading", { name: "Big Game Preview" }),
@@ -418,7 +423,7 @@ describe("PostPage", () => {
     const page = await PostPage({
       params: Promise.resolve({ slug: "big-game-preview" }),
     });
-    render(page as ReactNode);
+    render(await renderable(page));
 
     const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(
@@ -448,7 +453,7 @@ describe("PostPage", () => {
     const page = await PostPage({
       params: Promise.resolve({ slug: "big-game-preview" }),
     });
-    render(page as ReactNode);
+    render(await renderable(page));
 
     const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(
@@ -470,7 +475,7 @@ describe("PostPage", () => {
     const page = await PostPage({
       params: Promise.resolve({ slug: "big-game-preview" }),
     });
-    render(page as ReactNode);
+    render(await renderable(page));
 
     expect(
       screen.getAllByRole("link", { name: "College Football" }).length,
@@ -492,7 +497,7 @@ describe("PostPage", () => {
     const page = await PostPage({
       params: Promise.resolve({ slug: "big-game-preview" }),
     });
-    render(page as ReactNode);
+    render(await renderable(page));
 
     const breadcrumb = screen.getByRole("navigation", { name: "Breadcrumb" });
     expect(

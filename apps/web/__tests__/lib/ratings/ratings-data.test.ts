@@ -33,7 +33,7 @@ import {
   loadRatingsSheets,
   loadRatingsWeek,
   requirePool,
-} from "@/lib/ratings/data";
+} from "@/features/ratings/ratings-queries";
 
 const model = weekModel();
 

@@ -45,9 +45,9 @@ const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).default(
     sql`CURRENT_TIMESTAMP`,
   ),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).default(
-    sql`CURRENT_TIMESTAMP`,
-  ),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .default(sql`CURRENT_TIMESTAMP`)
+    .$onUpdate(() => new Date()),
 };
 
 const defaultColumns = {
@@ -68,9 +68,9 @@ export const sportsTable = pgTable("sports", {
   createdAt: timestamp("created_at", { withTimezone: true }).default(
     sql`CURRENT_TIMESTAMP`,
   ),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).default(
-    sql`CURRENT_TIMESTAMP`,
-  ),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .default(sql`CURRENT_TIMESTAMP`)
+    .$onUpdate(() => new Date()),
 });
 
 export const voterBallots = pgTable(
@@ -222,7 +222,10 @@ export const conferencesTable = pgTable(
     ...defaultColumns,
     name: text("name"),
     sanityId: text("sanity_id"),
-    divisionId: text("division_id"),
+    divisionId: text("division_id").references(
+      (): AnyPgColumn => divisionsTable.id,
+      { onDelete: "set null" },
+    ),
     shortName: text("short_name"),
     abbreviation: text(),
     slug: text(),
@@ -238,8 +241,12 @@ export const conferenceSportsTable = pgTable(
   "conference_sports",
   {
     ...defaultColumns,
-    conferenceId: text("conference_id").notNull(),
-    sportId: text("sport_id").notNull(),
+    conferenceId: text("conference_id")
+      .notNull()
+      .references(() => conferencesTable.id, { onDelete: "cascade" }),
+    sportId: text("sport_id")
+      .notNull()
+      .references(() => sportsTable.id, { onDelete: "cascade" }),
   },
   (table) => [
     unique().on(table.conferenceId, table.sportId),
@@ -251,9 +258,15 @@ export const schoolConferenceAffiliationsTable = pgTable(
   "school_conference_affiliations",
   {
     ...defaultColumns,
-    schoolId: text("school_id").notNull(),
-    sportId: text("sport_id").notNull(),
-    conferenceId: text("conference_id").notNull(),
+    schoolId: text("school_id")
+      .notNull()
+      .references(() => schoolsTable.id, { onDelete: "cascade" }),
+    sportId: text("sport_id")
+      .notNull()
+      .references(() => sportsTable.id, { onDelete: "cascade" }),
+    conferenceId: text("conference_id")
+      .notNull()
+      .references(() => conferencesTable.id, { onDelete: "cascade" }),
     /**
      * The school's own subdivision for this sport when it differs from its
      * conference's (Sanity `subgroupingOverride`), e.g. a program moving up.
@@ -268,6 +281,9 @@ export const schoolConferenceAffiliationsTable = pgTable(
     index("school_conference_affiliations_sport_id_index").on(table.sportId),
     index("school_conference_affiliations_conference_id_index").on(
       table.conferenceId,
+    ),
+    index("school_conference_affiliations_subdivision_override_id_index").on(
+      table.subdivisionOverrideId,
     ),
   ],
 );
@@ -313,7 +329,10 @@ export const divisionsTable = pgTable(
     slug: text(),
     description: text(),
     logo: jsonb(),
-    parentDivisionId: text("parent_division_id"),
+    parentDivisionId: text("parent_division_id").references(
+      (): AnyPgColumn => divisionsTable.id,
+      { onDelete: "set null" },
+    ),
     isSubdivision: boolean("is_subdivision"),
   },
   (table) => [
@@ -326,8 +345,12 @@ export const divisionSportsTable = pgTable(
   "division_sports",
   {
     ...defaultColumns,
-    sportId: text("sport_id").notNull(),
-    divisionId: text("division_id").notNull(),
+    sportId: text("sport_id")
+      .notNull()
+      .references(() => sportsTable.id, { onDelete: "cascade" }),
+    divisionId: text("division_id")
+      .notNull()
+      .references(() => divisionsTable.id, { onDelete: "cascade" }),
   },
   (table) => [
     unique().on(table.sportId, table.divisionId),
@@ -447,6 +470,12 @@ export const ballotEntriesTable = pgTable(
     unique().on(table.ballotId, table.rank),
     unique().on(table.ballotId, table.schoolId),
     index().on(table.schoolId),
+    // First place is worth 25 points, 25th is worth 1.
+    check("ballot_entries_rank_check", sql`${table.rank} between 1 and 25`),
+    check(
+      "ballot_entries_points_check",
+      sql`${table.points} = 26 - ${table.rank}`,
+    ),
   ],
 );
 
@@ -1304,6 +1333,7 @@ export const ratingPoolMembersTable = pgTable(
     ),
     index("rating_pool_members_season_id_index").on(table.seasonId),
     index("rating_pool_members_school_id_index").on(table.schoolId),
+    index("rating_pool_members_conference_id_index").on(table.conferenceId),
   ],
 );
 
@@ -1419,6 +1449,7 @@ export const ratingSnapshotsTable = pgTable(
       table.schoolId,
     ),
     index("rating_snapshots_school_id_index").on(table.schoolId),
+    index("rating_snapshots_conference_id_index").on(table.conferenceId),
   ],
 );
 

@@ -2,7 +2,7 @@ import { toast } from "@redshirt-sports/ui/components/toast";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import Onboarding from "@/components/forms/onboarding";
+import Onboarding from "@/features/voting/components/onboarding";
 
 const { mockPush, mockReload, mockCompleteOnboarding, mockSearchParams } =
   vi.hoisted(() => ({
@@ -25,7 +25,7 @@ vi.mock("@redshirt-sports/auth/client", () => ({
   }),
 }));
 
-vi.mock("@/actions/complete-onboarding", () => ({
+vi.mock("@/features/onboarding/onboarding-actions", () => ({
   completeOnboarding: mockCompleteOnboarding,
 }));
 
@@ -132,5 +132,43 @@ describe("Onboarding", () => {
       expect(mockPush).not.toHaveBeenCalled();
       expect(toast.success).toHaveBeenCalled();
     });
+  });
+
+  it("shows what's missing instead of submitting", async () => {
+    const user = userEvent.setup();
+    render(<Onboarding />);
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+
+    expect(
+      await screen.findByText(
+        "Organization Name must be at least 2 characters",
+      ),
+    ).toBeInTheDocument();
+    expect(mockCompleteOnboarding).not.toHaveBeenCalled();
+  });
+
+  it("can't be sent twice while it's sending", async () => {
+    let finish = (_: unknown) => {};
+    mockCompleteOnboarding.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const user = userEvent.setup();
+    render(<Onboarding />);
+    await user.type(
+      screen.getByPlaceholderText("Enter your organization's name"),
+      "Redshirt Sports",
+    );
+    await user.type(
+      screen.getByPlaceholderText("Enter your job title or role"),
+      "Editor",
+    );
+    await user.click(screen.getByRole("button", { name: "Submit" }));
+    expect(
+      await screen.findByRole("button", { name: "Submitting…" }),
+    ).toBeDisabled();
+    finish({ error: "No" });
+    expect(await screen.findByRole("button", { name: "Submit" })).toBeEnabled();
   });
 });

@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 
+import { renderable } from "@/__tests__/helpers/server-component";
+
 const {
   mockSanityFetchPage,
   mockSanityFetchMetadata,
@@ -43,7 +45,7 @@ vi.mock("@/lib/sanity-fetch", () => ({
 
 // Author posts come from their own tagged loader; forward it to the same mock
 // so each test's fixtures stay in call order (author, then posts).
-vi.mock("@/lib/post-lists", () => ({
+vi.mock("@/features/articles/articles-queries", () => ({
   getCachedAuthorPosts: (args: {
     slug: string;
     from: number;
@@ -111,13 +113,13 @@ vi.mock("@/components/sanity-image", () => ({
   IMAGE_SIZES: { articleCard: "144px" },
 }));
 
-vi.mock("@/components/news/archive-published-time", () => ({
+vi.mock("@/features/articles/components/archive-published-time", () => ({
   ArchivePublishedTime: ({ dateString }: { dateString: string }) => (
     <time>{dateString}</time>
   ),
 }));
 
-vi.mock("@/components/contact/site-social-buttons", () => ({
+vi.mock("@/features/contact/components/site-social-buttons", () => ({
   SiteSocialButtons: () => <div data-testid="social-buttons" />,
 }));
 
@@ -218,10 +220,12 @@ describe("PersonPage", () => {
       params: Promise.resolve({ slug: "jane-author" }),
       searchParams: Promise.resolve({}),
     });
-    render(page as ReactNode);
+    render(await renderable(page));
 
     expect(screen.getByTestId("json-ld")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "About" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: /Jane/ }),
+    ).toBeInTheDocument();
   });
 
   it("renders author profile and article list", async () => {
@@ -246,7 +250,7 @@ describe("PersonPage", () => {
       params: Promise.resolve({ slug: "jane-author" }),
       searchParams: Promise.resolve({}),
     });
-    render(page as ReactNode);
+    render(await renderable(page));
 
     expect(
       screen.getByRole("heading", { name: "Jane Author" }),
@@ -259,10 +263,12 @@ describe("PersonPage", () => {
   it("calls notFound when author is missing at render time", async () => {
     mockSanityFetchPage.mockResolvedValue({ data: null });
     await expect(
-      PersonPage({
-        params: Promise.resolve({ slug: "missing" }),
-        searchParams: Promise.resolve({}),
-      }),
+      renderable(
+        PersonPage({
+          params: Promise.resolve({ slug: "missing" }),
+          searchParams: Promise.resolve({}),
+        }),
+      ),
     ).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
@@ -278,26 +284,23 @@ describe("PersonPage", () => {
               title: "Rich Story",
               slug: "rich-story",
               publishedAt: "2026-02-01",
-              sport: { slug: "football", title: "Football" },
               division: { name: "FCS" },
               sportSubgrouping: { shortName: "SoCon", name: "Southern" },
-              tags: [{ name: "News" }, "invalid", null],
+              tags: [{ name: "News" }, null],
               storyType: "feature",
             },
             {
               _id: "sparse",
               title: "Sparse Story",
               slug: "sparse-story",
-              sport: { title: "Football" },
-              division: "FCS",
+              division: null,
               sportSubgrouping: null,
-              tags: "not-array",
+              tags: null,
             },
             {
               _id: "nullish",
               title: "Nullish Story",
               slug: "nullish-story",
-              sport: { slug: null, title: null },
               division: { name: null },
               sportSubgrouping: { shortName: null, name: null },
               tags: [{ name: null }],
@@ -311,7 +314,7 @@ describe("PersonPage", () => {
       params: Promise.resolve({ slug: "jane-author" }),
       searchParams: Promise.resolve({}),
     });
-    render(page as ReactNode);
+    render(await renderable(page));
 
     expect(screen.getByText("Rich Story")).toBeInTheDocument();
     expect(screen.getByText("Sparse Story")).toBeInTheDocument();
@@ -327,9 +330,22 @@ describe("PersonPage", () => {
       params: Promise.resolve({ slug: "jane-author" }),
       searchParams: Promise.resolve({}),
     });
-    render(page as ReactNode);
+    render(await renderable(page));
 
-    expect(screen.getByRole("heading", { name: "About" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 1, name: /Jane/ }),
+    ).toBeInTheDocument();
     expect(screen.queryByText("Latest Story")).not.toBeInTheDocument();
+  });
+
+  it("404s past the last page", async () => {
+    mockSanityFetchPage
+      .mockResolvedValueOnce({ data: sampleAuthor })
+      .mockResolvedValueOnce({ data: { posts: [], totalPosts: 3 } });
+    const page = await PersonPage({
+      params: Promise.resolve({ slug: "jane-author" }),
+      searchParams: Promise.resolve({ page: "9" }),
+    });
+    await expect(renderable(page)).rejects.toThrow("NEXT_NOT_FOUND");
   });
 });

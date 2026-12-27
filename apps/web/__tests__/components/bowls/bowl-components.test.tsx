@@ -18,8 +18,8 @@ const data = vi.hoisted(() => ({
 
 vi.mock("@/lib/sanity-fetch", () => ({ sanityFetchPage: vi.fn() }));
 vi.mock("@redshirt-sports/db/queries", () => ({}));
-vi.mock("@/lib/bowl-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/bowl-data")>()),
+vi.mock("@/features/bowls/bowls-queries", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/bowls/bowls-queries")>()),
   ...data,
 }));
 vi.mock("@/components/sanity-image", () => ({
@@ -30,7 +30,7 @@ vi.mock("@/components/sanity-image", () => ({
     </span>
   ),
 }));
-vi.mock("@/components/bowls/bowl-share-actions", () => ({
+vi.mock("@/features/bowls/components/bowl-share-actions", () => ({
   BowlShareActions: ({
     subtitle,
     filename,
@@ -43,7 +43,7 @@ vi.mock("@/components/bowls/bowl-share-actions", () => ({
     </div>
   ),
 }));
-vi.mock("@/components/bracket/bracket-edition-picker", () => ({
+vi.mock("@/features/brackets/components/bracket-edition-picker", () => ({
   BracketEditionPicker: ({
     editions,
     seasons,
@@ -72,12 +72,15 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { BowlEmbed } from "@/components/bowls/bowl-embed";
-import { BowlExportFrame } from "@/components/bowls/bowl-export-frame";
-import { BowlGrid, bowlWhen } from "@/components/bowls/bowl-grid";
-import { BowlPageView } from "@/components/bowls/bowl-page-view";
-import { BowlSkeleton } from "@/components/bowls/bowl-skeleton";
-import { BowlSlate, groupBowlsByDay } from "@/components/bowls/bowl-slate";
+import { BowlEmbed } from "@/features/bowls/components/bowl-embed";
+import { BowlExportFrame } from "@/features/bowls/components/bowl-export-frame";
+import { BowlGrid, bowlWhen } from "@/features/bowls/components/bowl-grid";
+import { BowlPageView } from "@/features/bowls/components/bowl-page-view";
+import { BowlSkeleton } from "@/features/bowls/components/bowl-skeleton";
+import {
+  BowlSlate,
+  groupBowlsByDay,
+} from "@/features/bowls/components/bowl-slate";
 
 /** A stat's value by its label in the masthead. */
 function stat(label: string) {

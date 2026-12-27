@@ -1,4 +1,4 @@
-import { userCanVoteOnPoll } from "@/lib/require-poll-voter";
+import { userCanVoteOnPoll } from "@/features/voting/require-poll-voter";
 
 /**
  * Vote page access gating composition:

@@ -9,7 +9,7 @@ const { mockLimit, mockLoad, mockLoadSheets } = vi.hoisted(() => ({
 vi.mock("@/server/ratelimit", () => ({
   rankingsApiRatelimit: { limit: mockLimit },
 }));
-vi.mock("@/lib/ratings/data", () => ({
+vi.mock("@/features/ratings/ratings-queries", () => ({
   loadRatingsWeek: mockLoad,
   loadRatingsSheets: mockLoadSheets,
 }));

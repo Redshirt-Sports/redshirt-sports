@@ -7,15 +7,15 @@ import {
   portalWireTitle,
   WirePage,
   WirePageSkeleton,
-} from "@/components/portal/wire-page";
-import { getPageMetadata } from "@/lib/global-seo-settings";
+} from "@/features/portal/components/wire-page";
 import {
   getCachedPortalCycles,
   getPortalWirePage,
   isPortalSport,
   portalWirePath,
   recruitingIsPublic,
-} from "@/lib/portal-data";
+} from "@/features/portal/portal-queries";
+import { getPageMetadata } from "@/lib/global-seo-settings";
 
 type Params = Promise<{ sport: string }>;
 
@@ -39,18 +39,15 @@ export async function generateMetadata({
   });
 }
 
-async function Content({ params }: { params: Params }) {
-  const { sport } = await params;
-  return <WirePage sport={sport} cycleYear={null} kind={KIND} />;
-}
-
 /** One sport's high school recruiting tracker: the newest class. */
 export default function RecruitingPage({ params }: { params: Params }) {
   // Static: the switch is read at build time, so hidden recruiting is a real 404.
   if (!recruitingIsPublic()) notFound();
   return (
     <Suspense fallback={<WirePageSkeleton />}>
-      <Content params={params} />
+      {params.then(({ sport }) => (
+        <WirePage sport={sport} cycleYear={null} kind={KIND} />
+      ))}
     </Suspense>
   );
 }

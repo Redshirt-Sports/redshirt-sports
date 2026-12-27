@@ -1,20 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { BowlPageView } from "@/components/bowls/bowl-page-view";
-import { BowlSkeleton } from "@/components/bowls/bowl-skeleton";
-import { JsonLdScript } from "@/components/json-ld";
 import {
   bowlDescription,
   bowlSeasonPath,
   bowlTitle,
   loadBowlSeasonPage,
-} from "@/lib/bowl-data";
-import { bowlPageJsonLd } from "@/lib/bowl-json-ld";
-import {
-  fetchGlobalSeoSettings,
-  getPageMetadata,
-} from "@/lib/global-seo-settings";
+} from "@/features/bowls/bowls-queries";
+import { SeasonBowls } from "@/features/bowls/components/bowl-pages";
+import { BowlSkeleton } from "@/features/bowls/components/bowl-skeleton";
+import { getPageMetadata } from "@/lib/global-seo-settings";
 
 type Params = Promise<{ sport: string; year: string }>;
 
@@ -37,27 +32,12 @@ export async function generateMetadata({
   });
 }
 
-async function SeasonBowls({ params }: { params: Params }) {
-  const { sport, year } = await params;
-  const [model, settings] = await Promise.all([
-    loadBowlSeasonPage({ sport, year }),
-    fetchGlobalSeoSettings(),
-  ]);
-  return (
-    <>
-      <JsonLdScript
-        id={`bowls-${sport}-${year}`}
-        data={bowlPageJsonLd(model.edition, bowlSeasonPath(model))}
-      />
-      <BowlPageView model={model} logo={settings?.footerLogo} />
-    </>
-  );
-}
-
 export default function SeasonBowlsPage({ params }: { params: Params }) {
   return (
     <Suspense fallback={<BowlSkeleton />}>
-      <SeasonBowls params={params} />
+      {params.then(({ sport, year }) => (
+        <SeasonBowls sport={sport} year={year} />
+      ))}
     </Suspense>
   );
 }

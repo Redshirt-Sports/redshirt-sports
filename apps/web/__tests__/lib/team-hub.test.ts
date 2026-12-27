@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import type { TeamPost } from "@/components/teams/team-post-card";
+import type { TeamPost } from "@/features/teams/components/team-post-card";
 import {
   footballAffiliationDivisionSlug,
   groupTeamPostsBySport,
   pickFootballRankingPoll,
-} from "@/lib/team-hub";
+} from "@/features/teams/team-hub";
 
 describe("team hub helpers", () => {
   it("groups posts by sport slug", () => {

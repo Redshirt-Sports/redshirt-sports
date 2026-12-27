@@ -7,7 +7,7 @@ const { mockLimit, mockEntities, mockFetchPage } = vi.hoisted(() => ({
 vi.mock("@/server/ratelimit", () => ({
   searchRatelimit: { limit: mockLimit },
 }));
-vi.mock("@/lib/search/search-entities", () => ({
+vi.mock("@/features/search/search-queries", () => ({
   searchEntities: mockEntities,
 }));
 vi.mock("@/lib/sanity-fetch", () => ({ sanityFetchPage: mockFetchPage }));

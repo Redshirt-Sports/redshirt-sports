@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { PlayerProfileSkeleton } from "@/components/portal/player-profile";
+import { PlayerProfileSkeleton } from "@/features/portal/components/player-profile";
 import {
   type PlayerParams,
   PlayerSubpageRoute,
   playerSubpageMetadata,
-} from "@/components/portal/player-route";
-import { portalIsPublic } from "@/lib/portal-data";
+} from "@/features/portal/components/player-route";
+import { portalIsPublic } from "@/features/portal/portal-queries";
 
 export function generateMetadata({
   params,
@@ -27,7 +27,9 @@ export default function PlayerSchoolsPage({
   if (!portalIsPublic()) notFound();
   return (
     <Suspense fallback={<PlayerProfileSkeleton />}>
-      <PlayerSubpageRoute params={params} page="schools" />
+      {params.then(({ slugId }) => (
+        <PlayerSubpageRoute slugId={slugId} page="schools" />
+      ))}
     </Suspense>
   );
 }

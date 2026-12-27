@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+
+import { renderable } from "@/__tests__/helpers/server-component";
 
 const {
   mockGetDynamicFetchOptions,
@@ -58,7 +59,7 @@ vi.mock("@/components/json-ld", () => ({
   websiteId: "website-id",
 }));
 
-vi.mock("@/components/contact/contact-form", () => ({
+vi.mock("@/features/contact/components/contact-form", () => ({
   ContactForm: () => <div data-testid="contact-form" />,
 }));
 
@@ -78,7 +79,7 @@ describe("ContactPage", () => {
       data: { contactEmail: "   " },
     });
     const page = await ContactPage();
-    render(page as ReactNode);
+    render(await renderable(page));
 
     const emailLinks = screen.getAllByRole("link", {
       name: /contact@redshirtsports\.com/i,
@@ -94,7 +95,7 @@ describe("ContactPage", () => {
       socialLinks: { twitter: "https://twitter.com/redshirt" },
     });
     const page = await ContactPage();
-    render(page as ReactNode);
+    render(await renderable(page));
 
     expect(
       screen.getByRole("heading", { name: /Follow Redshirt Sports/i }),
@@ -103,7 +104,7 @@ describe("ContactPage", () => {
 
   it("renders contact sections with email from settings", async () => {
     const page = await ContactPage();
-    render(page as ReactNode);
+    render(await renderable(page));
 
     expect(
       screen.getByRole("heading", { name: "Get in touch" }),

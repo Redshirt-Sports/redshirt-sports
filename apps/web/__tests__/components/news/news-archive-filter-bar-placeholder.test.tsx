@@ -1,13 +1,13 @@
 import { render } from "@testing-library/react";
 
-import { NewsArchiveFilterBarPlaceholder } from "@/components/news/news-archive-filter-bar-placeholder";
+import { NewsArchiveFilterBarPlaceholder } from "@/features/articles/components/news-archive-filter-bar-placeholder";
 
 const fields: {
   label: string;
   onValueChange: (value: string) => void;
 }[] = [];
 
-vi.mock("@/components/news/news-archive-filter-select", () => ({
+vi.mock("@/features/articles/components/news-archive-filter-select", () => ({
   NewsArchiveFilterSelect: (props: {
     label: string;
     onValueChange: (value: string) => void;

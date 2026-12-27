@@ -48,7 +48,6 @@ vi.mock("@redshirt-sports/db/queries", () => ({
 }));
 
 vi.mock("@redshirt-sports/sanity/client", () => ({
-  client: { fetch: mockClientFetch },
   urlFor: () => ({
     width: () => ({
       height: () => ({ url: () => "logo.png" }),
@@ -57,15 +56,21 @@ vi.mock("@redshirt-sports/sanity/client", () => ({
   }),
 }));
 
+vi.mock("@redshirt-sports/sanity/live", () => ({
+  cachedSanityRemote: async (options: unknown) => ({
+    data: await mockClientFetch(options),
+  }),
+}));
+
 vi.mock("@/lib/global-seo-settings", () => ({
   fetchGlobalSeoSettings: () => mockFetchGlobalSeoSettings(),
 }));
 
-vi.mock("@/lib/rankings-widget-data", () => ({
+vi.mock("@/features/rankings/rankings-widget-queries", () => ({
   pollDivisionLabel: (division: string) => division.toUpperCase(),
 }));
 
-vi.mock("@/components/rankings/ballot-share", () => ({
+vi.mock("@/features/rankings/components/ballot-share", () => ({
   BallotShare: ({
     input,
     pollUrl,
@@ -110,10 +115,11 @@ vi.mock("@/components/sanity-image", () => ({
 import { render, screen } from "@testing-library/react";
 import { Suspense } from "react";
 
-import VoteConfirmationPage, {
+import VoteConfirmationPage from "@/app/(auth)/(vote)/vote/college/[sport]/[division]/confirmation/page";
+import {
   VoteConfirmationContent,
   VoteConfirmationSkeleton,
-} from "@/app/(auth)/(vote)/vote/college/[sport]/[division]/confirmation/page";
+} from "@/features/voting/components/vote-confirmation";
 
 describe("VoteConfirmationContent", () => {
   beforeEach(() => {
@@ -173,7 +179,8 @@ describe("VoteConfirmationContent", () => {
     ]);
 
     const ui = await VoteConfirmationContent({
-      params: Promise.resolve({ sport: "football", division: "fcs" }),
+      sport: "football",
+      division: "fcs",
     });
     render(ui as ReactNode);
 
@@ -197,7 +204,8 @@ describe("VoteConfirmationContent", () => {
 
     await expect(
       VoteConfirmationContent({
-        params: Promise.resolve({ sport: "football", division: "fcs" }),
+        sport: "football",
+        division: "fcs",
       }),
     ).rejects.toThrow("NEXT_REDIRECT");
     expect(mockConnection).toHaveBeenCalledTimes(1);
@@ -211,7 +219,8 @@ describe("VoteConfirmationContent", () => {
 
     await expect(
       VoteConfirmationContent({
-        params: Promise.resolve({ sport: "football", division: "fbs" }),
+        sport: "football",
+        division: "fbs",
       }),
     ).rejects.toThrow("NEXT_REDIRECT:/vote/college/football/fbs");
   });
@@ -259,7 +268,8 @@ describe("VoteConfirmationContent", () => {
     ]);
 
     const ui = await VoteConfirmationContent({
-      params: Promise.resolve({ sport: "football", division: "fbs" }),
+      sport: "football",
+      division: "fbs",
     });
     render(ui as ReactNode);
 
@@ -306,7 +316,8 @@ describe("VoteConfirmationContent", () => {
     ]);
 
     const ui = await VoteConfirmationContent({
-      params: Promise.resolve({ sport: "football", division: "fbs" }),
+      sport: "football",
+      division: "fbs",
     });
     render(ui as ReactNode);
 
@@ -344,7 +355,8 @@ describe("VoteConfirmationContent", () => {
     ]);
 
     const ui = await VoteConfirmationContent({
-      params: Promise.resolve({ sport: "football", division: "fbs" }),
+      sport: "football",
+      division: "fbs",
     });
     render(ui as ReactNode);
     expect(
@@ -352,12 +364,16 @@ describe("VoteConfirmationContent", () => {
     ).toBeInTheDocument();
   });
 
-  it("streams the ballot behind Suspense, outside the static shell", () => {
+  it("streams the ballot behind Suspense, outside the static shell", async () => {
     const params = Promise.resolve({ sport: "football", division: "fbs" });
-    const ui = VoteConfirmationPage({ params });
+    const ui = VoteConfirmationPage({
+      params,
+      searchParams: Promise.resolve({}),
+    });
     expect(ui.type).toBe(Suspense);
-    expect(ui.props.children.type).toBe(VoteConfirmationContent);
-    expect(ui.props.children.props.params).toBe(params);
+    const content = await ui.props.children;
+    expect(content.type).toBe(VoteConfirmationContent);
+    expect(content.props).toEqual({ sport: "football", division: "fbs" });
     expect(ui.props.fallback.type).toBe(VoteConfirmationSkeleton);
   });
 
@@ -397,10 +413,8 @@ describe("VoteConfirmationContent", () => {
     mockGetSportIdBySlug.mockResolvedValue(null);
 
     const ui = await VoteConfirmationContent({
-      params: Promise.resolve({
-        sport: "custom-sport",
-        division: "custom-division",
-      }),
+      sport: "custom-sport",
+      division: "custom-division",
     });
     render(ui as ReactNode);
 
@@ -435,7 +449,8 @@ describe("VoteConfirmationContent", () => {
     ]);
 
     const ui = await VoteConfirmationContent({
-      params: Promise.resolve({ sport: "football", division: "fbs" }),
+      sport: "football",
+      division: "fbs",
     });
     render(ui as ReactNode);
     expect(screen.getByText(/1\. ALA/)).toBeInTheDocument();

@@ -3,6 +3,10 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { primaryDb as db } from "../client";
 import { PLAYER_ID_PROVIDER_LABELS } from "../portal/constants";
 import {
+  type DuplicatePlayerFacts,
+  judgeDuplicatePair,
+} from "../portal/name-match";
+import {
   playerDuplicateDismissalsTable,
   playerExternalIdsTable,
   playerSportsTable,
@@ -28,6 +32,8 @@ export interface DuplicateCandidate {
   playerBId: number;
   /** Trigram similarity of the two names, 0 to 1. */
   score: number;
+  sameHighSchool: boolean;
+  /** At or headed to the same college in a shared sport. */
   sameSchool: boolean;
   sameHometown: boolean;
   sameClass: boolean;
@@ -35,21 +41,69 @@ export interface DuplicateCandidate {
 
 /** How far back the queue looks for newly added players. */
 const DEFAULT_RECENT_DAYS = 90;
-/** Bounds the work: pairs touching at most this many recently added players. */
-const MAX_RECENT_PLAYERS = 500;
-/** Name similarity needed when the only other thing in common is the high school class. */
-const CLASS_ONLY_MIN_SCORE = 0.6;
+/**
+ * A rough last-name filter so the database returns only pairs worth judging;
+ * `judgeDuplicatePair` makes the call. Loose enough for "Nunez" and "Nunez
+ * Perez" (0.5) and "Scott" and "Scotti" (0.6).
+ */
+const LAST_NAME_PREFILTER = 0.3;
+/** Most candidate pairs read per load, best names first. */
+const MAX_CANDIDATES = 1000;
+
+type CandidateRow = {
+  a_id: number;
+  b_id: number;
+  score: number;
+  same_college: boolean;
+  a_first: string;
+  a_last: string;
+  a_city: string | null;
+  a_state: string | null;
+  a_class: number | null;
+  a_hs_id: number | null;
+  a_hs_name: string | null;
+  a_hs_city: string | null;
+  a_hs_state: string | null;
+  b_first: string;
+  b_last: string;
+  b_city: string | null;
+  b_state: string | null;
+  b_class: number | null;
+  b_hs_id: number | null;
+  b_hs_name: string | null;
+  b_hs_city: string | null;
+  b_hs_state: string | null;
+};
+
+const facts = (row: CandidateRow, side: "a" | "b"): DuplicatePlayerFacts => {
+  const hsId = row[`${side}_hs_id`];
+  const hsClass = row[`${side}_class`];
+  return {
+    firstName: row[`${side}_first`],
+    lastName: row[`${side}_last`],
+    hometownCity: row[`${side}_city`],
+    hometownState: row[`${side}_state`],
+    hsGradYear: hsClass === null ? null : Number(hsClass),
+    // bigint ids come back as strings from a raw query.
+    highSchoolId: hsId === null ? null : Number(hsId),
+    highSchoolName: row[`${side}_hs_name`],
+    highSchoolCity: row[`${side}_hs_city`],
+    highSchoolState: row[`${side}_hs_state`],
+  };
+};
 
 /**
- * Pairs that are probably one person: similar names (the trigram index on
- * `players.name_search`), at least one sport in common, and also the same
- * school, hometown, or high school class. Pairs an admin already called
- * different people are left out. Best match first.
+ * Pairs that are probably one person, best match first. Pairs an admin
+ * already called different people are left out. The rules are
+ * `judgeDuplicatePair`'s: both names match, nothing both records fill in
+ * disagrees, and they share a high school, hometown, class or college. They
+ * must also play a sport in common.
  *
  * Duplicates are made by adding a player, so only pairs where at least one
- * player was added in the last `recentDays` are checked. The pairs themselves
- * are stored when a player is added or renamed (`refreshDuplicatePairs`), so
- * the queue's cost doesn't grow with how many players exist.
+ * player was added in the last `recentDays` are checked. The look-alikes
+ * themselves are stored when a player is added or renamed
+ * (`refreshDuplicatePairs`), so the queue's cost doesn't grow with how many
+ * players exist.
  */
 export async function listDuplicateCandidates({
   limit = 25,
@@ -58,38 +112,34 @@ export async function listDuplicateCandidates({
   limit?: number;
   recentDays?: number;
 } = {}): Promise<DuplicateCandidate[]> {
-  const rows = await db.execute<{
-    a_id: number;
-    b_id: number;
-    score: number;
-    same_school: boolean;
-    same_hometown: boolean;
-    same_class: boolean;
-  }>(sql`
-    with recent as (
-      select id
-      from public.players
-      where created_at > now() - make_interval(days => ${recentDays})
-        and merged_into_id is null
-      order by created_at desc
-      limit ${MAX_RECENT_PLAYERS}
-    ),
+  const rows = await db.execute<CandidateRow>(sql`
     -- Look-alikes are stored when a player is added or renamed
     -- (refreshDuplicatePairs), so this reads rows instead of searching names.
-    pairs as (
+    with pairs as (
       select d.player_a_id as a_id, d.player_b_id as b_id, d.score
       from public.player_duplicate_pairs d
       join public.players a on a.id = d.player_a_id and a.merged_into_id is null
       join public.players b on b.id = d.player_b_id and b.merged_into_id is null
-      where d.player_a_id in (select id from recent)
-         or d.player_b_id in (select id from recent)
+      where (a.created_at > now() - make_interval(days => ${recentDays})
+             or b.created_at > now() - make_interval(days => ${recentDays}))
+        and extensions.similarity(lower(a.last_name), lower(b.last_name))
+              >= ${LAST_NAME_PREFILTER}
+        and exists (
+              select 1 from public.player_sports sa
+              join public.player_sports sb on sb.sport_id = sa.sport_id
+              where sa.player_id = d.player_a_id and sb.player_id = d.player_b_id
+            )
+        and not exists (
+              select 1 from public.player_duplicate_dismissals x
+              where x.player_a_id = d.player_a_id and x.player_b_id = d.player_b_id
+            )
     ),
     involved as (
       select a_id as player_id from pairs union select b_id from pairs
     ),
-    -- Every school a player was at or headed to, per sport. Free-text schools
-    -- compare by lowercased name.
-    schools as (
+    -- Every college a player was at or headed to, per sport. Free-text
+    -- schools compare by lowercased name.
+    colleges as (
       select ps.player_id, ps.sport_id,
              coalesce(e.school_id, 'name:' || lower(e.school_name)) as school_key
       from public.player_enrollments e
@@ -102,47 +152,48 @@ export async function listDuplicateCandidates({
       join public.player_sports ps on ps.id = r.player_sport_id
       where ps.player_id in (select player_id from involved)
         and (r.destination_school_id is not null or r.destination_school_name is not null)
-    ),
-    signals as (
-      select p.a_id, p.b_id, p.score,
-             exists (
-               select 1 from schools sa
-               join schools sb on sb.sport_id = sa.sport_id and sb.school_key = sa.school_key
-               where sa.player_id = p.a_id and sb.player_id = p.b_id
-             ) as same_school,
-             (a.hometown_city is not null
-              and lower(a.hometown_city) = lower(b.hometown_city)
-              and lower(coalesce(a.hometown_state, '')) = lower(coalesce(b.hometown_state, '')))
-               as same_hometown,
-             (a.hs_grad_year is not null and a.hs_grad_year = b.hs_grad_year) as same_class
-      from pairs p
-      join public.players a on a.id = p.a_id
-      join public.players b on b.id = p.b_id
-      where exists (
-              select 1 from public.player_sports sa
-              join public.player_sports sb on sb.sport_id = sa.sport_id
-              where sa.player_id = p.a_id and sb.player_id = p.b_id
-            )
-        and not exists (
-              select 1 from public.player_duplicate_dismissals d
-              where d.player_a_id = p.a_id and d.player_b_id = p.b_id
-            )
     )
-    select a_id, b_id, score, same_school, same_hometown, same_class
-    from signals
-    -- Six or so classes share thousands of players, so a class alone needs a closer name.
-    where same_school or same_hometown or (same_class and score >= ${CLASS_ONLY_MIN_SCORE})
-    order by score desc, a_id, b_id
-    limit ${limit}
+    select p.a_id, p.b_id, p.score,
+           exists (
+             select 1 from colleges ca
+             join colleges cb on cb.sport_id = ca.sport_id and cb.school_key = ca.school_key
+             where ca.player_id = p.a_id and cb.player_id = p.b_id
+           ) as same_college,
+           a.first_name as a_first, a.last_name as a_last,
+           a.hometown_city as a_city, a.hometown_state as a_state,
+           a.hs_grad_year as a_class, a.high_school_id as a_hs_id,
+           a.high_school_name as a_hs_name,
+           ha.city as a_hs_city, ha.state as a_hs_state,
+           b.first_name as b_first, b.last_name as b_last,
+           b.hometown_city as b_city, b.hometown_state as b_state,
+           b.hs_grad_year as b_class, b.high_school_id as b_hs_id,
+           b.high_school_name as b_hs_name,
+           hb.city as b_hs_city, hb.state as b_hs_state
+    from pairs p
+    join public.players a on a.id = p.a_id
+    join public.players b on b.id = p.b_id
+    left join public.high_schools ha on ha.id = a.high_school_id
+    left join public.high_schools hb on hb.id = b.high_school_id
+    order by p.score desc, p.a_id, p.b_id
+    limit ${MAX_CANDIDATES}
   `);
-  return rows.map((row) => ({
-    playerAId: Number(row.a_id),
-    playerBId: Number(row.b_id),
-    score: Number(row.score),
-    sameSchool: row.same_school,
-    sameHometown: row.same_hometown,
-    sameClass: row.same_class,
-  }));
+  const candidates: DuplicateCandidate[] = [];
+  for (const row of rows) {
+    const signals = judgeDuplicatePair(
+      facts(row, "a"),
+      facts(row, "b"),
+      row.same_college,
+    );
+    if (!signals) continue;
+    candidates.push({
+      playerAId: Number(row.a_id),
+      playerBId: Number(row.b_id),
+      score: Number(row.score),
+      ...signals,
+    });
+    if (candidates.length === limit) break;
+  }
+  return candidates;
 }
 
 /** Record that two players are different people, so the queue stops pairing them. */

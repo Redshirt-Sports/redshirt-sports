@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import { SearchResultRow } from "@/components/search/search-result-row";
+import { SearchResultRow } from "@/features/search/components/search-result-row";
 
 vi.mock("@/components/sanity-image", () => ({
   __esModule: true,

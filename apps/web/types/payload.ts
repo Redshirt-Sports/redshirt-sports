@@ -1,6 +1,6 @@
 import type { SanityImageAsset } from "@redshirt-sports/sanity/types";
 
-import type { Conference } from "./common";
+import type { Conference } from "@/types/common";
 
 export interface Division {
   _id: string;

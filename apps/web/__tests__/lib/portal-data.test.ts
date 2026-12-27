@@ -34,7 +34,7 @@ vi.mock("@redshirt-sports/db/queries", () => ({
   listIndexablePlayers: mockListIndexable,
 }));
 
-import { EMPTY_FILTERS } from "@/components/portal/wire-format";
+import { EMPTY_FILTERS } from "@/features/portal/components/wire-format";
 import {
   getCachedIndexablePlayers,
   getCachedPortalCycles,
@@ -49,7 +49,7 @@ import {
   portalWirePath,
   portalWireSchoolsJsonPath,
   recruitingIsPublic,
-} from "@/lib/portal-data";
+} from "@/features/portal/portal-queries";
 
 describe("portal data", () => {
   afterEach(() => {

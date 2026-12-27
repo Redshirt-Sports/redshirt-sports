@@ -1,14 +1,6 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { sportHubBlurb } from "@/components/chrome/sport-mega-panel";
-import {
-  headerBreakpoints,
-  NavbarClient,
-  NavMenuContent,
-  navItemHasPanel,
-  navItemLabel,
-} from "@/components/navbar-client";
 import {
   aboutColumn,
   brokenFeatureColumn,
@@ -24,14 +16,24 @@ import {
   shopLink,
   singleSportRankingsMenu,
   teamsLink,
-} from "../helpers/nav-fixtures";
+} from "@/__tests__/helpers/nav-fixtures";
+import { sportHubBlurb } from "@/components/chrome/sport-mega-panel";
+import {
+  headerBreakpoints,
+  NavbarClient,
+  NavMenuContent,
+  navItemHasPanel,
+  navItemLabel,
+} from "@/components/navbar-client";
 
-const { mockUsePathname } = vi.hoisted(() => ({
+const { mockPush, mockUsePathname } = vi.hoisted(() => ({
+  mockPush: vi.fn(),
   mockUsePathname: vi.fn(() => "/"),
 }));
 
 vi.mock("next/navigation", () => ({
   usePathname: mockUsePathname,
+  useRouter: () => ({ push: mockPush }),
 }));
 
 vi.mock("next/link", () => ({
@@ -56,7 +58,7 @@ vi.mock("@/components/logo", () => ({
   Logo: ({ alt }: { alt?: string | null }) => <div>{alt}</div>,
 }));
 
-vi.mock("@/components/search-bar", () => ({
+vi.mock("@/features/search/components/search-bar", () => ({
   SearchBar: ({ placeholder }: { placeholder?: string }) => (
     <input aria-label={placeholder ?? "search"} />
   ),
@@ -142,7 +144,7 @@ describe("NavbarClient", () => {
     expect(
       screen.getByRole("navigation", { name: "Site" }).parentElement,
     ).toHaveClass(...headerBreakpoints.desktopNav.split(" "));
-    expect(screen.getByRole("button", { name: "Search" })).toHaveClass(
+    expect(screen.getByRole("link", { name: "Search" })).toHaveClass(
       headerBreakpoints.searchButton,
     );
     // Rendered on the server for every width, so nothing swaps in later.
@@ -185,7 +187,13 @@ describe("NavbarClient", () => {
     const user = userEvent.setup();
     const trigger = screen.getByRole("button", { name });
     await user.click(trigger);
-    return document.getElementById(trigger.getAttribute("aria-controls")!)!;
+    return waitFor(() => {
+      const menu = document.getElementById(
+        trigger.getAttribute("aria-controls") ?? "",
+      );
+      if (!menu) throw new Error(`The ${name} menu hasn't opened`);
+      return menu;
+    });
   }
 
   it("opens a sport menu with the hub card, polls, and division pills", async () => {
@@ -480,7 +488,41 @@ describe("NavbarClient", () => {
 
   it("shows the mobile search control when the menu is closed", () => {
     renderNav();
-    expect(screen.getByRole("button", { name: "Search" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Search" })).toHaveAttribute(
+      "href",
+      "/search",
+    );
+  });
+
+  it("searches from the mobile sheet and closes it", async () => {
+    const user = userEvent.setup();
+    renderNav();
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    const sheet = await screen.findByRole("dialog");
+    const field = within(sheet).getByRole("searchbox", {
+      name: "Search Redshirt Sports",
+    });
+
+    await user.type(field, "   {Enter}");
+    expect(mockPush).not.toHaveBeenCalled();
+
+    await user.clear(field);
+    await user.type(field, " north dakota {Enter}");
+    expect(mockPush).toHaveBeenCalledWith("/search?q=north%20dakota");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+  });
+
+  it("has a close button in the mobile sheet", async () => {
+    const user = userEvent.setup();
+    renderNav();
+    await user.click(screen.getByRole("button", { name: "Open menu" }));
+    const sheet = await screen.findByRole("dialog");
+    await user.click(within(sheet).getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
   });
 
   it("uses site title when site brand is missing", () => {

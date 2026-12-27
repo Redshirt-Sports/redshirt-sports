@@ -1,4 +1,4 @@
-import { team } from "./fixtures";
+import { team } from "@/__tests__/lib/search/fixtures";
 
 const { mockFetchPage, mockSearchPlayers, mockPublic } = vi.hoisted(() => ({
   mockFetchPage: vi.fn(),
@@ -8,7 +8,9 @@ const { mockFetchPage, mockSearchPlayers, mockPublic } = vi.hoisted(() => ({
 
 vi.mock("next/cache", () => ({ cacheLife: vi.fn(), cacheTag: vi.fn() }));
 vi.mock("@/lib/sanity-fetch", () => ({ sanityFetchPage: mockFetchPage }));
-vi.mock("@/lib/portal-data", () => ({ portalIsPublic: mockPublic }));
+vi.mock("@/features/portal/portal-queries", () => ({
+  portalIsPublic: mockPublic,
+}));
 vi.mock("@redshirt-sports/db/queries", () => ({
   searchPublishedPlayers: mockSearchPlayers,
 }));
@@ -20,7 +22,7 @@ import {
   NO_ENTITIES,
   rankTeams,
   searchEntities,
-} from "@/lib/search/search-entities";
+} from "@/features/search/search-queries";
 
 const PUBLISHED = { perspective: "published", stega: false } as const;
 

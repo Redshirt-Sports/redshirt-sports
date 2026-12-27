@@ -7,15 +7,15 @@ import {
   portalWireTitle,
   WirePage,
   WirePageSkeleton,
-} from "@/components/portal/wire-page";
-import { getPageMetadata } from "@/lib/global-seo-settings";
+} from "@/features/portal/components/wire-page";
 import {
   getCachedPortalCycles,
   getPortalWirePage,
   isPortalSport,
   portalIsPublic,
   portalWirePath,
-} from "@/lib/portal-data";
+} from "@/features/portal/portal-queries";
+import { getPageMetadata } from "@/lib/global-seo-settings";
 
 type Params = Promise<{ sport: string }>;
 
@@ -37,17 +37,14 @@ export async function generateMetadata({
   });
 }
 
-async function Content({ params }: { params: Params }) {
-  const { sport } = await params;
-  return <WirePage sport={sport} cycleYear={null} />;
-}
-
 export default function TransferPortalPage({ params }: { params: Params }) {
   // Static: the switch is read at build time, so a hidden portal is a real 404.
   if (!portalIsPublic()) notFound();
   return (
     <Suspense fallback={<WirePageSkeleton />}>
-      <Content params={params} />
+      {params.then(({ sport }) => (
+        <WirePage sport={sport} cycleYear={null} />
+      ))}
     </Suspense>
   );
 }

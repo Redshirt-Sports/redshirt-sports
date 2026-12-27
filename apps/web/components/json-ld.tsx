@@ -27,8 +27,8 @@ import {
   buildArticleAuthor,
   buildArticleCorrections,
   buildArticleMentions,
-} from "@/lib/article-entities";
-import { getArticleTagNames } from "@/lib/article-seo";
+} from "@/features/articles/article-entities";
+import { getArticleTagNames } from "@/features/articles/article-seo";
 import { getBaseUrl } from "@/lib/get-base-url";
 import { sportNavLabel } from "@/lib/sport-nav";
 import { getCollegeSportSection } from "@/lib/sport-section";

@@ -3,7 +3,7 @@ import {
   playerDoc,
   playerSport,
   recruitment,
-} from "../helpers/portal-player";
+} from "@/__tests__/helpers/portal-player";
 
 const {
   mockPublic,
@@ -25,7 +25,7 @@ const {
   mockHeaders: vi.fn(),
 }));
 
-vi.mock("@/lib/portal-data", () => ({
+vi.mock("@/features/portal/portal-queries", () => ({
   portalIsPublic: mockPublic,
   recruitingIsPublic: mockRecruiting,
   getCachedPortalPlayer: mockPlayer,
@@ -40,7 +40,7 @@ vi.mock("@redshirt-sports/db/queries", () => ({
 vi.mock("@sentry/nextjs", () => ({ captureException: mockCapture }));
 vi.mock("next/headers", () => ({ headers: mockHeaders }));
 
-import { submitPlayerFilm } from "@/actions/submit-player-film";
+import { submitPlayerFilm } from "@/features/portal/film-actions";
 
 const valid = {
   playerId: "100000",

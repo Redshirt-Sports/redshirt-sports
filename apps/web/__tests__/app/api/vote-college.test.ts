@@ -10,7 +10,7 @@ import {
   TEST_WEEK_ID,
   testPoll,
   voteParams,
-} from "../../helpers/vote-fixtures";
+} from "@/__tests__/helpers/vote-fixtures";
 
 const {
   mockAuth,
@@ -81,7 +81,7 @@ vi.mock("@redshirt-sports/analytics/server", () => ({
   analytics: { capture: mockAnalyticsCapture },
 }));
 
-vi.mock("@/lib/ballot-eligible-schools", () => ({
+vi.mock("@/features/voting/ballot-eligible-schools", () => ({
   getBallotEligibleSanityIds: mockGetBallotEligibleSanityIds,
 }));
 

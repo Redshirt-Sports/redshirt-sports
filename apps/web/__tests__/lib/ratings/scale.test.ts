@@ -1,4 +1,4 @@
-import { scaleGuide } from "@/lib/ratings/scale";
+import { scaleGuide } from "@/features/ratings/scale";
 
 const row = (
   power: number,

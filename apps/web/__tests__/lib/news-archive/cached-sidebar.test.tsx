@@ -16,13 +16,13 @@ vi.mock("@/components/live-ad-slot", () => ({
   ),
 }));
 
-vi.mock("@/components/rankings-widget-slot", () => ({
+vi.mock("@/features/rankings/components/rankings-widget-slot", () => ({
   RankingsWidgetSlot: ({ sport = "football" }: { sport?: string }) => (
     <div data-testid="rankings-widget-slot" data-sport={sport} />
   ),
 }));
 
-import { NewsArchiveSidebarSlot } from "@/lib/news-archive/cached-sidebar";
+import { NewsArchiveSidebarSlot } from "@/features/articles/news-archive/cached-sidebar";
 
 describe("news archive sidebar", () => {
   it("shows the sport's rankings and sponsorship on a sport archive", () => {

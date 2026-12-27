@@ -1,0 +1,102 @@
+import type { SportParam } from "@redshirt-sports/clients/espn";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { JsonLdScript } from "@/components/json-ld";
+import { RankingsHistoryContent } from "@/features/rankings/components/rankings-history-content";
+import { rankingsHistoryMetaDescription } from "@/features/rankings/meta-descriptions";
+import {
+  getCachedPollHistoryForDivision,
+  getCachedPollHistoryYears,
+} from "@/features/rankings/poll-history-queries";
+import { rankingsMethodologyHref } from "@/features/rankings/rankings-nav";
+import { getCachedLatestFinalRankings } from "@/features/rankings/rankings-queries";
+import { pollDivisionLabel } from "@/features/rankings/rankings-widget-queries";
+import { buildIndexedPageJsonLd } from "@/lib/page-json-ld";
+import { sportNavLabel } from "@/lib/sport-nav";
+
+export async function RankingsHistory({
+  sport,
+  division,
+  query,
+}: { sport: string; division: string } & { query: { year?: string } }) {
+  const sportParam = sport as SportParam;
+
+  const divisionName = pollDivisionLabel(division);
+  const sportLabel = sportNavLabel(sport, sport);
+  const methodologyHref = rankingsMethodologyHref();
+
+  const [years, latest] = await Promise.all([
+    getCachedPollHistoryYears({ sport: sportParam, division }),
+    getCachedLatestFinalRankings({ sport, division }),
+  ]);
+
+  if (!years.length || !latest) {
+    notFound();
+  }
+
+  const yearNumber = query.year ? Number(query.year) : latest.year;
+  if (!years.some((row) => row.year === yearNumber)) {
+    notFound();
+  }
+
+  const season = await getCachedPollHistoryForDivision({
+    sport: sportParam,
+    division,
+    year: yearNumber,
+  });
+  if (!season) {
+    notFound();
+  }
+
+  const historyPath = `/college/${sport}/rankings/${division}/history`;
+
+  return (
+    <>
+      <JsonLdScript
+        id={`rankings-history-${sport}-${division}`}
+        data={buildIndexedPageJsonLd({
+          pageType: "CollectionPage",
+          name: `${sportLabel} ${divisionName} Poll History`,
+          description: rankingsHistoryMetaDescription(sportLabel, divisionName),
+          path: query.year ? `${historyPath}?year=${yearNumber}` : historyPath,
+          breadcrumbs: [
+            { name: "Home", path: "/" },
+            { name: sportLabel, path: `/college/${sport}/news` },
+            { name: "Rankings", path: `/college/${sport}/rankings` },
+            { name: "History", path: historyPath },
+          ],
+          items: years.map((row) => ({
+            name: String(row.year),
+            path: `${historyPath}?year=${row.year}`,
+          })),
+        })}
+      />
+      <div className="mt-3">
+        <div className="kicker text-primary">
+          Redshirt Sports Poll · {divisionName}
+        </div>
+        <h1 className="font-display text-[2.3rem] font-extrabold leading-[1.08] lg:text-headline-lg">
+          {divisionName} Poll History
+        </h1>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Week-by-week No. 1 teams ·{" "}
+          <Link
+            href={methodologyHref}
+            prefetch={false}
+            className="text-primary underline underline-offset-2"
+          >
+            Methodology
+          </Link>
+        </p>
+      </div>
+
+      <RankingsHistoryContent
+        sport={sport}
+        division={division}
+        seasons={years}
+        activeSeason={season}
+      />
+    </>
+  );
+}

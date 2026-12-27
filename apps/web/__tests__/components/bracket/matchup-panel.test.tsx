@@ -20,7 +20,7 @@ vi.mock("next/link", () => ({
   ),
 }));
 
-import { MatchupPanel } from "@/components/bracket/matchup-panel";
+import { MatchupPanel } from "@/features/brackets/components/matchup-panel";
 
 function gamesOf(view: BracketView) {
   return new Map<string, BracketGameView>(
@@ -106,7 +106,7 @@ describe("MatchupPanel", () => {
       screen.getByText("Conference matchup: both teams play in the MVFC."),
     ).toBeInTheDocument();
     expect(screen.getByText("School 16: last 5")).toBeInTheDocument();
-    expect(screen.getAllByText("14-31*")).toHaveLength(1);
+    expect(screen.getAllByText("in overtime")).toHaveLength(2);
     expect(
       screen.getByRole("link", { name: "Redshirt Top 25" }),
     ).toHaveAttribute("href", "/college/football/rankings/fcs");

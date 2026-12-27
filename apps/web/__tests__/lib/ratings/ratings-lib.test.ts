@@ -1,10 +1,10 @@
 import { rows, teamRow, weekModel } from "@/__tests__/helpers/ratings-fixtures";
-import { formatPct, summarizePredictions } from "@/lib/ratings/accuracy";
+import { formatPct, summarizePredictions } from "@/features/ratings/accuracy";
 import {
   buildRatingsDatasetJsonLd,
   RATINGS_LICENSE_URL,
-} from "@/lib/ratings/dataset-json-ld";
-import { ratingsCsv, ratingsJson } from "@/lib/ratings/export";
+} from "@/features/ratings/dataset-json-ld";
+import { ratingsCsv, ratingsJson } from "@/features/ratings/export";
 import {
   formatPoints,
   formatRankRange,
@@ -19,8 +19,8 @@ import {
   siteLabel,
   sortHref,
   sortRows,
-} from "@/lib/ratings/format";
-import { validationReport } from "@/lib/ratings/validation";
+} from "@/features/ratings/format";
+import { validationReport } from "@/features/ratings/validation";
 
 describe("ratings format", () => {
   it("builds every pool path", () => {

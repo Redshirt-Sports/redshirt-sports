@@ -1,5 +1,5 @@
-import type { PollWeekNumberOne } from "@/lib/poll-history-data";
-import { shortPollWeekLabel } from "@/lib/rankings-history-week-label";
+import type { PollWeekNumberOne } from "@/features/rankings/poll-history-queries";
+import { shortPollWeekLabel } from "@/features/rankings/rankings-history-week-label";
 
 function week(weekLabel: string, week = 1): PollWeekNumberOne {
   return {

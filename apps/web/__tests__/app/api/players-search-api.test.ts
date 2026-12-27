@@ -4,7 +4,9 @@ const { mockPublic, mockLimit, mockSearch } = vi.hoisted(() => ({
   mockSearch: vi.fn(),
 }));
 
-vi.mock("@/lib/portal-data", () => ({ portalIsPublic: mockPublic }));
+vi.mock("@/features/portal/portal-queries", () => ({
+  portalIsPublic: mockPublic,
+}));
 vi.mock("@/server/ratelimit", () => ({
   portalApiRatelimit: { limit: mockLimit },
 }));

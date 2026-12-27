@@ -23,7 +23,7 @@ vi.mock("next/cache", () => ({
   cacheLife: vi.fn(),
 }));
 
-vi.mock("@/lib/rankings-data", () => ({
+vi.mock("@/features/rankings/rankings-queries", () => ({
   getCachedYearsThatHaveVotes: mockGetCachedYearsThatHaveVotes,
   getCachedWeeksThatHaveVotes: mockGetCachedWeeksThatHaveVotes,
   getCachedLatestFinalRankingsBySportSlug:
@@ -39,7 +39,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import {
   loadRankingsDivisionShell,
   loadRankingsWeekShell,
-} from "@/lib/rankings-week-shell";
+} from "@/features/rankings/rankings-week-shell";
 
 describe("rankings week shell", () => {
   beforeEach(() => {

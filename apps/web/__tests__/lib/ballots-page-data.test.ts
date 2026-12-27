@@ -20,7 +20,7 @@ vi.mock("@redshirt-sports/db/queries", () => ({
   getVotesForWeekAndYearByVoter: mockGetVotesForWeekAndYearByVoter,
 }));
 
-vi.mock("@/lib/rankings-data", () => ({
+vi.mock("@/features/rankings/rankings-queries", () => ({
   getCachedFinalRankings: mockGetCachedFinalRankings,
   getCachedPollWeekBallotContext: mockGetCachedPollWeekBallotContext,
   RANKINGS_CACHE_TAG: "rankings",
@@ -32,7 +32,7 @@ vi.mock("@/lib/rankings-data", () => ({
 
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { getCachedBallotsPageMatrix } from "@/lib/ballots-page-data";
+import { getCachedBallotsPageMatrix } from "@/features/rankings/ballots-queries";
 
 describe("getCachedBallotsPageMatrix", () => {
   beforeEach(() => {

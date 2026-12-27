@@ -2,7 +2,7 @@ import {
   ADDRESS_MAX_ENTRIES,
   ADDRESS_TTL_MS,
   createPlayerAddressCache,
-} from "@/lib/player-address-cache";
+} from "@/features/portal/player-address-cache";
 
 describe("player address cache", () => {
   it("asks once per player until the entry expires", async () => {

@@ -167,6 +167,8 @@ export interface PortalPlayerFilters {
   cycleYear?: number;
   /** "hidden" lists only hidden players; "visible" leaves them out. */
   visibility?: "visible" | "hidden";
+  /** Went to this high school. Lists players from both desks. */
+  highSchoolId?: number;
   kind?: "transfer" | "high_school";
 }
 
@@ -178,6 +180,7 @@ function portalPlayersWhere({
   status,
   cycleYear,
   visibility,
+  highSchoolId,
   kind,
 }: PortalPlayerFilters) {
   const needle = search ? normalizePlayerName(search) : "";
@@ -219,11 +222,18 @@ function portalPlayersWhere({
             where ${playerSportsTable.playerId} = ${playersTable.id}
             and ${playerSportsTable.sportId} = ${sportId}
           )`,
-    kind === "high_school"
-      ? hasRecruitment("high_school")
-      : kind === "transfer"
-        ? sql`(${hasRecruitment("transfer")} or not ${hasRecruitment()})`
-        : undefined,
+    highSchoolId === undefined
+      ? undefined
+      : eq(playersTable.highSchoolId, highSchoolId),
+    // A school's players are everyone who went there, whichever desk they're
+    // on, so the count on the High schools page matches this list.
+    highSchoolId !== undefined
+      ? undefined
+      : kind === "high_school"
+        ? hasRecruitment("high_school")
+        : kind === "transfer"
+          ? sql`(${hasRecruitment("transfer")} or not ${hasRecruitment()})`
+          : undefined,
   );
 }
 

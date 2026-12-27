@@ -19,7 +19,7 @@ import {
   getCachedArticleLists,
   getCachedAuthorPosts,
   getCachedSchoolPosts,
-} from "@/lib/post-lists";
+} from "@/features/articles/articles-queries";
 
 const published = { perspective: "published", stega: false } as const;
 const draft = { perspective: "drafts", stega: true } as const;

@@ -1,8 +1,8 @@
 import { crc32, inflateRawSync } from "node:zlib";
 
 import { weekModel } from "@/__tests__/helpers/ratings-fixtures";
-import { ratingsSeasonWorkbook } from "@/lib/ratings/export";
-import { buildWorkbook, sheetName } from "@/lib/ratings/xlsx";
+import { ratingsSeasonWorkbook } from "@/features/ratings/export";
+import { buildWorkbook, sheetName } from "@/features/ratings/xlsx";
 
 /** Read every file back out of the zip and check each CRC. */
 function unzip(bytes: Uint8Array): Map<string, string> {

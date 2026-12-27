@@ -61,7 +61,10 @@ vi.mock("@/components/sanity-image", () => ({
   default: () => <img alt="" />,
 }));
 
-import Top25, { EditTop25, formSchema } from "@/components/forms/top-25";
+import Top25, {
+  EditTop25,
+  formSchema,
+} from "@/features/voting/components/top-25";
 
 async function submitBallot(
   user: ReturnType<typeof userEvent.setup>,
@@ -109,7 +112,7 @@ function makePreviousBallot(count: number) {
     schoolShortName: `S${i + 1}`,
     schoolAbbreviation: `S${i + 1}`,
     schoolNickname: "Nick",
-    schoolImageUrl: "",
+    schoolImage: null,
   }));
 }
 

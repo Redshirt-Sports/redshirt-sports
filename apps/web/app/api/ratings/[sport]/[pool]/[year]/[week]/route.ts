@@ -1,12 +1,12 @@
-import { getBaseUrl } from "@/lib/get-base-url";
-import { clientIp } from "@/lib/rankings-api-route";
+import { clientIp } from "@/features/rankings/rankings-api-route";
+import { ratingsCsv, ratingsJson } from "@/features/ratings/export";
+import { ratingsPaths } from "@/features/ratings/format";
 import {
   loadRatingsSheets,
   loadRatingsWeek,
   type RatingsSheetsModel,
-} from "@/lib/ratings/data";
-import { ratingsCsv, ratingsJson } from "@/lib/ratings/export";
-import { ratingsPaths } from "@/lib/ratings/format";
+} from "@/features/ratings/ratings-queries";
+import { getBaseUrl } from "@/lib/get-base-url";
 import { rankingsApiRatelimit } from "@/server/ratelimit";
 
 /** Published weeks never change in place, so CDN caching is safe; publishing a new run changes the content. */

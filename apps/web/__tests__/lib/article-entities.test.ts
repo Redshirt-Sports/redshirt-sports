@@ -3,7 +3,7 @@ import {
   buildArticleAuthor,
   buildArticleCorrections,
   buildArticleMentions,
-} from "@/lib/article-entities";
+} from "@/features/articles/article-entities";
 
 const base = "https://www.redshirtsports.com";
 

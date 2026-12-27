@@ -5,8 +5,8 @@ const { mockAll, mockAuthors } = vi.hoisted(() => ({
 
 vi.mock("@/lib/sanity-fetch", () => ({ sanityFetchPage: vi.fn() }));
 vi.mock("@redshirt-sports/db/queries", () => ({}));
-vi.mock("@/lib/bowl-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/bowl-data")>()),
+vi.mock("@/features/bowls/bowls-queries", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/bowls/bowls-queries")>()),
   getCachedAllPublishedBowls: mockAll,
   getBowlAuthors: mockAuthors,
 }));

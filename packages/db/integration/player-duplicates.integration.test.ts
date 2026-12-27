@@ -93,10 +93,45 @@ describe("listDuplicateCandidates", () => {
         playerAId: a.id,
         playerBId: b.id,
         score: expect.any(Number),
+        sameHighSchool: false,
         sameSchool: true,
         sameHometown: false,
         sameClass: false,
       },
+    ]);
+  });
+
+  it("skips a shared last name, and the same town at two high schools", async () => {
+    const town = { hometownCity: "Houston", hometownState: "TX" };
+    await player("DJ", "Johnson", { ...town, entry: entry() });
+    await player("BJ", "Johnson", { ...town, entry: entry() });
+    await player("Marcus", "Hill", {
+      ...town,
+      highSchoolName: "Westfield",
+      entry: entry(),
+    });
+    await player("Marcus", "Hill", {
+      ...town,
+      highSchoolName: "Klein Collins",
+      entry: entry(),
+    });
+    expect(await listDuplicateCandidates()).toEqual([]);
+
+    const a = await player("Tre", "Moss", {
+      highSchoolName: "Westfield",
+      entry: entry({ origin: { schoolName: "Carroll College" } }),
+    });
+    const b = await player("Trey", "Moss", {
+      highSchoolName: "Westfield HS",
+      entry: entry({ origin: { schoolName: "Rocky Mountain" } }),
+    });
+    expect(await listDuplicateCandidates()).toEqual([
+      expect.objectContaining({
+        playerAId: a.id,
+        playerBId: b.id,
+        sameHighSchool: true,
+        sameSchool: false,
+      }),
     ]);
   });
 

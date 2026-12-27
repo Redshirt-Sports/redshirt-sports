@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 
-import { RankingsDivisionChrome } from "@/components/rankings/rankings-division-chrome";
-import { RankingsDivisionChromeSkeleton } from "@/components/rankings/rankings-week-chrome-skeleton";
+import { RankingsDivisionChrome } from "@/features/rankings/components/rankings-division-chrome";
+import { RankingsDivisionChromeSkeleton } from "@/features/rankings/components/rankings-week-chrome-skeleton";
 
 export default function RankingsDivisionLayout({
   children,

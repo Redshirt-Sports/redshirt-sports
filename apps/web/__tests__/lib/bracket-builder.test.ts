@@ -23,7 +23,7 @@ import {
   seedDraft,
   setDraftTitle,
   slotsBySide,
-} from "@/lib/bracket-builder";
+} from "@/features/brackets/bracket-builder";
 
 const KEY = "fcs-24-seed16-v2024";
 const FBS_SPEC = BRACKET_FORMAT_SEEDS.find(

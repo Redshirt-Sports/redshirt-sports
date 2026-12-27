@@ -12,17 +12,22 @@ vi.mock("@/lib/advertisement", () => ({
   loadAdvertisement: mockLoadAdvertisement,
 }));
 
-vi.mock("@/lib/rankings-widget-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/rankings-widget-data")>()),
-  getCachedRankingsWidgetPolls: mockPolls,
-}));
+vi.mock(
+  "@/features/rankings/rankings-widget-queries",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@/features/rankings/rankings-widget-queries")
+    >()),
+    getCachedRankingsWidgetPolls: mockPolls,
+  }),
+);
 
 vi.mock("@/components/ad-slot", () => ({
   AdSlot: ({ creative }: { creative: { sponsorName: string } | null }) =>
     creative ? <div data-testid="ad">{creative.sponsorName}</div> : null,
 }));
 
-vi.mock("@/components/rankings-widget", () => ({
+vi.mock("@/features/rankings/components/rankings-widget", () => ({
   RankingsWidget: ({ polls }: { polls: unknown[] }) => (
     <div data-testid="widget">{polls.length}</div>
   ),
@@ -32,7 +37,7 @@ import { LiveAdSlot, RequestTimeAdSlot } from "@/components/live-ad-slot";
 import {
   RankingsWidgetSlot,
   RequestTimeRankingsWidget,
-} from "@/components/rankings-widget-slot";
+} from "@/features/rankings/components/rankings-widget-slot";
 
 const published = { perspective: "published", stega: false } as const;
 

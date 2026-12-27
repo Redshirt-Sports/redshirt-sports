@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 
 const { mockForm } = vi.hoisted(() => ({ mockForm: vi.fn() }));
 
-vi.mock("@/components/forms/top-25", () => {
+vi.mock("@/features/voting/components/top-25", () => {
   const MockTop25 = (props: Record<string, unknown>) => {
     mockForm(props);
     return <div data-testid="top-25-form" />;
@@ -12,7 +12,7 @@ vi.mock("@/components/forms/top-25", () => {
 
 import VoteFormWrapper, {
   EditVoteFormWrapper,
-} from "@/components/vote-form-wrapper";
+} from "@/features/voting/components/vote-form-wrapper";
 
 const schools = [{ _id: "school-1", name: "Alabama" }] as never;
 

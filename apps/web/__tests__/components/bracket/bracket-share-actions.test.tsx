@@ -20,7 +20,7 @@ vi.mock("@redshirt-sports/analytics", () => ({
 vi.mock("@redshirt-sports/ui/components/toast", () => ({
   toast: { error: mocks.toastError, success: mocks.toastSuccess },
 }));
-vi.mock("@/lib/bracket-capture", () => ({
+vi.mock("@/features/brackets/bracket-capture", () => ({
   captureBracketImage: mocks.captureImage,
   captureBracketPdf: mocks.capturePdf,
 }));
@@ -30,11 +30,11 @@ vi.mock("@/components/sanity-image", () => ({
   default: ({ alt }: { alt: string }) => <span data-testid="logo">{alt}</span>,
 }));
 vi.mock(
-  "@/components/bracket/builder/bracket-export-frame",
+  "@/features/brackets/components/builder/bracket-export-frame",
   async (importOriginal) => {
     const original =
       await importOriginal<
-        typeof import("@/components/bracket/builder/bracket-export-frame")
+        typeof import("@/features/brackets/components/builder/bracket-export-frame")
       >();
     return {
       BracketExportFrame: (
@@ -45,7 +45,7 @@ vi.mock(
   },
 );
 
-import { BracketShareActions } from "@/components/bracket/bracket-share-actions";
+import { BracketShareActions } from "@/features/brackets/components/bracket-share-actions";
 
 function renderActions() {
   return render(

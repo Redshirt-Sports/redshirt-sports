@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { MethodologySectionNav } from "@/components/rankings/methodology-section-nav";
+import { MethodologySectionNav } from "@/features/rankings/components/methodology-section-nav";
 
 const sections = [
   { id: "how", label: "How the poll works" },

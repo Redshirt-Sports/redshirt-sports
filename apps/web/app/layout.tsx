@@ -1,4 +1,4 @@
-import "./styles/redshirt.css";
+import "@/app/styles/redshirt.css";
 
 import {
   PUBLISHED_FETCH_OPTIONS,
@@ -98,10 +98,12 @@ export default async function RootLayout({
           every open tab runs revalidateTag itself, repeating the function's
           work once per tab. The function only revalidates the production
           site, so previews and local dev keep revalidating themselves.
-          next-sanity ignores waitFor in draft mode.
+
+          includeDrafts is off even in draft mode: draft events need a token
+          in the browser, which we never send.
         */}
         <SanityLive
-          includeDrafts={isDraftMode}
+          includeDrafts={false}
           waitFor={
             process.env.VERCEL_ENV === "production" ? "function" : undefined
           }

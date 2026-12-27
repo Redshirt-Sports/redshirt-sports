@@ -16,7 +16,7 @@ vi.mock("@/lib/sanity-fetch", () => ({
   sanityFetchPage: mockSanityFetchPage,
 }));
 
-vi.mock("@/lib/rankings-widget-data", () => ({
+vi.mock("@/features/rankings/rankings-widget-queries", () => ({
   getCachedRankingsWidgetPolls: vi.fn().mockResolvedValue([]),
 }));
 
@@ -24,18 +24,18 @@ vi.mock("@/components/json-ld", () => ({
   JsonLdScript: () => <script data-testid="json-ld" />,
 }));
 
-vi.mock("@/lib/news-archive/cached-nav-chrome", () => ({
+vi.mock("@/features/articles/news-archive/cached-nav-chrome", () => ({
   CollegeNewsFiltersSlot: () => <div data-testid="college-filters" />,
   SportNewsFiltersSlot: () => <div data-testid="sport-filters" />,
   FolderConferencePickerSlot: () => <div data-testid="picker" />,
   FolderNewsFiltersBelowHeaderSlot: () => <div data-testid="sport-filters" />,
 }));
 
-vi.mock("@/lib/news-archive/cached-sidebar", () => ({
+vi.mock("@/features/articles/news-archive/cached-sidebar", () => ({
   NewsArchiveSidebarSlot: () => <aside data-testid="sidebar" />,
 }));
 
-vi.mock("@/components/news/news-archive-header", () => ({
+vi.mock("@/features/articles/components/news-archive-header", () => ({
   NewsArchiveHeader: ({
     title,
     children,
@@ -50,8 +50,11 @@ vi.mock("@/components/news/news-archive-header", () => ({
   ),
 }));
 
-vi.mock("@/components/news/news-archive-river", () => ({
+vi.mock("@/features/articles/components/news-archive-river", () => ({
   NewsArchiveRiver: () => <div data-testid="river" />,
+  NewsArchiveNoResults: ({ search }: { search: string }) => (
+    <p>No stories for {search}</p>
+  ),
 }));
 
 vi.mock("@/components/pagination-controls", () => ({
@@ -59,7 +62,7 @@ vi.mock("@/components/pagination-controls", () => ({
   default: () => <nav data-testid="pagination" />,
 }));
 
-import { cachedRenderNewsArchivePage } from "@/lib/news-archive/cached-render";
+import { cachedRenderNewsArchivePage } from "@/features/articles/news-archive/cached-render";
 
 describe("cachedRenderNewsArchivePage", () => {
   beforeEach(() => {
@@ -473,6 +476,60 @@ describe("cachedRenderNewsArchivePage", () => {
         filterParams: {},
         perspective: "published",
         stega: false,
+      }),
+    ).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("calls notFound when the archive query returns nothing", async () => {
+    mockSanityFetchPage.mockResolvedValue({ data: null });
+
+    await expect(
+      cachedRenderNewsArchivePage({ scope: { type: "college" }, ...filtered }),
+    ).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  const filtered = {
+    pageIndex: 1,
+    search: "zzz",
+    storyType: "",
+    sort: "newest" as const,
+    filterParams: { q: "zzz" },
+    perspective: "published" as const,
+    stega: false as const,
+  };
+  const nothing = { data: { posts: [], totalPosts: 0 } };
+
+  it("keeps the page and its filters when a search matches nothing", async () => {
+    mockSanityFetchPage.mockResolvedValue(nothing);
+    render(
+      (await cachedRenderNewsArchivePage({
+        ...filtered,
+        scope: { type: "college" },
+      })) as ReactElement,
+    );
+    expect(screen.getByText("No stories for zzz")).toBeInTheDocument();
+    expect(screen.getByTestId("college-filters")).toBeInTheDocument();
+  });
+
+  it("404s a filtered archive for a sport or division we don't cover", async () => {
+    mockSanityFetchPage
+      .mockResolvedValueOnce(nothing)
+      .mockResolvedValueOnce({ data: null });
+    await expect(
+      cachedRenderNewsArchivePage({
+        ...filtered,
+        scope: { type: "sport", sport: "cricket" },
+      }),
+    ).rejects.toThrow("NEXT_NOT_FOUND");
+
+    mockSanityFetchPage
+      .mockResolvedValueOnce(nothing)
+      .mockResolvedValueOnce({ data: { title: "Football" } })
+      .mockResolvedValueOnce({ data: null });
+    await expect(
+      cachedRenderNewsArchivePage({
+        ...filtered,
+        scope: { type: "division", sport: "football", division: "zzz" },
       }),
     ).rejects.toThrow("NEXT_NOT_FOUND");
   });

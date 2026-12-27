@@ -1,4 +1,4 @@
-import { RatingsSkeleton } from "@/components/ratings/ratings-skeleton";
+import { RatingsSkeleton } from "@/features/ratings/components/ratings-skeleton";
 
 export default function Loading() {
   return <RatingsSkeleton />;

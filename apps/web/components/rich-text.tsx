@@ -10,13 +10,13 @@ import {
   type PortableTextTypeComponentProps,
 } from "next-sanity";
 
-import { BowlEmbed } from "@/components/bowls/bowl-embed";
-import { BracketEmbed } from "@/components/bracket/bracket-embed";
+import { PortableTable } from "@/components/portable-table";
 import CustomImage from "@/components/sanity-image";
 import { ReactTweet as Tweet } from "@/components/tweet";
+import { YouTubeEmbedComponent } from "@/components/youtube-embed";
+import { BowlEmbed } from "@/features/bowls/components/bowl-embed";
+import { BracketEmbed } from "@/features/brackets/components/bracket-embed";
 import { IMAGE_SIZES } from "@/lib/image-sizes";
-import { PortableTable } from "./portable-table";
-import { YouTubeEmbedComponent } from "./youtube-embed";
 
 type TwitterEmbedValue = {
   _type: "twitter";

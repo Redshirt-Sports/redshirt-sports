@@ -1,1 +1,1 @@
-export { divisionNewsArchivePageFallback as default } from "@/lib/news-archive/page-loading";
+export { divisionNewsArchivePageFallback as default } from "@/features/articles/news-archive/page-loading";

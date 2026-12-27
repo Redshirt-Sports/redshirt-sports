@@ -1,8 +1,8 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
-import { SearchBar } from "@/components/search-bar";
-import type { SuggestionGroup } from "@/lib/search/suggestions";
+import { SearchBar } from "@/features/search/components/search-bar";
+import type { SuggestionGroup } from "@/features/search/suggestions";
 
 const { mockPush, mockCapture } = vi.hoisted(() => ({
   mockPush: vi.fn(),

@@ -1,19 +1,14 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
+import { loadBracketPage } from "@/features/brackets/brackets-queries";
 import {
-  BracketPageView,
   bracketDescription,
   bracketTitle,
-} from "@/components/bracket/bracket-page-view";
-import { BracketSkeleton } from "@/components/bracket/bracket-skeleton";
-import { JsonLdScript } from "@/components/json-ld";
-import { loadBracketPage } from "@/lib/bracket-data";
-import { bracketPageJsonLd } from "@/lib/bracket-json-ld";
-import {
-  fetchGlobalSeoSettings,
-  getPageMetadata,
-} from "@/lib/global-seo-settings";
+} from "@/features/brackets/components/bracket-page-view";
+import { ProjectionBracket } from "@/features/brackets/components/bracket-pages";
+import { BracketSkeleton } from "@/features/brackets/components/bracket-skeleton";
+import { getPageMetadata } from "@/lib/global-seo-settings";
 
 type Params = Promise<{
   sport: string;
@@ -37,31 +32,17 @@ export async function generateMetadata({
   });
 }
 
-async function ProjectionBracket({ params }: { params: Params }) {
-  const { sport, division, year, week } = await params;
-  // The settings are already fetched for this page's metadata.
-  const [model, settings] = await Promise.all([
-    loadBracketPage({ sport, division, year, week }),
-    fetchGlobalSeoSettings(),
-  ]);
-  return (
-    <>
-      <JsonLdScript
-        id={`bracket-${sport}-${division}-${year}-${week}`}
-        data={bracketPageJsonLd(
-          model.edition,
-          `/college/${sport}/playoffs/${division}/${year}/projections/${week}`,
-        )}
-      />
-      <BracketPageView model={model} logo={settings?.footerLogo} />
-    </>
-  );
-}
-
 export default function ProjectionBracketPage({ params }: { params: Params }) {
   return (
     <Suspense fallback={<BracketSkeleton />}>
-      <ProjectionBracket params={params} />
+      {params.then(({ sport, division, year, week }) => (
+        <ProjectionBracket
+          sport={sport}
+          division={division}
+          year={year}
+          week={week}
+        />
+      ))}
     </Suspense>
   );
 }

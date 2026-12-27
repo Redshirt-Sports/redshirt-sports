@@ -4,21 +4,21 @@ How college football (and other sports) calendar weeks from ESPN become ballot a
 
 ## Layers
 
-| Layer | Identity | Example |
-| --- | --- | --- |
-| ESPN / Postgres `weeks` | `(seasonType, weekNumber)` | Regular Week 5 → type `2`, number `5` |
-| Calendar key (admin) | `weekKey` = `{seasonType}-{weekNumber}` | `2-5`, `1-1`, `3-1` |
-| Legacy edge (URLs / older APIs) | Integer | `0` preseason, `N` regular, `999` final rankings |
-| Storage | `weeks.id` UUID | Ballots and `poll_rankings` FK this — never store `0`/`999` on new tables |
+| Layer                           | Identity                                | Example                                                                   |
+| ------------------------------- | --------------------------------------- | ------------------------------------------------------------------------- |
+| ESPN / Postgres `weeks`         | `(seasonType, weekNumber)`              | Regular Week 5 → type `2`, number `5`                                     |
+| Calendar key (admin)            | `weekKey` = `{seasonType}-{weekNumber}` | `2-5`, `1-1`, `3-1`                                                       |
+| Legacy edge (URLs / older APIs) | Integer                                 | `0` preseason, `N` regular, `999` final rankings                          |
+| Storage                         | `weeks.id` UUID                         | Ballots and `poll_rankings` FK this — never store `0`/`999` on new tables |
 
 ## ESPN season types → poll outcome
 
-| ESPN | Stored | `weekKey` | Legacy / URL | Top 25 meaning |
-| --- | --- | --- | --- | --- |
-| Type **1** Preseason (single week, often text `"Week 1"`) | seasonType=1, number=1 | `1-1` | `0` / `preseason` | **Preseason** Top 25 |
-| Type **2** Regular Week N | seasonType=2, number=N | `2-N` | `N` / `/N` | Regular **Week N** |
-| Type **3** Postseason week 1 (text usually `"Bowls"`) | seasonType=3, number=1 | `3-1` | `999` / `final-rankings` | **Final Rankings** |
-| Type **4** Off Season (`"All-Star"`) | stored, not publishable | — | — | No Top 25 |
+| ESPN                                                      | Stored                  | `weekKey` | Legacy / URL             | Top 25 meaning       |
+| --------------------------------------------------------- | ----------------------- | --------- | ------------------------ | -------------------- |
+| Type **1** Preseason (single week, often text `"Week 1"`) | seasonType=1, number=1  | `1-1`     | `0` / `preseason`        | **Preseason** Top 25 |
+| Type **2** Regular Week N                                 | seasonType=2, number=N  | `2-N`     | `N` / `/N`               | Regular **Week N**   |
+| Type **3** Postseason week 1 (text usually `"Bowls"`)     | seasonType=3, number=1  | `3-1`     | `999` / `final-rankings` | **Final Rankings**   |
+| Type **4** Off Season (`"All-Star"`)                      | stored, not publishable | —         | —                        | No Top 25            |
 
 There is **no ESPN “Week 0” row**. Colloquial Week 0 games fall inside Regular Season **Week 1**’s date window. Legacy `0` means Preseason only.
 

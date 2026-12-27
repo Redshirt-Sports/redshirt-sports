@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   groupTeamsByLetter,
   mapTeamDirectorySchool,
-} from "@/lib/team-directory";
+} from "@/features/teams/team-directory";
 
 describe("team directory", () => {
   it("maps school display fields and search haystack", () => {

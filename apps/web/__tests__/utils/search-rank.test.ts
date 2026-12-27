@@ -1,4 +1,7 @@
-import { RECENCY_HALF_LIFE_DAYS, rankSearchResults } from "@/utils/search-rank";
+import {
+  RECENCY_HALF_LIFE_DAYS,
+  rankSearchResults,
+} from "@/features/search/search-rank";
 
 function daysBefore(base: string, days: number) {
   return new Date(Date.parse(base) - days * 86_400_000).toISOString();

@@ -13,7 +13,7 @@ vi.mock("next/cache", () => ({
   cacheLife: vi.fn(),
 }));
 
-vi.mock("@/lib/rankings-data", () => ({
+vi.mock("@/features/rankings/rankings-queries", () => ({
   getCachedLatestFinalRankingsBySportSlug:
     mockGetCachedLatestFinalRankingsBySportSlug,
   getCachedFinalRankings: mockGetCachedFinalRankings,
@@ -28,7 +28,7 @@ import {
   getCachedRankingsIndexCards,
   getCachedRankingsWidgetPolls,
   pollDivisionLabel,
-} from "@/lib/rankings-widget-data";
+} from "@/features/rankings/rankings-widget-queries";
 
 const rankingTeam = {
   _id: "t1",

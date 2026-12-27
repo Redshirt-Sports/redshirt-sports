@@ -122,9 +122,11 @@ describe("CachedFooterServer", () => {
       "href",
       "https://example.com/contact",
     );
-    expect(screen.getByLabelText("Follow us on Facebook")).toBeInTheDocument();
     expect(
-      screen.getByLabelText("Subscribe to our YouTube channel"),
+      screen.getByRole("link", { name: "Follow us on Facebook" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Subscribe to our YouTube channel" }),
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Redshirt Sports LLC\. All rights reserved\./),
@@ -269,9 +271,8 @@ describe("CachedFooterServer", () => {
     });
     render(component);
 
-    expect(screen.getByLabelText("Follow us on Twitter")).toHaveAttribute(
-      "href",
-      "https://twitter.com/redshirt",
-    );
+    expect(
+      screen.getByRole("link", { name: "Follow us on X" }),
+    ).toHaveAttribute("href", "https://twitter.com/redshirt");
   });
 });

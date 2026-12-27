@@ -6,8 +6,8 @@ import {
   PlayerFilmFormRoute,
   type PlayerParams,
   playerFilmFormMetadata,
-} from "@/components/portal/player-route";
-import { portalIsPublic } from "@/lib/portal-data";
+} from "@/features/portal/components/player-route";
+import { portalIsPublic } from "@/features/portal/portal-queries";
 
 export function generateMetadata({
   params,
@@ -22,7 +22,9 @@ export default function SuggestFilmPage({ params }: { params: PlayerParams }) {
   if (!portalIsPublic()) notFound();
   return (
     <Suspense>
-      <PlayerFilmFormRoute params={params} />
+      {params.then(({ slugId }) => (
+        <PlayerFilmFormRoute slugId={slugId} />
+      ))}
     </Suspense>
   );
 }

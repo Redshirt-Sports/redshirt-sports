@@ -17,7 +17,7 @@ import {
   expireRankingsCache,
   rankingsVoterDisplayChanged,
   schoolRankingsDisplayChanged,
-} from "@/lib/expire-rankings-cache";
+} from "@/features/rankings/expire-rankings-cache";
 
 describe("rankingsVoterDisplayChanged", () => {
   const current = {

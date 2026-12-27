@@ -1,4 +1,4 @@
-import { makeFeedPost } from "../../helpers/rss-feed-post";
+import { makeFeedPost } from "@/__tests__/helpers/rss-feed-post";
 
 const { mockSanityFetchMetadata, mockCreateRssResponse } = vi.hoisted(() => ({
   mockSanityFetchMetadata: vi.fn(),

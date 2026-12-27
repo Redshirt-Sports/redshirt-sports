@@ -17,7 +17,10 @@ const {
       params: Promise<unknown>,
       _fallback: unknown,
       render: (resolved: unknown, options?: unknown) => Promise<ReactNode>,
-    ) => render(await params),
+    ) =>
+      (await import("@/__tests__/helpers/server-component")).renderable(
+        render(await params),
+      ),
   ),
 }));
 
@@ -32,11 +35,11 @@ vi.mock("@/lib/draft-cache", () => ({
   draftAwareParamsPage: mockDraftAwareParamsPage,
 }));
 
-vi.mock("@/lib/rankings-data", () => ({
+vi.mock("@/features/rankings/rankings-queries", () => ({
   getCachedLatestPublishedPoll: mockGetCachedLatestPublishedPoll,
 }));
 
-vi.mock("@/lib/rankings/read-model", () => ({
+vi.mock("@/features/rankings/read-model", () => ({
   loadRankingsWeekPageModel: mockLoadRankingsWeekPageModel,
   pollDivisionLabel: (division: string) => division.toUpperCase(),
 }));
@@ -61,14 +64,14 @@ vi.mock("@/lib/global-seo-settings", () => ({
   getPageMetadata: mockGetPageMetadata,
 }));
 
-vi.mock("@/components/rankings/rankings-week-chrome", () => ({
+vi.mock("@/features/rankings/components/rankings-week-chrome", () => ({
   RankingsWeekChrome: (props: unknown) => {
     mockRankingsWeekChrome(props);
     return <div data-testid="week-chrome" />;
   },
 }));
 
-vi.mock("@/components/rankings/rankings-week-page-body", () => ({
+vi.mock("@/features/rankings/components/rankings-week-page-body", () => ({
   RankingsWeekPageBody: ({
     model,
     context,

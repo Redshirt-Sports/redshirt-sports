@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import Onboarding from "@/components/forms/onboarding";
+import Onboarding from "@/features/voting/components/onboarding";
 import { noIndexRobots } from "@/lib/seo";
 
 export const metadata: Metadata = {
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   robots: noIndexRobots,
 };
 
-export default async function OnboardingPage() {
+export default function OnboardingPage() {
   return (
     <div className="container flex items-center justify-center">
       <Suspense fallback={<div>Loading...</div>}>

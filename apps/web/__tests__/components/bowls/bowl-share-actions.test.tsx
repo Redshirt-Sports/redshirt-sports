@@ -19,7 +19,7 @@ vi.mock("@redshirt-sports/analytics", () => ({
 vi.mock("@redshirt-sports/ui/components/toast", () => ({
   toast: { error: mocks.toastError, success: mocks.toastSuccess },
 }));
-vi.mock("@/lib/bracket-capture", () => ({
+vi.mock("@/features/brackets/bracket-capture", () => ({
   captureBracketImage: mocks.captureImage,
 }));
 vi.mock("@/lib/download-blob", () => ({ downloadBlob: mocks.downloadBlob }));
@@ -27,20 +27,23 @@ vi.mock("@/components/sanity-image", () => ({
   __esModule: true,
   default: ({ alt }: { alt: string }) => <span>{alt}</span>,
 }));
-vi.mock("@/components/bowls/bowl-export-frame", async (importOriginal) => {
-  const original =
-    await importOriginal<
-      typeof import("@/components/bowls/bowl-export-frame")
-    >();
-  return {
-    BowlExportFrame: (
-      props: Parameters<typeof original.BowlExportFrame>[0],
-    ): ReactNode =>
-      mocks.frameDetached ? null : <original.BowlExportFrame {...props} />,
-  };
-});
+vi.mock(
+  "@/features/bowls/components/bowl-export-frame",
+  async (importOriginal) => {
+    const original =
+      await importOriginal<
+        typeof import("@/features/bowls/components/bowl-export-frame")
+      >();
+    return {
+      BowlExportFrame: (
+        props: Parameters<typeof original.BowlExportFrame>[0],
+      ): ReactNode =>
+        mocks.frameDetached ? null : <original.BowlExportFrame {...props} />,
+    };
+  },
+);
 
-import { BowlShareActions } from "@/components/bowls/bowl-share-actions";
+import { BowlShareActions } from "@/features/bowls/components/bowl-share-actions";
 
 function renderActions() {
   return render(

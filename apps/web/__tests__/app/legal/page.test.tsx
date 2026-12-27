@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 
+import { renderable } from "@/__tests__/helpers/server-component";
+
 const {
   mockSanityFetchPage,
   mockSanityFetchMetadata,
@@ -129,7 +131,7 @@ const legacyPrivacyPolicy = {
 
 async function renderPage(slug = "terms-of-service") {
   const page = await LegalDocumentPage({ params: Promise.resolve({ slug }) });
-  return render(page as ReactNode);
+  return render(await renderable(page));
 }
 
 describe("LegalDocumentPage", () => {

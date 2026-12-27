@@ -1,8 +1,8 @@
 import { searchPublishedPlayers } from "@redshirt-sports/db/queries";
 import { NextResponse } from "next/server";
 
-import { portalIsPublic } from "@/lib/portal-data";
-import { clientIp } from "@/lib/rankings-api-route";
+import { portalIsPublic } from "@/features/portal/portal-queries";
+import { clientIp } from "@/features/rankings/rankings-api-route";
 import { portalApiRatelimit } from "@/server/ratelimit";
 
 /**

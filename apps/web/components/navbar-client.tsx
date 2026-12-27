@@ -34,7 +34,7 @@ import {
 import { Logo } from "@/components/logo";
 import { ModeToggle } from "@/components/mode-toggle";
 import type { NavbarItem, NavbarItems } from "@/components/navbar";
-import { SearchBar } from "@/components/search-bar";
+import { SearchBar } from "@/features/search/components/search-bar";
 
 const loadMobileNavDrawer = () => import("@/components/mobile-nav-drawer");
 
@@ -227,13 +227,13 @@ function HeaderActions() {
         className={cn(headerBreakpoints.searchField, searchFieldWidth)}
       />
       <Button
-        type="button"
         variant="ghost"
         size="icon"
         className={headerBreakpoints.searchButton}
         aria-label="Search"
+        render={<Link href="/search" prefetch={false} />}
       >
-        <Search className="size-4" />
+        <Search className="size-4" aria-hidden />
       </Button>
       <ModeToggle />
     </div>

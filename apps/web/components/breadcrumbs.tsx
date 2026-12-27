@@ -13,9 +13,9 @@ const BreadCrumbs = ({ breadCrumbPages }: BreadCrumbPages) => {
     (page) => page !== null,
   );
   return (
-    <nav aria-label="breadcrumb" title="breadcrumb" className="flex">
+    <nav aria-label="Breadcrumb" className="flex">
       <ol className="flex shrink-0 flex-wrap items-center gap-2">
-        <li title="Home">
+        <li>
           <Link
             href="/"
             prefetch={false}
@@ -26,7 +26,7 @@ const BreadCrumbs = ({ breadCrumbPages }: BreadCrumbPages) => {
           </Link>
         </li>
         {filteredBreadcrumbPages.map((page, index: number) => (
-          <li key={page.title} title={page.title}>
+          <li key={page.title}>
             <div className="flex items-center">
               <ChevronRight
                 className="h-5 w-5 flex-shrink-0"

@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 
-import { SearchEntitySections } from "@/components/search/search-entity-sections";
-import { entities, team } from "../../lib/search/fixtures";
+import { entities, team } from "@/__tests__/lib/search/fixtures";
+import { SearchEntitySections } from "@/features/search/components/search-entity-sections";
 
 vi.mock("@/components/sanity-image", () => ({
   __esModule: true,

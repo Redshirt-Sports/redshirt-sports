@@ -10,7 +10,7 @@ import { env } from "@/env";
 import {
   expireRankingsCache,
   schoolRankingsDisplayChanged,
-} from "@/lib/expire-rankings-cache";
+} from "@/features/rankings/expire-rankings-cache";
 import { safeCompare } from "@/lib/safe-compare";
 
 const SchoolPayloadSchema = z.object({

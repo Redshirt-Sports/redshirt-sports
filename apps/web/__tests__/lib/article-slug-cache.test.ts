@@ -3,7 +3,7 @@ import {
   FOUND_TTL_MS,
   MISSING_TTL_MS,
   SLUG_MAX_ENTRIES,
-} from "@/lib/article-slug-cache";
+} from "@/features/articles/article-slug-cache";
 
 describe("createArticleSlugCache", () => {
   it("remembers a found slug for five minutes", async () => {

@@ -1,13 +1,13 @@
 import { render, screen } from "@testing-library/react";
 
-import { RankingsWeekPageBody } from "@/components/rankings/rankings-week-page-body";
-import type { RankingsWeekPageModel } from "@/lib/rankings/read-model/week-page-model";
+import { RankingsWeekPageBody } from "@/features/rankings/components/rankings-week-page-body";
+import type { RankingsWeekPageModel } from "@/features/rankings/read-model/week-page-model";
 
 vi.mock("@/components/json-ld", () => ({
   JsonLdScript: () => <script data-testid="json-ld" />,
 }));
 
-vi.mock("@/components/rankings/rankings-poll-table", () => ({
+vi.mock("@/features/rankings/components/rankings-poll-table", () => ({
   RankingsPollTable: () => <div data-testid="poll-table" />,
 }));
 

@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
-import { BallotsByVoterPanel } from "@/components/rankings/ballots-by-voter-panel";
-import type { VoterBallotCardData } from "@/lib/ballots-by-voter-data";
+import type { VoterBallotCardData } from "@/features/rankings/ballots-by-voter-queries";
+import { BallotsByVoterPanel } from "@/features/rankings/components/ballots-by-voter-panel";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
@@ -53,5 +53,20 @@ describe("BallotsByVoterPanel", () => {
       screen.getByRole("list", { name: "Ada Voter full ballot" }),
     ).toHaveClass("min-w-0");
     expect(screen.queryByText(/No\. 1:/)).not.toBeInTheDocument();
+  });
+
+  it("says when no voter matches", () => {
+    render(
+      <BallotsByVoterPanel
+        cards={[card]}
+        ballotsHref="/ballots"
+        byVoterPath="/ballots/by-voter"
+      />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("Showing 1–1 of 1");
+    fireEvent.change(screen.getByLabelText("Search voters or outlets"), {
+      target: { value: "zzz" },
+    });
+    expect(screen.getByRole("status")).toHaveTextContent("No voters match.");
   });
 });

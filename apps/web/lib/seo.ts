@@ -1,9 +1,9 @@
 import { urlFor } from "@redshirt-sports/sanity/client";
 import type { Metadata } from "next";
 
+import { getBaseUrl } from "@/lib/get-base-url";
 import { trimMetaDescription } from "@/lib/meta-description";
-import { getBaseUrl } from "./get-base-url";
-import { getSiteFeed, type RssFeedLink } from "./rss-feed-links";
+import { getSiteFeed, type RssFeedLink } from "@/lib/rss-feed-links";
 
 export const SITE_BRAND = "Redshirt Sports";
 export const DEFAULT_META_TITLE =

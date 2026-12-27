@@ -16,7 +16,7 @@ import { env } from "@/env";
 import {
   expireRankingsCache,
   rankingsVoterDisplayChanged,
-} from "@/lib/expire-rankings-cache";
+} from "@/features/rankings/expire-rankings-cache";
 
 function optionalString(value: unknown) {
   return typeof value === "string" ? value : undefined;

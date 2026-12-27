@@ -36,7 +36,7 @@ import {
   loadBowlSeasonPage,
   loadLatestBowlPage,
   parseBowlWeek,
-} from "@/lib/bowl-data";
+} from "@/features/bowls/bowls-queries";
 
 const official = bowlSummary({
   id: "official",

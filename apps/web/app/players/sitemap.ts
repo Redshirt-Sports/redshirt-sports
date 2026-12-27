@@ -1,12 +1,13 @@
 import { playerPath } from "@redshirt-sports/db/portal";
 import type { MetadataRoute } from "next";
+import { connection } from "next/server";
 
-import { getBaseUrl } from "@/lib/get-base-url";
 import {
   getCachedIndexablePlayers,
   portalIsPublic,
   recruitingIsPublic,
-} from "@/lib/portal-data";
+} from "@/features/portal/portal-queries";
+import { getBaseUrl } from "@/lib/get-base-url";
 
 /**
  * Every published player, committed or not, except those merged away.
@@ -14,6 +15,9 @@ import {
  * `generateSitemaps` before the index gets near that.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // Built per request from the tagged cache. Regenerated as a static file, it
+  // fails on `Date.now()` and keeps serving the last good copy.
+  await connection();
   if (!portalIsPublic()) return [];
   const base = getBaseUrl().replace(/\/$/, "");
   const players = (await getCachedIndexablePlayers()).filter(

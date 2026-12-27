@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { SubmitForm } from "@/components/portal/submit-form";
-import { portalIsPublic } from "@/lib/portal-data";
+import { SubmitForm } from "@/features/portal/components/submit-form";
+import { portalIsPublic } from "@/features/portal/portal-queries";
 
 const TITLE = "Report a Transfer Portal Move";
 const DESCRIPTION =

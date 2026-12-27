@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { ratingsTitle } from "@/components/ratings/ratings-header";
-import { RatingsSkeleton } from "@/components/ratings/ratings-skeleton";
-import { RatingsWeekView } from "@/components/ratings/ratings-week-view";
+import { ratingsTitle } from "@/features/ratings/components/ratings-header";
+import {
+  ratingsSort,
+  WeekRatings,
+} from "@/features/ratings/components/ratings-pages";
+import { RatingsSkeleton } from "@/features/ratings/components/ratings-skeleton";
+import { ratingsPaths } from "@/features/ratings/format";
+import { loadRatingsWeek } from "@/features/ratings/ratings-queries";
 import { getPageMetadata } from "@/lib/global-seo-settings";
-import { loadRatingsWeek } from "@/lib/ratings/data";
-import { parseSort, parseSortDir, ratingsPaths } from "@/lib/ratings/format";
 
 type Params = Promise<{
   sport: string;
@@ -30,38 +33,23 @@ export async function generateMetadata({
   });
 }
 
-async function WeekRatings({
-  params,
-  searchParams,
-}: {
-  params: Params;
-  searchParams: SearchParams;
-}) {
-  const [{ sport, pool, year, week }, query] = await Promise.all([
-    params,
-    searchParams,
-  ]);
-  const model = await loadRatingsWeek({ sport, pool, year, week });
-  return (
-    <RatingsWeekView
-      model={model}
-      sort={parseSort(query.sort)}
-      dir={parseSortDir(query.dir)}
-      basePath={ratingsPaths(sport, pool).week(
-        model.week.year,
-        model.week.segment,
-      )}
-    />
-  );
-}
-
 export default function RatingsWeekPage(props: {
   params: Params;
   searchParams: SearchParams;
 }) {
   return (
     <Suspense fallback={<RatingsSkeleton />}>
-      <WeekRatings {...props} />
+      {Promise.all([props.params, props.searchParams]).then(
+        ([{ sport, pool, year, week }, query]) => (
+          <WeekRatings
+            sport={sport}
+            pool={pool}
+            year={year}
+            week={week}
+            {...ratingsSort(query)}
+          />
+        ),
+      )}
     </Suspense>
   );
 }

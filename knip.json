@@ -2,15 +2,10 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "workspaces": {
     ".": {
-      "entry": [
-        "sanity.blueprint.ts"
-      ]
+      "entry": ["sanity.blueprint.ts"]
     },
     "apps/functions": {
-      "entry": [
-        "*/index.ts",
-        "*/*.test.ts"
-      ]
+      "entry": ["*/index.ts", "*/*.test.ts"]
     },
     "apps/studio": {
       "entry": [
@@ -19,10 +14,7 @@
         "migrations/**/index.ts",
         "scripts/**/*.{ts,mts,js,mjs}"
       ],
-      "ignore": [
-        "dist/**",
-        "coverage/**"
-      ]
+      "ignore": ["dist/**", "coverage/**"]
     },
     "apps/web": {
       "entry": [
@@ -30,10 +22,7 @@
         "vitest.phase1-coverage-excludes.ts",
         "__tests__/mocks/*.ts"
       ],
-      "ignore": [
-        "coverage/**",
-        "test-results/**"
-      ]
+      "ignore": ["coverage/**", "test-results/**"]
     },
     "packages/db": {
       "entry": [
@@ -45,8 +34,5 @@
       ]
     }
   },
-  "ignore": [
-    ".agents/**",
-    "packages/db/scripts/**"
-  ]
+  "ignore": [".agents/**", "packages/db/scripts/**"]
 }

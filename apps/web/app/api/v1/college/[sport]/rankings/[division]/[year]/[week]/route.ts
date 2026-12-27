@@ -1,7 +1,7 @@
 import {
   handleRankingsApiGet,
   rankingsApiOptions,
-} from "@/lib/rankings-api-route";
+} from "@/features/rankings/rankings-api-route";
 
 export async function OPTIONS() {
   return rankingsApiOptions();

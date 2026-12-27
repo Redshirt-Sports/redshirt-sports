@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement, ReactNode } from "react";
 
-import { wireData, wireRow } from "../helpers/portal-wire";
+import { wireData, wireRow } from "@/__tests__/helpers/portal-wire";
 
 const { mockPublic, mockHub, mockFetch, mockGetPageMetadata } = vi.hoisted(
   () => ({
@@ -16,11 +16,15 @@ const { mockPublic, mockHub, mockFetch, mockGetPageMetadata } = vi.hoisted(
 vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://redshirtsports.com/",
 }));
-vi.mock("@/lib/portal-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/portal-data")>()),
+vi.mock("@/features/portal/portal-queries", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/portal/portal-queries")
+  >()),
   portalIsPublic: mockPublic,
 }));
-vi.mock("@/lib/portal-hub", () => ({ getPortalHubData: mockHub }));
+vi.mock("@/features/portal/portal-hub-queries", () => ({
+  getPortalHubData: mockHub,
+}));
 vi.mock("@/lib/sanity-fetch", () => ({ sanityFetchPage: mockFetch }));
 vi.mock("@/lib/global-seo-settings", () => ({
   getPageMetadata: mockGetPageMetadata,
@@ -48,7 +52,7 @@ vi.mock("@/components/json-ld", () => ({
     </script>
   ),
 }));
-vi.mock("@/components/news/news-archive-river", () => ({
+vi.mock("@/features/articles/components/news-archive-river", () => ({
   NewsArchiveRiver: (props: {
     posts: { title: string }[];
     pageIndex: number;
@@ -91,11 +95,11 @@ vi.mock("next/link", () => ({
   ),
 }));
 
+import { accessibilityIssues } from "@/__tests__/helpers/axe";
 import TransferPortalHubPage, {
   generateMetadata,
 } from "@/app/transfer-portal/page";
-import { PortalHubSkeleton } from "@/components/portal/hub-page";
-import { accessibilityIssues } from "../helpers/axe";
+import { PortalHubSkeleton } from "@/features/portal/components/hub-page";
 
 const page = (value?: string) => ({
   searchParams: Promise.resolve(value ? { page: value } : {}),

@@ -11,7 +11,7 @@ vi.mock("next/link", () => ({
   }) => <a href={href}>{children}</a>,
 }));
 
-import { SiteSocialButtons } from "@/components/contact/site-social-buttons";
+import { SiteSocialButtons } from "@/features/contact/components/site-social-buttons";
 
 describe("SiteSocialButtons", () => {
   it("returns null when there are no links", () => {

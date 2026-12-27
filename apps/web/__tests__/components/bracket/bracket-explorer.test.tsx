@@ -21,14 +21,14 @@ vi.mock("next/link", () => ({
     <a href={href}>{children}</a>
   ),
 }));
-vi.mock("@/components/bracket/matchup-panel", () => ({
+vi.mock("@/features/brackets/components/matchup-panel", () => ({
   MatchupPanel: ({ game }: { game: { key: string } }) => (
     <div data-testid="panel">{game.key}</div>
   ),
 }));
 
-import { BracketExplorer } from "@/components/bracket/bracket-explorer";
-import { accessibilityIssues } from "../../helpers/axe";
+import { accessibilityIssues } from "@/__tests__/helpers/axe";
+import { BracketExplorer } from "@/features/brackets/components/bracket-explorer";
 
 function renderExplorer(view = bracketView()) {
   return render(

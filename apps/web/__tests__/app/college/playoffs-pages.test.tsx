@@ -21,15 +21,17 @@ vi.mock("@/components/json-ld", () => ({
     </script>
   ),
 }));
-vi.mock("@/lib/bracket-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/bracket-data")>()),
+vi.mock("@/features/brackets/brackets-queries", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("@/features/brackets/brackets-queries")
+  >()),
   ...data,
 }));
 vi.mock("@/lib/global-seo-settings", () => ({
   fetchGlobalSeoSettings: async () => ({ footerLogo: { id: "image-logo" } }),
   getPageMetadata: mockGetPageMetadata,
 }));
-vi.mock("@/components/bracket/builder/bracket-builder", () => ({
+vi.mock("@/features/brackets/components/builder/bracket-builder", () => ({
   BracketBuilder: ({
     model,
     logo,
@@ -42,14 +44,17 @@ vi.mock("@/components/bracket/builder/bracket-builder", () => ({
     </div>
   ),
 }));
-vi.mock("@/components/bracket/bracket-page-view", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@/components/bracket/bracket-page-view")
-  >()),
-  BracketPageView: ({ model }: { model: { edition: { id: string } } }) => (
-    <div data-testid="view">{model.edition.id}</div>
-  ),
-}));
+vi.mock(
+  "@/features/brackets/components/bracket-page-view",
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import("@/features/brackets/components/bracket-page-view")
+    >()),
+    BracketPageView: ({ model }: { model: { edition: { id: string } } }) => (
+      <div data-testid="view">{model.edition.id}</div>
+    ),
+  }),
+);
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");

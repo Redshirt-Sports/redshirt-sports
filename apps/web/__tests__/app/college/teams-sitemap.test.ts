@@ -4,6 +4,7 @@ const { mockSanityFetchMetadata, mockGetCachedRankedSchoolSanityIds } =
     mockGetCachedRankedSchoolSanityIds: vi.fn(),
   }));
 
+vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 vi.mock("@redshirt-sports/sanity/live", () => ({
   PUBLISHED_FETCH_OPTIONS: { perspective: "published", stega: false },
   sanityFetchMetadata: mockSanityFetchMetadata,
@@ -19,7 +20,7 @@ vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://redshirtsports.com",
 }));
 
-vi.mock("@/lib/rankings-data", () => ({
+vi.mock("@/features/rankings/rankings-queries", () => ({
   getCachedRankedSchoolSanityIds: mockGetCachedRankedSchoolSanityIds,
 }));
 

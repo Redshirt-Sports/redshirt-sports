@@ -16,10 +16,10 @@ vi.mock("@/components/tweet", () => ({ ReactTweet: () => null }));
 vi.mock("@/components/youtube-embed", () => ({
   YouTubeEmbedComponent: () => null,
 }));
-vi.mock("@/components/bowls/bowl-embed", () => ({
+vi.mock("@/features/bowls/components/bowl-embed", () => ({
   BowlEmbed: () => null,
 }));
-vi.mock("@/components/bracket/bracket-embed", () => ({
+vi.mock("@/features/brackets/components/bracket-embed", () => ({
   BracketEmbed: () => null,
 }));
 vi.mock("@/components/sanity-image", () => ({

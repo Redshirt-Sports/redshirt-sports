@@ -5,7 +5,7 @@ import {
   bracketEditionPath,
   bracketPaths,
   getCachedAllPublishedBrackets,
-} from "@/lib/bracket-data";
+} from "@/features/brackets/brackets-queries";
 import { getBaseUrl } from "@/lib/get-base-url";
 
 type Entry = MetadataRoute.Sitemap[number];

@@ -6,27 +6,29 @@ const { mockSubmit, mockPublic } = vi.hoisted(() => ({
   mockPublic: vi.fn(),
 }));
 
-vi.mock("@/actions/submit-portal-move", () => ({
+vi.mock("@/features/portal/portal-actions", () => ({
   submitPortalMove: mockSubmit,
 }));
-vi.mock("@/lib/portal-data", () => ({ portalIsPublic: mockPublic }));
+vi.mock("@/features/portal/portal-queries", () => ({
+  portalIsPublic: mockPublic,
+}));
 vi.mock("next/navigation", () => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
   },
 }));
 
+import { accessibilityIssues } from "@/__tests__/helpers/axe";
 import SubmitPortalMovePage, {
   metadata,
 } from "@/app/transfer-portal/submit/page";
-import { SubmitForm } from "@/components/portal/submit-form";
-import { accessibilityIssues } from "../../helpers/axe";
+import { SubmitForm } from "@/features/portal/components/submit-form";
 
 const searches = vi.hoisted(() => ({
   searchColleges: vi.fn(),
   searchHighSchoolList: vi.fn(),
 }));
-vi.mock("@/actions/portal-school-search", () => searches);
+vi.mock("@/features/portal/school-search-actions", () => searches);
 
 const user = userEvent.setup();
 /** Next, once a send in flight has settled. */

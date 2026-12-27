@@ -8,7 +8,7 @@ import {
   getPreviousWeek,
   movementMagnitude,
   type RankingTeamRef,
-} from "@/lib/rankings-movement";
+} from "@/features/rankings/rankings-movement";
 
 const team = (
   id: string,

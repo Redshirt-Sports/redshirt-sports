@@ -4,7 +4,7 @@ import {
   isLeftOffTop25,
   isOutlierPick,
   rankHeatCellClass,
-} from "@/lib/ballot-outliers";
+} from "@/features/rankings/ballot-outliers";
 
 describe("isOutlierPick", () => {
   it("flags ≥8-spot gap vs published rank (including RV teams in the poll)", () => {

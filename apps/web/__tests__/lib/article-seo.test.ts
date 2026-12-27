@@ -1,4 +1,4 @@
-import { getArticleTagNames } from "@/lib/article-seo";
+import { getArticleTagNames } from "@/features/articles/article-seo";
 
 describe("getArticleTagNames", () => {
   it("returns tag names and filters empty values", () => {

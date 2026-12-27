@@ -3,7 +3,7 @@ import {
   normalizeSearchTerm,
   storyTypeForTerm,
   toTextQuery,
-} from "@/utils/search-term";
+} from "@/features/search/search-term";
 
 describe("normalizeSearchTerm", () => {
   it("trims the term and treats missing or blank as empty", () => {

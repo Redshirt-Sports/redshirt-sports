@@ -8,7 +8,7 @@ import {
   TEST_WEEK_ID,
   testPoll,
   voteParams,
-} from "../helpers/vote-fixtures";
+} from "@/__tests__/helpers/vote-fixtures";
 
 /**
  * Flow: form-shaped ballot body → vote API → submitBallot.
@@ -77,7 +77,7 @@ vi.mock("@redshirt-sports/analytics/server", () => ({
   analytics: { capture: vi.fn() },
 }));
 
-vi.mock("@/lib/ballot-eligible-schools", () => ({
+vi.mock("@/features/voting/ballot-eligible-schools", () => ({
   getBallotEligibleSanityIds: mockGetBallotEligibleSanityIds,
 }));
 

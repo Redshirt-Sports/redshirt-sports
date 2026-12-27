@@ -18,13 +18,13 @@ import {
 import * as Sentry from "@sentry/nextjs";
 import { z } from "zod";
 
-import { getBallotEligibleSanityIds } from "@/lib/ballot-eligible-schools";
-import { voteRequestSchema } from "@/lib/schemas/vote-ballot";
 import {
   processBallotSanityIds,
   validateDivision,
   validateSport,
-} from "@/lib/vote-ballot";
+} from "@/features/rankings/vote-ballot";
+import { getBallotEligibleSanityIds } from "@/features/voting/ballot-eligible-schools";
+import { voteRequestSchema } from "@/features/voting/vote-ballot-schema";
 
 const RANKINGS_PUBLISHED_MESSAGE =
   "Voting is closed for this week because rankings have been published";

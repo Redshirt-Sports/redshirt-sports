@@ -4,7 +4,7 @@ import type {
   PublishedRecruitment,
 } from "@redshirt-sports/db/portal";
 
-import { wireData } from "./portal-wire";
+import { wireData } from "@/__tests__/helpers/portal-wire";
 
 type PlayerSport = PublishedPlayerDoc["sports"][number];
 

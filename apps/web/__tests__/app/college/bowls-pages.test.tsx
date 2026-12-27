@@ -19,15 +19,15 @@ vi.mock("@/components/json-ld", () => ({
 }));
 vi.mock("@/lib/sanity-fetch", () => ({ sanityFetchPage: vi.fn() }));
 vi.mock("@redshirt-sports/db/queries", () => ({}));
-vi.mock("@/lib/bowl-data", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/bowl-data")>()),
+vi.mock("@/features/bowls/bowls-queries", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/features/bowls/bowls-queries")>()),
   ...data,
 }));
 vi.mock("@/lib/global-seo-settings", () => ({
   fetchGlobalSeoSettings: async () => ({ footerLogo: { id: "image-logo" } }),
   getPageMetadata: mockGetPageMetadata,
 }));
-vi.mock("@/components/bowls/bowl-page-view", () => ({
+vi.mock("@/features/bowls/components/bowl-page-view", () => ({
   BowlPageView: ({
     model,
     logo,
