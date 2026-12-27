@@ -5,7 +5,7 @@ import {
   eq,
   inArray,
   isNull,
-  like,
+  not,
   or,
   type SQL,
   sql,
@@ -194,14 +194,44 @@ async function sportBySlug(slug: string) {
 
 const players = publishedWirePlayersTable;
 
-/** Search words: lowercase, at most five, without LIKE's wildcards. */
+/**
+ * Search words: lowercase, at most five, starting at a letter or number so
+ * each can be matched where a word starts. Text with neither has no words.
+ */
 export function wireSearchWords(q: string) {
   return q
     .toLowerCase()
     .replace(/[%_\\]/g, " ")
     .split(/\s+/)
+    .map((word) => word.replace(/^[^\p{L}\p{N}]+/u, ""))
     .filter(Boolean)
     .slice(0, 5);
+}
+
+/** `search_text` with only what's in parentheses, or only what isn't. */
+const insideParentheses = sql`regexp_replace(${players.searchText}, '(^|\\))[^(]*(\\(|$)', ' ', 'g')`;
+const outsideParentheses = sql`regexp_replace(${players.searchText}, '\\([^)]*\\)', ' ', 'g')`;
+
+/**
+ * Every word starts a word of the player's or a school's name, so "Kansas"
+ * isn't "Arkansas". A state in parentheses only tells two schools apart:
+ * "Miami Ohio" finds Miami University (Ohio), but "South Dakota" alone
+ * doesn't find Augustana University (South Dakota).
+ */
+function searchConditions(q: string): SQL[] {
+  const patterns = wireSearchWords(q).map((word) =>
+    word.replace(/[^\p{L}\p{N}]/gu, "\\$&"),
+  );
+  if (patterns.length === 0) return [];
+  const starts = (text: SQL | typeof players.searchText, pattern: string) =>
+    sql`${text} ~ ${`\\m${pattern}`}`;
+  return [
+    ...patterns.map((pattern) => starts(players.searchText, pattern)),
+    or(
+      not(and(...patterns.map((p) => starts(insideParentheses, p)))!),
+      starts(outsideParentheses, patterns.join("\\s+")),
+    )!,
+  ];
 }
 
 /** A level slug's ids: a division, or a subdivision. */
@@ -271,9 +301,7 @@ function wireConditions(
       )!,
     );
   }
-  for (const word of wireSearchWords(query.q)) {
-    conditions.push(like(players.searchText, `%${word}%`));
-  }
+  conditions.push(...searchConditions(query.q));
   return conditions;
 }
 

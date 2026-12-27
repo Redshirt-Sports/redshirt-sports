@@ -10,6 +10,7 @@ import {
 } from "../schema";
 import type { DbExecutor } from "./players";
 import { subdivisionIdsBySanityId } from "./schools";
+import { anyColumnChanged } from "./upsert-changed";
 
 /** One row of a Sanity conference's `sportSubdivisionAffiliations`, by Sanity ids. */
 export type SanitySportSubdivision = {
@@ -116,14 +117,33 @@ export async function upsertConferenceFromSanity(
       // Keep the current level when Sanity names one Postgres doesn't have.
       ...(division && { divisionId: division.id }),
     };
-    const [row] = await tx
+    const [written] = await tx
       .insert(conferencesTable)
       .values({ sanityId: payload.sanityId, ...values })
-      .onConflictDoUpdate({ target: conferencesTable.sanityId, set: values })
+      .onConflictDoUpdate({
+        target: conferencesTable.sanityId,
+        set: values,
+        setWhere: anyColumnChanged([
+          conferencesTable.name,
+          conferencesTable.shortName,
+          conferencesTable.abbreviation,
+          conferencesTable.slug,
+          ...(division ? [conferencesTable.divisionId] : []),
+        ]),
+      })
       .returning({
         id: conferencesTable.id,
         inserted: sql<boolean>`xmax = 0`,
       });
+    // No row back means nothing differed, so nothing was written.
+    const [existing] = written
+      ? []
+      : await tx
+          .select({ id: conferencesTable.id })
+          .from(conferencesTable)
+          .where(eq(conferencesTable.sanityId, payload.sanityId))
+          .limit(1);
+    const row = written ?? existing;
     if (!row) throw new Error("Conference upsert did not return a row");
 
     let sports: number | null = null;
@@ -155,9 +175,15 @@ export async function upsertConferenceFromSanity(
         )
       : null;
 
-    const inserted = row.inserted === true || `${row.inserted}` === "t";
+    const inserted =
+      written?.inserted === true || `${written?.inserted}` === "t";
     return {
-      action: inserted ? ("inserted" as const) : ("updated" as const),
+      // About the conference's own row; sports and subdivisions are replaced.
+      action: !written
+        ? ("unchanged" as const)
+        : inserted
+          ? ("inserted" as const)
+          : ("updated" as const),
       id: row.id,
       divisionFound: Boolean(division),
       sports,

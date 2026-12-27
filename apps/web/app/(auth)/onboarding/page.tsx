@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   robots: noIndexRobots,
 };
 
-export default async function OnboardingPage() {
+export default function OnboardingPage() {
   return (
     <div className="container flex items-center justify-center">
       <Suspense fallback={<div>Loading...</div>}>

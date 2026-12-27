@@ -2,13 +2,10 @@ import "server-only";
 
 import type { DynamicFetchOptions } from "@redshirt-sports/sanity/live";
 import {
-  queryTeamDirectorySchools,
+  queryTaggedSchoolIds,
   queryTeamDirectorySchoolsByIds,
 } from "@redshirt-sports/sanity/queries";
-import type {
-  QueryTeamDirectorySchoolsByIdsResult,
-  QueryTeamDirectorySchoolsResult,
-} from "@redshirt-sports/sanity/types";
+import type { QueryTeamDirectorySchoolsByIdsResult } from "@redshirt-sports/sanity/types";
 
 import { getCachedRankedSchoolSanityIds } from "@/features/rankings/rankings-queries";
 import {
@@ -26,46 +23,31 @@ export async function getCachedTeamDirectory({
   perspective,
   stega,
 }: DynamicFetchOptions): Promise<TeamDirectorySchool[]> {
-  const [{ data: withPosts }, rankedIds] = await Promise.all([
+  const [{ data: taggedIds }, rankedIds] = await Promise.all([
     sanityFetchPage({
-      query: queryTeamDirectorySchools,
+      query: queryTaggedSchoolIds,
       params: {},
       perspective,
-      stega,
+      stega: false,
     }),
     getCachedRankedSchoolSanityIds(),
   ]);
 
-  const byId = new Map<string, TeamDirectorySchool>();
+  const ids = [
+    ...new Set([...((taggedIds ?? []) as Array<string | null>), ...rankedIds]),
+  ].filter((id) => id !== null);
+  const { data } = await sanityFetchPage({
+    query: queryTeamDirectorySchoolsByIds,
+    // Sorted, so the same schools share one cache entry.
+    params: { ids: ids.sort() },
+    perspective,
+    stega,
+  });
 
-  const schoolsWithPosts = (withPosts ?? []) as QueryTeamDirectorySchoolsResult;
-  for (const row of schoolsWithPosts) {
-    const mapped = mapTeamDirectorySchool(row);
-    if (mapped) {
-      byId.set(mapped._id, mapped);
-    }
-  }
-
-  const missingRankedIds = rankedIds.filter((id) => !byId.has(id));
-  if (missingRankedIds.length > 0) {
-    const { data: rankedOnly } = await sanityFetchPage({
-      query: queryTeamDirectorySchoolsByIds,
-      params: { ids: missingRankedIds },
-      perspective,
-      stega,
-    });
-
-    const rankedSchools = (rankedOnly ??
-      []) as QueryTeamDirectorySchoolsByIdsResult;
-    for (const row of rankedSchools) {
-      const mapped = mapTeamDirectorySchool(row);
-      if (mapped) {
-        byId.set(mapped._id, mapped);
-      }
-    }
-  }
-
-  return [...byId.values()].sort((a, b) =>
-    a.sortName.localeCompare(b.sortName, undefined, { sensitivity: "base" }),
-  );
+  return ((data ?? []) as QueryTeamDirectorySchoolsByIdsResult)
+    .map(mapTeamDirectorySchool)
+    .filter((school) => school !== null)
+    .sort((a, b) =>
+      a.sortName.localeCompare(b.sortName, undefined, { sensitivity: "base" }),
+    );
 }

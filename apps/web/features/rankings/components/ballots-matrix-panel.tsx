@@ -194,7 +194,9 @@ export function BallotsMatrixPanel({
     [pathname, router, searchParams],
   );
 
-  const teamQuery = searchParams.get("q") ?? "";
+  // The field owns its text: the URL drops the trailing space of a
+  // half-typed "north dakota". The URL only keeps the filter shareable.
+  const [teamQuery, setTeamQuery] = useState(searchParams.get("q") ?? "");
   const columnMode = parseBallotMatrixColumnMode(searchParams.get("columns"));
   const outliersFromUrl = searchParams.get("outliers") === "1";
   const receivingVotesFromUrl = searchParams.get("rv") !== "0";
@@ -285,7 +287,10 @@ export function BallotsMatrixPanel({
             <Input
               id="ballots-team-search"
               value={teamQuery}
-              onChange={(e) => patchQuery({ q: e.target.value.trim() || null })}
+              onChange={(e) => {
+                setTeamQuery(e.target.value);
+                patchQuery({ q: e.target.value.trim() || null });
+              }}
               placeholder="Filter teams…"
               className="mt-1 h-9"
             />
@@ -462,6 +467,12 @@ export function BallotsMatrixPanel({
           order.
         </p>
       ) : null}
+
+      <p role="status" className="text-sm text-muted-foreground empty:hidden">
+        {teamQuery.trim() && gridRows.length === 0
+          ? `No teams match “${teamQuery.trim()}”.`
+          : null}
+      </p>
 
       <div className="min-w-0 overflow-clip rounded-xl border bg-card">
         {showGrid ? (

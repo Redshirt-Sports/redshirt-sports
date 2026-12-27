@@ -1,6 +1,7 @@
 import { getDynamicFetchOptions } from "@redshirt-sports/sanity/live";
 import type { Metadata } from "next";
 
+import { PageIntroSkeleton } from "@/components/page-intro-skeleton";
 import { ContactPageBody } from "@/features/contact/components/contact-page-body";
 import { draftAwarePage } from "@/lib/draft-cache";
 import { getPageMetadata } from "@/lib/global-seo-settings";
@@ -18,8 +19,8 @@ export async function generateMetadata(): Promise<Metadata> {
   );
 }
 
-export default async function ContactPage() {
-  return draftAwarePage(null, async (options) => (
+export default function ContactPage() {
+  return draftAwarePage(<PageIntroSkeleton />, async (options) => (
     <ContactPageBody {...options} />
   ));
 }

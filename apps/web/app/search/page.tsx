@@ -2,6 +2,7 @@ import { getDynamicFetchOptions } from "@redshirt-sports/sanity/live";
 import { isStoryType } from "@redshirt-sports/sanity/story-types";
 import type { Metadata } from "next";
 
+import Loading from "@/app/search/loading";
 import { SearchPage } from "@/features/search/components/search-page";
 import { normalizeSearchTerm } from "@/features/search/search-term";
 import { draftAwareSearchParamsPage } from "@/lib/draft-cache";
@@ -31,7 +32,7 @@ export default function Page({
 }) {
   return draftAwareSearchParamsPage(
     searchParams,
-    null,
+    <Loading />,
     async (resolved, options) => {
       const typeParam = first(resolved.type);
       return (

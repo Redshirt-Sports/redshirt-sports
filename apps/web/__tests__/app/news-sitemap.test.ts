@@ -11,6 +11,11 @@ vi.mock("@redshirt-sports/sanity/queries", () => ({
   newsSitemapQuery: "newsSitemapQuery",
 }));
 
+vi.mock("next/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/server")>()),
+  connection: async () => {},
+}));
+
 vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://www.redshirtsports.com",
 }));
@@ -64,6 +69,16 @@ describe("buildNewsSitemap", () => {
 describe("GET /news-sitemap.xml", () => {
   beforeEach(() => {
     mockSanityFetchMetadata.mockReset();
+    vi.useFakeTimers({ now: new Date("2026-11-11T12:00:00.000Z") });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("drops articles older than Google's two days, however old the cache", async () => {
+    vi.setSystemTime(new Date("2026-11-13T12:00:00.000Z"));
+    mockSanityFetchMetadata.mockResolvedValue({ data: [post] });
+    expect(await (await GET()).text()).not.toContain("<url>");
   });
 
   it("serves recent articles as XML with a short cache", async () => {

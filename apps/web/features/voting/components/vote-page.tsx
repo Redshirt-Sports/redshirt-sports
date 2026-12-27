@@ -11,8 +11,10 @@ import {
   requireVotingSeasonInfo,
   resolveWeekIdForLegacyWeek,
 } from "@redshirt-sports/db/queries";
-import { client } from "@redshirt-sports/sanity/client";
-import type { DynamicFetchOptions } from "@redshirt-sports/sanity/live";
+import {
+  cachedSanityRemote,
+  type DynamicFetchOptions,
+} from "@redshirt-sports/sanity/live";
 import {
   schoolsBySportAndSubgroupingStringQuery,
   schoolsForVotesQuery,
@@ -32,25 +34,7 @@ import {
 } from "@/features/voting/components/vote-form-wrapper";
 import { userCanVoteOnPoll } from "@/features/voting/require-poll-voter";
 import { sanityFetchPage } from "@/lib/sanity-fetch";
-
-type VoterBallotWithSchool = {
-  id: string;
-  userId: string;
-  division: string;
-  week: number;
-  year: number;
-  createdAt: Date;
-  teamId: string;
-  rank: number;
-  points: number;
-  sportId?: string;
-  schoolId?: string;
-  schoolName: string;
-  schoolShortName: string;
-  schoolAbbreviation: string;
-  schoolNickname: string;
-  schoolImageUrl: string;
-};
+import type { VoterBallotWithSchool } from "@/types/votes";
 
 async function getLatestVoterBallotWithSchools(
   userId: string,
@@ -66,19 +50,22 @@ async function getLatestVoterBallotWithSchools(
   );
   const schoolIds = ballots.map((ballot) => ballot.teamId);
 
-  const schools = await client.fetch(schoolsForVotesQuery, { schoolIds });
+  const { data: schools } = await cachedSanityRemote({
+    query: schoolsForVotesQuery,
+    // Sorted, so ballots ranking the same teams share one cache entry.
+    params: { schoolIds: [...schoolIds].sort() },
+  });
 
+  const schoolById = new Map(schools.map((school) => [school._id, school]));
   const ballotsWithSchools: VoterBallotWithSchool[] = ballots.map((ballot) => {
-    const school = schools.find(
-      (s: { _id: string }) => s._id === ballot.teamId,
-    );
+    const school = schoolById.get(ballot.teamId);
     return {
       ...ballot,
       schoolName: school?.name || "",
       schoolShortName: school?.shortName || "",
       schoolAbbreviation: school?.abbreviation || "",
       schoolNickname: school?.nickname || "",
-      schoolImageUrl: school?.image || "",
+      schoolImage: school?.image ?? null,
     };
   });
 
@@ -96,7 +83,7 @@ const divisionHeader = [
     division: "fcs",
     title: "Football Championship Subdivision (FCS)",
     subtitle:
-      "Cast your vote for the top 25 playoff eligible Football Championship Subdivision (FCS) football teams.",
+      "Cast your vote for the top 25 Football Championship Subdivision (FCS) football teams.",
   },
   {
     division: "d2",

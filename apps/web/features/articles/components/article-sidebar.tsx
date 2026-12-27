@@ -18,14 +18,20 @@ export function ArticleSidebar({
   authorName?: string | null;
 }) {
   return (
-    <aside className="hidden content-start gap-6 lg:grid" aria-label="Sidebar">
-      <div className="sticky top-24 grid gap-6">
-        {rankings}
-        {authorName ? (
-          <MoreFromAuthorCard authorName={authorName} posts={moreFromAuthor} />
-        ) : null}
+    <div className="grid content-start">
+      <div className="grid gap-6 lg:sticky lg:top-24">
+        <aside className="hidden gap-6 lg:grid" aria-label="Sidebar">
+          {rankings}
+          {authorName ? (
+            <MoreFromAuthorCard
+              authorName={authorName}
+              posts={moreFromAuthor}
+            />
+          ) : null}
+        </aside>
+        {/* Outside the sidebar: phones show the sponsorship too, last. */}
         {adSlot}
       </div>
-    </aside>
+    </div>
   );
 }

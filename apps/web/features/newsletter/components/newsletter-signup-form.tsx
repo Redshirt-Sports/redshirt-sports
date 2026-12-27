@@ -7,8 +7,11 @@ import { cn } from "@redshirt-sports/ui/lib/utils";
 import { usePathname } from "next/navigation";
 import {
   type FormEvent,
+  Suspense,
+  useCallback,
   useEffect,
   useId,
+  useRef,
   useState,
   useTransition,
 } from "react";
@@ -99,6 +102,22 @@ function Choice({
   );
 }
 
+/**
+ * Calls back when the page changes. Kept out of the form so only this waits
+ * for the URL: on a route with dynamic params, reading the path outside
+ * `<Suspense>` stops the whole page from prerendering.
+ */
+function OnPageChange({ onChange }: { onChange: () => void }) {
+  const pathname = usePathname();
+  const lastPathname = useRef(pathname);
+  useEffect(() => {
+    if (pathname === lastPathname.current) return;
+    lastPathname.current = pathname;
+    onChange();
+  }, [pathname, onChange]);
+  return null;
+}
+
 export function NewsletterSignupForm({
   tone = "default",
   showConfirmStatus = false,
@@ -116,15 +135,7 @@ export function NewsletterSignupForm({
   const colors = TONES[tone];
   const id = useId();
   const [state, setState] = useState<SignupState>({ status: "idle" });
-
-  // The footer's form outlives client navigations (it's in the root layout),
-  // so a message about the last page's attempt clears on the next page.
-  const pathname = usePathname();
-  const [messagePath, setMessagePath] = useState(pathname);
-  if (pathname !== messagePath) {
-    setMessagePath(pathname);
-    setState({ status: "idle" });
-  }
+  const clearMessage = useCallback(() => setState({ status: "idle" }), []);
 
   // Read after mount so the page stays static; the status line already has
   // its height, so the message fills it without moving anything.
@@ -157,6 +168,12 @@ export function NewsletterSignupForm({
 
   return (
     <form onSubmit={handleSubmit} className="grid gap-2" noValidate>
+      {/* The footer's form outlives client navigations (it's in the root
+          layout), so a message about the last page's attempt clears on the
+          next page. */}
+      <Suspense fallback={null}>
+        <OnPageChange onChange={clearMessage} />
+      </Suspense>
       {polls ? (
         <fieldset className="mb-4 grid gap-2">
           <legend className="mb-2 text-sm font-semibold">

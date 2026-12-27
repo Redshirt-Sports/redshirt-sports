@@ -1,5 +1,10 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
   "assist": {
     "enabled": true,
     "actions": {
@@ -21,6 +26,8 @@
   "files": {
     "includes": [
       "**",
+      "!!**/.claude",
+      "!**/supabase/migrations/meta",
       "!**/dist",
       "!**/node_modules",
       "!**/.turbo",

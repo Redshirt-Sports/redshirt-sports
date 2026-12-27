@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { requireLatestPoll } from "@/features/rankings/components/latest-poll-page";
 import RankingsTabSkeleton from "@/features/rankings/components/rankings-tab-skeleton";
 import { RankingsVoters } from "@/features/rankings/components/rankings-voters-page";
 import { rankingsVotersMetaDescription } from "@/features/rankings/meta-descriptions";
@@ -14,6 +15,8 @@ export async function generateMetadata({
   params: Promise<{ sport: string; division: string }>;
 }): Promise<Metadata> {
   const { sport, division } = await params;
+  // 404s an unknown or never-published poll before it gets a title.
+  await requireLatestPoll(sport, division);
   const divisionName = pollDivisionLabel(division);
   const sportLabel = sportNavLabel(sport, sport);
   return getPageMetadata(

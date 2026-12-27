@@ -23,6 +23,11 @@ vi.mock("next/cache", () => ({
 
 vi.mock("react-tweet/api", () => ({
   fetchTweet: mockFetchTweet,
+  TwitterApiError: class extends Error {
+    constructor(readonly status: number) {
+      super("Twitter error");
+    }
+  },
 }));
 
 vi.mock("react-tweet", () => ({
@@ -60,8 +65,12 @@ describe("getAndCacheTweet", () => {
       status: "ok",
       tweet: { id_str: "123" },
     });
-    expect(mockRedisSet).toHaveBeenCalledWith("tweet:123", { id_str: "123" });
-    expect(mockCacheLife).toHaveBeenCalledWith("max");
+    expect(mockRedisSet).toHaveBeenCalledWith(
+      "tweet:123",
+      { id_str: "123" },
+      { ex: 604_800 },
+    );
+    expect(mockCacheLife).toHaveBeenCalledWith("weeks");
   });
 
   it("serves a stored tweet from redis without calling Twitter", async () => {
@@ -73,7 +82,7 @@ describe("getAndCacheTweet", () => {
     });
     expect(mockRedisGet).toHaveBeenCalledWith("tweet:456");
     expect(mockFetchTweet).not.toHaveBeenCalled();
-    expect(mockCacheLife).toHaveBeenCalledWith("max");
+    expect(mockCacheLife).toHaveBeenCalledWith("weeks");
   });
 
   it("deletes cache entries for tombstoned tweets", async () => {
@@ -132,7 +141,19 @@ describe("getAndCacheTweet", () => {
       status: "ok",
       tweet: { id_str: "321" },
     });
-    expect(mockCacheLife).toHaveBeenCalledWith("max");
+    expect(mockCacheLife).toHaveBeenCalledWith("weeks");
+    consoleSpy.mockRestore();
+  });
+
+  it("links to a post X won't embed, and only asks again daily", async () => {
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { TwitterApiError } = await import("react-tweet/api");
+    mockFetchTweet.mockRejectedValue(
+      new (TwitterApiError as unknown as new (status: number) => Error)(403),
+    );
+    await expect(getAndCacheTweet("403")).resolves.toEqual({ status: "error" });
+    expect(mockCacheLife).toHaveBeenCalledWith("days");
+    expect(consoleSpy).not.toHaveBeenCalled();
     consoleSpy.mockRestore();
   });
 

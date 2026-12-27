@@ -7,6 +7,7 @@ const { mockGetYearsWithVotes, mockGetLatestFinalRankings } = vi.hoisted(
   }),
 );
 
+vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 vi.mock("@redshirt-sports/db/queries", () => ({
   getYearsWithVotes: mockGetYearsWithVotes,
   getLatestFinalRankings: mockGetLatestFinalRankings,
