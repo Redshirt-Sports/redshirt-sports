@@ -142,22 +142,40 @@ export function RankingsVotersPanel({
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b">
-              <th className="px-3 py-1.5 text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <th
+                scope="col"
+                className="px-3 py-1.5 text-left text-xs uppercase tracking-wide text-muted-foreground"
+              >
                 Voter
               </th>
-              <th className="px-3 py-1.5 text-left text-xs uppercase tracking-wide text-muted-foreground">
+              <th
+                scope="col"
+                className="px-3 py-1.5 text-left text-xs uppercase tracking-wide text-muted-foreground"
+              >
                 Outlet / affiliation
               </th>
-              <th className="px-3 py-1.5 text-right text-xs uppercase tracking-wide text-muted-foreground">
+              <th
+                scope="col"
+                className="px-3 py-1.5 text-right text-xs uppercase tracking-wide text-muted-foreground"
+              >
                 Since
               </th>
-              <th className="px-3 py-1.5 text-right text-xs uppercase tracking-wide text-muted-foreground">
+              <th
+                scope="col"
+                className="px-3 py-1.5 text-right text-xs uppercase tracking-wide text-muted-foreground"
+              >
                 Season
               </th>
-              <th className="px-3 py-1.5 text-right text-xs uppercase tracking-wide text-muted-foreground">
+              <th
+                scope="col"
+                className="px-3 py-1.5 text-right text-xs uppercase tracking-wide text-muted-foreground"
+              >
                 Total
               </th>
-              <th className="px-3 py-1.5 text-right text-xs uppercase tracking-wide text-muted-foreground">
+              <th
+                scope="col"
+                className="px-3 py-1.5 text-right text-xs uppercase tracking-wide text-muted-foreground"
+              >
                 <span className="sr-only">Ballot</span>
               </th>
             </tr>
@@ -165,7 +183,7 @@ export function RankingsVotersPanel({
           <tbody>
             {filtered.map((voter) => (
               <tr key={voter.id} className="border-b hover:bg-muted/50">
-                <td className="px-3 py-1.5">
+                <th scope="row" className="px-3 py-1.5 text-left font-normal">
                   <div className="flex min-w-0 items-center gap-2">
                     <Avatar className="size-7">
                       <AvatarFallback className="text-xs">
@@ -174,7 +192,7 @@ export function RankingsVotersPanel({
                     </Avatar>
                     <span className="truncate font-semibold">{voter.name}</span>
                   </div>
-                </td>
+                </th>
                 <td className="max-w-64 px-3 py-1.5 text-muted-foreground">
                   <span className="line-clamp-1">
                     {voter.organization || "—"}
@@ -199,6 +217,7 @@ export function RankingsVotersPanel({
                     className="inline-flex h-7 items-center rounded-md border px-2 text-sm font-medium hover:bg-accent"
                   >
                     Ballot
+                    <span className="sr-only"> from {voter.name}</span>
                   </Link>
                 </td>
               </tr>

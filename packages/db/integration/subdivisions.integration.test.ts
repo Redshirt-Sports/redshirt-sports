@@ -170,6 +170,28 @@ describe("upsertConferenceFromSanity", () => {
     ]);
   });
 
+  it("leaves the row alone when nothing changed", async () => {
+    const payload = {
+      sanityId: "sanity-big-sky",
+      name: "Big Sky Conference",
+      slug: "big-sky",
+      divisionSanityId: "sanity-d1",
+    };
+    await upsertConferenceFromSanity(payload);
+    const read = () =>
+      db
+        .select()
+        .from(conferencesTable)
+        .where(eq(conferencesTable.id, ids.bigSky));
+    const before = await read();
+
+    await expect(upsertConferenceFromSanity(payload)).resolves.toMatchObject({
+      action: "unchanged",
+      id: ids.bigSky,
+    });
+    expect(await read()).toEqual(before);
+  });
+
   it("updates an existing conference and keeps its logo and level", async () => {
     await db
       .insert(conferenceSportsTable)

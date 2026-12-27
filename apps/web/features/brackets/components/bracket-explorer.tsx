@@ -100,8 +100,8 @@ export function BracketExplorer({
       />
       {isMobile ? (
         <Drawer open={game !== undefined} onOpenChange={onOpenChange}>
-          <DrawerContent className="max-h-[85vh]">
-            <DrawerHeader className="text-left">
+          <DrawerContent showCloseButton className="max-h-[85vh]">
+            <DrawerHeader className="pr-12 text-left">
               <DrawerDescription>{subheading}</DrawerDescription>
               <DrawerTitle>{heading}</DrawerTitle>
             </DrawerHeader>

@@ -3,8 +3,9 @@
 import { Button } from "@redshirt-sports/ui/components/button";
 import { Search } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
+import { archiveFilterHref } from "@/features/articles/archive-filter-href";
 import type {
   CollegeNewsDivisionOption,
   CollegeNewsSport,
@@ -36,41 +37,36 @@ export function CollegeNewsArchiveFilters({
   const [sort, setSort] = useState(initial.sort ?? "newest");
   const [query, setQuery] = useState(initial.q ?? "");
 
-  const applyQueryFilters = useCallback(() => {
-    const params = new URLSearchParams(searchParams.toString());
-    if (storyType) params.set("type", storyType);
-    else params.delete("type");
-    if (sort && sort !== "newest") params.set("sort", sort);
-    else params.delete("sort");
-    if (query.trim()) params.set("q", query.trim());
-    else params.delete("q");
-    params.delete("page");
-    const qs = params.toString();
-    router.push(qs ? `${pathname}?${qs}` : pathname);
-  }, [pathname, query, router, searchParams, sort, storyType]);
+  // Picked here, applied together: nothing navigates until Apply, so a
+  // keyboard or screen reader user can look through the options first.
+  // Values are paths under /college ("football", "football/fcs",
+  // "football/fcs/big-sky"), so the most specific one wins.
+  const [sport, setSport] = useState("");
+  const [division, setDivision] = useState("");
+  const [conference, setConference] = useState("");
+  const sportDivisions = sport
+    ? divisions.filter((item) => item.sportSlug === sport)
+    : divisions;
+  const openConferences = conferences.filter(
+    (item) =>
+      (!sport || item.sportSlug === sport) &&
+      (!division || `${item.sportSlug}/${item.divisionSlug}` === division),
+  );
 
-  const onSportChange = (value: string) => {
-    if (!value) return;
-    router.push(`/college/${value}/news`);
-  };
-
-  const onDivisionChange = (value: string) => {
-    if (!value) return;
-    const division = divisions.find(
-      (d) => `${d.sportSlug}/${d.slug}` === value,
+  const applyFilters = () => {
+    const [sportSlug, ...section] = (conference || division || sport).split(
+      "/",
     );
-    if (!division) return;
-    router.push(`/college/${division.sportSlug}/news/${division.slug}`);
-  };
-
-  const onConferenceChange = (value: string) => {
-    if (!value) return;
-    const conference = conferences.find(
-      (c) => `${c.sportSlug ?? ""}/${c.divisionSlug}/${c.slug}` === value,
-    );
-    if (!conference?.sportSlug) return;
     router.push(
-      `/college/${conference.sportSlug}/news/${conference.divisionSlug}/${conference.slug}`,
+      archiveFilterHref({
+        path: sportSlug
+          ? ["/college", sportSlug, "news", ...section].join("/")
+          : pathname,
+        current: searchParams.toString(),
+        storyType,
+        sort,
+        query,
+      }),
     );
   };
 
@@ -81,14 +77,18 @@ export function CollegeNewsArchiveFilters({
           className="flex flex-wrap items-end gap-3 rounded-xl border bg-muted/40 p-3"
           onSubmit={(event) => {
             event.preventDefault();
-            applyQueryFilters();
+            applyFilters();
           }}
         >
           <NewsArchiveFilterSelect
             id="news-f-sport"
             label="Sport"
-            defaultValue=""
-            onValueChange={onSportChange}
+            value={sport}
+            onValueChange={(value) => {
+              setSport(value);
+              setDivision("");
+              setConference("");
+            }}
             allLabel="All sports"
             options={sports.map((sport) => ({
               value: sport.slug,
@@ -98,10 +98,13 @@ export function CollegeNewsArchiveFilters({
           <NewsArchiveFilterSelect
             id="news-f-div"
             label="Division"
-            defaultValue=""
-            onValueChange={onDivisionChange}
+            value={division}
+            onValueChange={(value) => {
+              setDivision(value);
+              setConference("");
+            }}
             allLabel="All divisions"
-            options={divisions.map((division) => ({
+            options={sportDivisions.map((division) => ({
               value: `${division.sportSlug}/${division.slug}`,
               label: division.name,
             }))}
@@ -109,10 +112,10 @@ export function CollegeNewsArchiveFilters({
           <NewsArchiveFilterSelect
             id="news-f-conf"
             label="Conference"
-            defaultValue=""
-            onValueChange={onConferenceChange}
+            value={conference}
+            onValueChange={setConference}
             allLabel="All conferences"
-            options={conferences.map((conference) => ({
+            options={openConferences.map((conference) => ({
               value: `${conference.sportSlug}/${conference.divisionSlug}/${conference.slug}`,
               label: conference.name,
             }))}

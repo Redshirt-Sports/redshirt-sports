@@ -9,7 +9,7 @@ import { notFound } from "next/navigation";
 import RankingsIndexRouteLoading from "@/app/college/[sport]/rankings/(index)/loading";
 import { RankingsIndex } from "@/features/rankings/components/rankings-index";
 import { sportRankingsHubMetaDescription } from "@/features/rankings/meta-descriptions";
-import { validateSport } from "@/features/rankings/vote-ballot";
+import { findSport } from "@/features/rankings/vote-ballot";
 import { draftAwareParamsPage } from "@/lib/draft-cache";
 import { getPageMetadata } from "@/lib/global-seo-settings";
 import { sportNavLabel } from "@/lib/sport-nav";
@@ -20,7 +20,7 @@ export async function generateMetadata({
   params: Promise<{ sport: string }>;
 }): Promise<Metadata> {
   const { sport: sportSlug } = await params;
-  const sport = validateSport(sportSlug);
+  const sport = findSport(sportSlug);
   if (!sport) {
     notFound();
   }
@@ -48,7 +48,7 @@ export async function generateMetadata({
   );
 }
 
-export default async function SportRankingsIndexPage({
+export default function SportRankingsIndexPage({
   params,
 }: {
   params: Promise<{ sport: string }>;

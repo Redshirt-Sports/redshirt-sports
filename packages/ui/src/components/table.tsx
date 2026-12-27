@@ -1,19 +1,41 @@
 "use client";
 
+import { ScrollRegion } from "@redshirt-sports/ui/components/scroll-region";
 import { cn } from "@redshirt-sports/ui/lib/utils";
 import type * as React from "react";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
-  return (
-    <div
+const CONTAINER =
+  "relative w-full max-w-full overflow-x-auto overflow-y-clip overscroll-x-contain";
+
+function Table({
+  className,
+  scrollLabel,
+  ...props
+}: React.ComponentProps<"table"> & {
+  /**
+   * Names the scrolling box and makes it a tab stop, so a keyboard can scroll
+   * it. Pass it when the table may hold nothing focusable.
+   */
+  scrollLabel?: string;
+}) {
+  const table = (
+    <table
+      data-slot="table"
+      className={cn("w-full caption-bottom text-sm", className)}
+      {...props}
+    />
+  );
+  return scrollLabel ? (
+    <ScrollRegion
       data-slot="table-container"
-      className="relative w-full max-w-full overflow-x-auto overflow-y-clip overscroll-x-contain"
+      className={CONTAINER}
+      aria-label={scrollLabel}
     >
-      <table
-        data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
-        {...props}
-      />
+      {table}
+    </ScrollRegion>
+  ) : (
+    <div data-slot="table-container" className={CONTAINER}>
+      {table}
     </div>
   );
 }
@@ -55,10 +77,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   return (
     <tr
       data-slot="table-row"
-      className={cn(
-        "hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors",
-        className,
-      )}
+      className={cn("hover:bg-muted/50 border-b transition-colors", className)}
       {...props}
     />
   );

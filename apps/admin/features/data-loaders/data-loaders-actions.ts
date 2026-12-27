@@ -15,8 +15,6 @@ import {
   conferencesTable,
   divisionSportsTable,
   divisionsTable,
-  type InsertConferenceSports,
-  type InsertDivisionSports,
   type InsertSeason,
   type InsertSeasonType,
   schoolConferenceAffiliationsTable,
@@ -413,10 +411,16 @@ export async function fetchAndLoadSchools() {
         (affiliation) => affiliation.subdivisionOverrideSanityId,
       ),
     );
+    const knownSports = new Set(
+      (await db.select({ id: sportsTable.id }).from(sportsTable)).map(
+        (sport) => sport.id,
+      ),
+    );
     const affiliationRows = schoolConferenceAffiliations.flatMap(
       (affiliation) => {
         const schoolId = schoolIdBySanityId.get(affiliation.schoolSanityId);
-        if (!schoolId) {
+        // Sanity can name a sport Postgres doesn't have yet; skip that row.
+        if (!schoolId || !knownSports.has(affiliation.sportId)) {
           return [];
         }
         return [
@@ -476,7 +480,10 @@ export async function fetchAndLoadConferences() {
     }
 
     const data = await sanity.fetch(conferencesQuery);
-    let conferenceSportMappings: Record<string, string>[] = [];
+    const conferenceSportMappings: Array<{
+      sportId: string;
+      conferenceName: string;
+    }> = [];
 
     const mappedConferences = [];
 
@@ -536,20 +543,24 @@ export async function fetchAndLoadConferences() {
       .values(mappedConferences)
       .returning();
 
-    conferenceSportMappings = conferenceSportMappings.map((mapping) => {
-      const conf = dbConferences.find(
-        (dbc) => dbc.name === mapping.conferenceName,
-      );
-      return {
-        sportId: mapping.sportId!,
-        conferenceId: conf?.id || "",
-      };
-    });
+    // Sanity can name a sport Postgres doesn't have yet; skip that pairing.
+    const knownSports = new Set(sports.map((sport) => sport.id));
+    const conferenceIdByName = new Map(
+      dbConferences.map((row) => [row.name, row.id]),
+    );
+    const conferenceSports = conferenceSportMappings.flatMap(
+      ({ sportId, conferenceName }) => {
+        const conferenceId = conferenceIdByName.get(conferenceName);
+        return conferenceId && knownSports.has(sportId)
+          ? [{ sportId, conferenceId }]
+          : [];
+      },
+    );
 
-    if (conferenceSportMappings.length) {
+    if (conferenceSports.length) {
       await db
         .insert(conferenceSportsTable)
-        .values(conferenceSportMappings as unknown as InsertConferenceSports)
+        .values(conferenceSports)
         .onConflictDoNothing();
     }
 
@@ -660,11 +671,13 @@ export async function fetchAndLoadSubdivisions() {
         .map((subdivision) => [subdivision.sanityId as string, subdivision.id]),
     );
 
+    const knownSports = new Set(sports.map((sport) => sport.id));
     const sportRows = divisionSportMappings.flatMap((mapping) => {
       const divisionId = subdivisionIdBySanityId.get(
         mapping.subdivisionSanityId,
       );
-      if (!divisionId) {
+      // Sanity can name a sport Postgres doesn't have yet; skip that pairing.
+      if (!divisionId || !knownSports.has(mapping.sportId)) {
         return [];
       }
       return [
@@ -678,7 +691,7 @@ export async function fetchAndLoadSubdivisions() {
     if (sportRows.length) {
       await db
         .insert(divisionSportsTable)
-        .values(sportRows as unknown as InsertDivisionSports)
+        .values(sportRows)
         .onConflictDoNothing();
     }
 

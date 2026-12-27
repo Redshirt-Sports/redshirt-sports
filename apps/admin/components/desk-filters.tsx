@@ -11,8 +11,8 @@ import {
 } from "@redshirt-sports/ui/components/select";
 import { whenSelected } from "@redshirt-sports/ui/lib/utils";
 import { IconLoader2, IconSearch, IconX } from "@tabler/icons-react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { debounce, parseAsString, useQueryStates } from "nuqs";
+import { useTransition } from "react";
 
 /** "Any" in a select: the param is dropped from the URL. */
 const ANY = "any";
@@ -38,49 +38,22 @@ export function DeskFilters({
   searchPlaceholder: string;
   selects: ReadonlyArray<DeskFilterSelect>;
 }) {
-  const router = useRouter();
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
   const [pending, startTransition] = useTransition();
-
-  const urlQuery = searchParams.get("q") ?? "";
-  const [query, setQuery] = useState(urlQuery);
-  // Take the URL's search back when it changes from outside (back, Clear).
-  const [lastUrlQuery, setLastUrlQuery] = useState(urlQuery);
-  if (lastUrlQuery !== urlQuery) {
-    setLastUrlQuery(urlQuery);
-    setQuery(urlQuery);
-  }
-
-  const navigate = (changes: Record<string, string | null>) => {
-    const params = new URLSearchParams(searchParams);
-    for (const [key, value] of Object.entries(changes)) {
-      if (value) params.set(key, value);
-      else params.delete(key);
-    }
-    params.delete("page");
-    const next = params.toString();
-    startTransition(() => {
-      router.replace(next ? `${pathname}?${next}` : pathname, {
-        scroll: false,
-      });
-    });
-  };
-
-  // Search after a pause in typing.
-  const navigateRef = useRef(navigate);
-  navigateRef.current = navigate;
-  useEffect(() => {
-    if (query.trim() === urlQuery.trim()) return;
-    const timer = setTimeout(
-      () => navigateRef.current({ q: query.trim() || null }),
-      300,
-    );
-    return () => clearTimeout(timer);
-  }, [query, urlQuery]);
+  // nuqs holds what was typed until it reaches the URL, so results loading
+  // never overwrite the box. `shallow: false` re-runs the server page.
+  const [values, setValues] = useQueryStates(
+    Object.fromEntries(
+      ["q", "page", ...selects.map((select) => select.param)].map((key) => [
+        key,
+        parseAsString,
+      ]),
+    ),
+    { shallow: false, startTransition },
+  );
+  const query = values.q ?? "";
 
   const active =
-    urlQuery !== "" || selects.some((select) => searchParams.has(select.param));
+    query !== "" || selects.some((select) => values[select.param] !== null);
 
   return (
     <search className="flex flex-wrap items-center gap-2">
@@ -94,21 +67,32 @@ export function DeskFilters({
           aria-label="Search"
           placeholder={searchPlaceholder}
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onChange={(event) => {
+            const next = event.target.value;
+            setValues(
+              { q: next || null, page: null },
+              // Emptying the box shows everyone again without the pause.
+              { limitUrlUpdates: next ? debounce(300) : undefined },
+            );
+          }}
           onKeyDown={(event) => {
-            if (event.key === "Enter") navigate({ q: query.trim() || null });
+            if (event.key === "Enter")
+              setValues({ q: query || null, page: null });
           }}
           className="ps-8"
         />
       </div>
       {selects.map((select) => {
-        const value = searchParams.get(select.param) ?? ANY;
+        const value = values[select.param] ?? ANY;
         return (
           <Select
             key={select.param}
             value={value}
             onValueChange={whenSelected((next: string) =>
-              navigate({ [select.param]: next === ANY ? null : next }),
+              setValues({
+                [select.param]: next === ANY ? null : next,
+                page: null,
+              }),
             )}
           >
             <SelectTrigger
@@ -132,17 +116,8 @@ export function DeskFilters({
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => {
-            setQuery("");
-            navigate(
-              Object.fromEntries(
-                ["q", ...selects.map((select) => select.param)].map((key) => [
-                  key,
-                  null,
-                ]),
-              ),
-            );
-          }}
+          // Every key to null, which also cancels a search still waiting.
+          onClick={() => setValues(null)}
         >
           <IconX aria-hidden="true" />
           Clear

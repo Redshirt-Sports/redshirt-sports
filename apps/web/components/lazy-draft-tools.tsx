@@ -19,8 +19,8 @@ import dynamic from "next/dynamic";
  */
 export const LazyVisualEditing = dynamic(
   () =>
-    import("next-sanity/visual-editing/client-component").then(
-      (module) => module.VisualEditing,
+    import("@/components/draft-visual-editing").then(
+      (module) => module.DraftVisualEditing,
     ),
   { ssr: false },
 );

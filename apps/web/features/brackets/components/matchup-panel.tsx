@@ -8,6 +8,7 @@ import {
   headToHead,
   type TeamResult,
 } from "@redshirt-sports/db/playoff-bracket";
+import { weekTitle } from "@redshirt-sports/db/utils/week-mapping";
 import { Badge } from "@redshirt-sports/ui/components/badge";
 import { Separator } from "@redshirt-sports/ui/components/separator";
 import { cn } from "@redshirt-sports/ui/lib/utils";
@@ -284,9 +285,9 @@ function comparisonRows(
 }
 
 function resultLine(result: TeamResult) {
-  const where =
-    result.site === "home" ? "vs." : result.site === "away" ? "at" : "vs.";
-  return `${where} ${result.opponentName}`;
+  if (result.site === "away") return `at ${result.opponentName}`;
+  const line = `vs. ${result.opponentName}`;
+  return result.site === "neutral" ? `${line} (neutral site)` : line;
 }
 
 function ResultList({ results }: { results: TeamResult[] }) {
@@ -306,9 +307,14 @@ function ResultList({ results }: { results: TeamResult[] }) {
           >
             {result.won ? "W" : "L"}
           </Badge>
-          <span className="w-12 shrink-0">
+          <span className="min-w-12 shrink-0">
             {result.teamScore}-{result.opponentScore}
-            {result.overtime ? "*" : ""}
+            {result.overtime ? (
+              <>
+                <span aria-hidden> OT</span>
+                <span className="sr-only"> in overtime</span>
+              </>
+            ) : null}
           </span>
           <span className="min-w-0 flex-1 truncate">{resultLine(result)}</span>
           <span className="text-muted-foreground text-xs">
@@ -518,7 +524,7 @@ export function MatchupPanel({
                 >
                   Redshirt Top 25
                 </Link>{" "}
-                after Week {asOf.pollWeek}.{" "}
+                after {weekTitle(asOf.pollWeek)}.{" "}
               </>
             ) : null}
             {asOf.ratingsWeek !== null ? (
@@ -529,7 +535,7 @@ export function MatchupPanel({
                 >
                   Computer ratings
                 </Link>{" "}
-                through Week {asOf.ratingsWeek}
+                through {weekTitle(asOf.ratingsWeek)}
                 {asOf.ratingsPoolSize
                   ? `, ranked among ${asOf.ratingsPoolSize} teams`
                   : ""}

@@ -57,7 +57,7 @@ function SocialLinks({ data }: SocialLinksProps) {
 
   const socialLinks = [
     { url: facebook, Icon: Facebook, label: "Follow us on Facebook" },
-    { url: twitter, Icon: Twitter, label: "Follow us on Twitter" },
+    { url: twitter, Icon: Twitter, label: "Follow us on X" },
     {
       url: youtube,
       Icon: YouTubeIcon,
@@ -92,9 +92,11 @@ function SocialLinks({ data }: SocialLinksProps) {
             target="_blank"
             prefetch={false}
             rel="noopener noreferrer"
-            aria-label={label}
           >
-            <Icon className="fill-muted-foreground hover:fill-primary size-6" />
+            <Icon
+              aria-hidden
+              className="fill-muted-foreground hover:fill-primary size-6"
+            />
             <span className="sr-only">{label}</span>
           </Link>
         </li>

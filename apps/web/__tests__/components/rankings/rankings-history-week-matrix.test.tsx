@@ -122,7 +122,7 @@ describe("RankingsHistoryWeekMatrix", () => {
     );
 
     expect(
-      screen.getByRole("columnheader", { name: "Pre" }),
+      screen.getByRole("columnheader", { name: "Preseason" }),
     ).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "BAMA" })).toHaveAttribute(
       "href",
@@ -135,7 +135,7 @@ describe("RankingsHistoryWeekMatrix", () => {
     expect(scroller).toHaveClass("overflow-y-clip", "overflow-x-auto");
     expect(scroller).not.toHaveClass("overflow-auto");
     expect(
-      screen.getByRole("link", { name: "BAMA" }).closest("td"),
+      screen.getByRole("link", { name: "BAMA" }).closest("th"),
     ).toHaveClass("border-r-0", "sm:border-r");
 
     await user.type(screen.getByLabelText("Find a team"), "georgia");

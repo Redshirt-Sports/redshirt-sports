@@ -6,6 +6,9 @@ export const SPORT_SLUG_MAP: Record<string, SportParam> = {
   "womens-basketball": "womens-basketball",
 };
 
+// A Map, so a segment like "constructor" isn't taken for a sport.
+const SPORT_SLUGS = new Map(Object.entries(SPORT_SLUG_MAP));
+
 export const VALID_DIVISIONS = [
   "fbs",
   "fcs",
@@ -75,8 +78,13 @@ export function validateBallotEntries(
   return null;
 }
 
+/** The sport a URL segment names, or null when we don't cover it. */
+export function findSport(sport: string): SportParam | null {
+  return SPORT_SLUGS.get(sport) ?? null;
+}
+
 export function validateSport(sport: string): SportParam {
-  const validSport = SPORT_SLUG_MAP[sport];
+  const validSport = findSport(sport);
   if (!validSport) {
     throw new Error(
       `Invalid sport: ${sport}. Must be one of: ${Object.keys(SPORT_SLUG_MAP).join(", ")}`,

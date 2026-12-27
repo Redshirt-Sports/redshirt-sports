@@ -3,24 +3,9 @@
 import { Button } from "@redshirt-sports/ui/components/button";
 import { Share2 } from "lucide-react";
 
-export function RankingsShareButton({ title }: { title: string }) {
-  async function handleShare() {
-    const url = window.location.href;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title, url });
-        return;
-      } catch {
-        // User dismissed or share failed — fall through to copy.
-      }
-    }
-    try {
-      await navigator.clipboard.writeText(url);
-    } catch {
-      // Clipboard unavailable.
-    }
-  }
+import { shareLink } from "@/lib/share-link";
 
+export function RankingsShareButton({ title }: { title: string }) {
   return (
     <Button
       type="button"
@@ -28,7 +13,7 @@ export function RankingsShareButton({ title }: { title: string }) {
       size="icon"
       className="size-9"
       aria-label="Share"
-      onClick={() => void handleShare()}
+      onClick={() => void shareLink({ title, url: window.location.href })}
     >
       <Share2 className="size-4" aria-hidden />
     </Button>

@@ -169,9 +169,13 @@ export function BallotsByVoterPanel({
       const match = cards.find((c) => c.slug === voterFromUrl);
       if (match) {
         requestAnimationFrame(() => {
-          document
-            .getElementById(match.slug)
-            ?.scrollIntoView({ behavior: "smooth", block: "start" });
+          document.getElementById(match.slug)?.scrollIntoView({
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)")
+              .matches
+              ? "auto"
+              : "smooth",
+            block: "start",
+          });
         });
       }
     }
@@ -271,9 +275,13 @@ export function BallotsByVoterPanel({
             <SelectItem value="name">Name A–Z</SelectItem>
           </SelectContent>
         </Select>
-        <span className="ml-auto hidden text-sm text-muted-foreground sm:block">
-          Showing {(safePage - 1) * PAGE_SIZE + 1}–
-          {Math.min(safePage * PAGE_SIZE, filtered.length)} of {filtered.length}
+        <span
+          role="status"
+          className="text-sm text-muted-foreground sm:ml-auto"
+        >
+          {filtered.length === 0
+            ? "No voters match."
+            : `Showing ${(safePage - 1) * PAGE_SIZE + 1}–${Math.min(safePage * PAGE_SIZE, filtered.length)} of ${filtered.length}`}
         </span>
       </div>
 
