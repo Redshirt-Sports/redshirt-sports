@@ -18,6 +18,7 @@ import {
   clerkFrontendApi,
   contentSecurityPolicy,
 } from "@/lib/content-security-policy";
+import { staticIconCacheHeaders } from "@/lib/static-icon-cache-headers";
 
 const client = createClient({
   dataset,
@@ -125,6 +126,9 @@ let nextConfig: NextConfig = {
         ],
       });
     }
+
+    // After security headers so Cache-Control wins on icon paths.
+    headers.push(...staticIconCacheHeaders());
 
     return headers;
   },

@@ -17,5 +17,7 @@ export default defineConfig({
     globals: true,
     environment: "happy-dom",
     setupFiles: ["./vitest.setup.ts"],
+    // Lets a test stand in for the next/navigation that nuqs imports.
+    server: { deps: { inline: ["nuqs"] } },
   },
 });
