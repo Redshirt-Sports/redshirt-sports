@@ -12,7 +12,6 @@ import {
   jsonb,
   pgTable,
   primaryKey,
-  serial,
   smallint,
   text,
   timestamp,
@@ -72,60 +71,6 @@ export const sportsTable = pgTable("sports", {
     .default(sql`CURRENT_TIMESTAMP`)
     .$onUpdate(() => new Date()),
 });
-
-export const voterBallots = pgTable(
-  "voter_ballot",
-  {
-    id: serial("id").primaryKey(),
-    userId: varchar("userId", { length: 256 }).notNull(),
-    division: varchar("division", { length: 10 }).notNull(),
-    week: integer("week").notNull(),
-    year: integer("year")
-      .default(sql`EXTRACT(year FROM CURRENT_DATE)`)
-      .notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .default(sql`CURRENT_TIMESTAMP`)
-      .notNull(),
-    teamId: varchar("team_id", { length: 256 }).notNull(),
-    rank: integer("rank").notNull(),
-    points: integer("points").notNull(),
-    sportId: varchar("sport_id", { length: 256 }).references(
-      () => sportsTable.id,
-    ),
-  },
-  (table) => [
-    unique().on(
-      table.userId,
-      table.division,
-      table.week,
-      table.year,
-      table.sportId,
-      table.teamId,
-    ),
-    index().on(table.sportId),
-  ],
-);
-
-export const weeklyFinalRankings = pgTable(
-  "weekly_final_rankings",
-  {
-    id: serial("id").primaryKey(),
-    division: varchar("division", { length: 10 }).notNull(),
-    sportId: varchar("sport_id", { length: 256 }).references(
-      () => sportsTable.id,
-    ),
-    week: integer("week").notNull(),
-    year: integer("year").notNull(),
-    rankings: jsonb("rankings").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).default(
-      sql`CURRENT_TIMESTAMP`,
-    ),
-  },
-  (table) => [
-    unique().on(table.division, table.year, table.week),
-    index().on(table.sportId),
-  ],
-);
 
 export const usersTable = pgTable(
   "users_table",
@@ -358,25 +303,6 @@ export const divisionSportsTable = pgTable(
   ],
 );
 
-export const weeklyRankings = pgTable(
-  "weekly_team_rankings",
-  {
-    ...defaultColumns,
-    schoolId: text("school_id").notNull(),
-    divisionSportId: text("division_sport_id"),
-    weekId: text("week_id").notNull(),
-    ranking: integer(),
-    points: integer(),
-    firstPlaceVotes: integer("first_place_votes"),
-    isTie: boolean("is_tie"),
-  },
-  (table) => [
-    unique().on(table.divisionSportId, table.schoolId, table.weekId),
-    index("weekly_team_rankings_school_id_index").on(table.schoolId),
-    index("weekly_team_rankings_week_id_index").on(table.weekId),
-  ],
-);
-
 /** First-class poll (Sport + Browse Scope operational product). */
 export const pollsTable = pgTable(
   "polls",
@@ -541,27 +467,8 @@ export const sportsTableRelations = relations(sportsTable, ({ many }) => ({
   conferenceSports: many(conferenceSportsTable),
   schoolConferenceAffiliations: many(schoolConferenceAffiliationsTable),
   divisionSports: many(divisionSportsTable),
-  voterBallots: many(voterBallots),
-  weeklyFinalRankings: many(weeklyFinalRankings),
   polls: many(pollsTable),
 }));
-
-export const voterBallotsRelations = relations(voterBallots, ({ one }) => ({
-  sport: one(sportsTable, {
-    fields: [voterBallots.sportId],
-    references: [sportsTable.id],
-  }),
-}));
-
-export const weeklyFinalRankingsRelations = relations(
-  weeklyFinalRankings,
-  ({ one }) => ({
-    sport: one(sportsTable, {
-      fields: [weeklyFinalRankings.sportId],
-      references: [sportsTable.id],
-    }),
-  }),
-);
 
 export const seasonsTableRelations = relations(
   seasonsTable,
@@ -592,7 +499,6 @@ export const weeksTableRelations = relations(weeksTable, ({ one, many }) => ({
   }),
   ballots: many(ballotsTable),
   pollRankings: many(pollRankingsTable),
-  weeklyRankings: many(weeklyRankings),
 }));
 
 export const schoolsTableRelations = relations(schoolsTable, ({ many }) => ({
@@ -659,25 +565,9 @@ export const subdivisionSportsTableRelations = relations(
       fields: [divisionSportsTable.divisionId],
       references: [divisionsTable.id],
     }),
-    weeklyRankings: many(weeklyRankings),
     polls: many(pollsTable),
   }),
 );
-
-export const weeklyRankingsRelations = relations(weeklyRankings, ({ one }) => ({
-  school: one(schoolsTable, {
-    fields: [weeklyRankings.schoolId],
-    references: [schoolsTable.id],
-  }),
-  divisionSport: one(divisionSportsTable, {
-    fields: [weeklyRankings.divisionSportId],
-    references: [divisionSportsTable.id],
-  }),
-  week: one(weeksTable, {
-    fields: [weeklyRankings.weekId],
-    references: [weeksTable.id],
-  }),
-}));
 
 export const pollsTableRelations = relations(pollsTable, ({ one, many }) => ({
   sport: one(sportsTable, {
@@ -1110,7 +1000,6 @@ export type InsertSchoolConferenceAffiliations =
 export type InsertConferenceSports = typeof conferenceSportsTable.$inferInsert;
 export type InsertDivisionSports = typeof divisionSportsTable.$inferInsert;
 export type SelectSchool = typeof schoolsTable.$inferSelect;
-export type SelectWeeklyRankings = typeof weeklyRankings.$inferSelect;
 export type SelectPoll = typeof pollsTable.$inferSelect;
 export type SelectBallot = typeof ballotsTable.$inferSelect;
 export type SelectPollRanking = typeof pollRankingsTable.$inferSelect;
