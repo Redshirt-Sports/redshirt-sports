@@ -3,6 +3,7 @@
 import { AuthProvider } from "@redshirt-sports/auth/provider";
 import { Toaster } from "@redshirt-sports/ui/components/toast";
 import { ThemeProvider } from "next-themes";
+import { NuqsAdapter } from "nuqs/adapters/next/app";
 import type { ComponentProps, ReactNode } from "react";
 
 type ThemesProviderProps = ComponentProps<typeof ThemeProvider> & {
@@ -23,7 +24,7 @@ export function Providers({ children }: { children: ReactNode }) {
       enableColorScheme
     >
       <AuthProvider>
-        {children}
+        <NuqsAdapter>{children}</NuqsAdapter>
         <Toaster />
       </AuthProvider>
     </ThemesProvider>
