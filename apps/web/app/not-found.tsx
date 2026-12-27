@@ -12,7 +12,9 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-[calc(100vh-400px)] flex-col items-center justify-center p-4">
+    // A screen tall, like the article shell a missing slug streams from, so
+    // the footer stays put when this replaces it.
+    <div className="flex min-h-dvh flex-col items-center justify-center p-4">
       {/* A fixed width and left edge, so the text stays put when the web font
           replaces the fallback; centered text would move. */}
       <div className="flex w-64 flex-col items-start gap-4">
