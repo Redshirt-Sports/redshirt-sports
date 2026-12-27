@@ -146,7 +146,7 @@ describe("ratings data", () => {
     ).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
-  it("loads every team's explanation for the team sheets page, skipping any missing", async () => {
+  it("loads every team's explanation for the JSON download, skipping any missing", async () => {
     const [first, ...rest] = model.rows;
     db.listPublishedRunExplanations.mockResolvedValue(
       new Map(rest.map((row) => [row.schoolId, row.explanation])),

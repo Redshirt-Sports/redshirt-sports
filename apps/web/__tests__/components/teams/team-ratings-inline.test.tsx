@@ -65,8 +65,8 @@ function history(
 }
 
 describe("TeamRatingsInline", () => {
-  it("shows the latest ranks, a two-line trend, and links to the sheet", async () => {
-    render(<TeamRatingsInline ratings={history()} teamSlug="montana" />);
+  it("shows the latest ranks, a two-line trend, and links to all ratings", async () => {
+    render(<TeamRatingsInline ratings={history()} />);
     // The chart loads in its own chunk after the stats render; the import can
     // take over a second when the whole suite runs.
     await screen.findAllByTestId("line", undefined, { timeout: 5000 });
@@ -82,32 +82,24 @@ describe("TeamRatingsInline", () => {
     ).toEqual(["sorRank", "powerRank"]);
     expect(screen.getByTestId("x-tick")).toHaveTextContent("W3");
     expect(screen.getByTestId("tooltip")).toHaveTextContent("SOR rank #4");
-    expect(screen.getByText("Team sheet")).toHaveAttribute(
-      "href",
-      "/college/football/ratings/fcs/2026/2/team-sheets#montana",
-    );
     expect(screen.getByText("All ratings")).toHaveAttribute(
       "href",
       "/college/football/ratings/fcs",
     );
   });
 
-  it("skips the chart for one week, unranked stats, and the sheet link without a slug", () => {
+  it("skips the chart for one week and dashes unranked stats", () => {
     render(
       <TeamRatingsInline
         ratings={history([{ ...week, sorRank: null, sosRank: null }])}
-        teamSlug={null}
       />,
     );
     expect(screen.queryByTestId("chart")).not.toBeInTheDocument();
     expect(screen.getAllByText("—")).toHaveLength(2);
-    expect(screen.queryByText("Team sheet")).not.toBeInTheDocument();
   });
 
   it("renders nothing without a published week", () => {
-    const { container } = render(
-      <TeamRatingsInline ratings={history([])} teamSlug="montana" />,
-    );
+    const { container } = render(<TeamRatingsInline ratings={history([])} />);
     expect(container).toBeEmptyDOMElement();
   });
 });
