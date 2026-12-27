@@ -1,3 +1,4 @@
+import { weekTitle } from "@redshirt-sports/db/utils/week-mapping";
 import { Badge } from "@redshirt-sports/ui/components/badge";
 import { Card } from "@redshirt-sports/ui/components/card";
 import { ChevronRight } from "lucide-react";
@@ -31,7 +32,7 @@ export function RankingsIndexPollCard({ card }: { card: RankingsIndexCard }) {
             </Link>
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Week {poll.week} · {poll.year}
+            {weekTitle(poll.week)} · {poll.year}
           </p>
         </div>
         <Badge className="border-up/30 bg-up/15 text-up">Live</Badge>
@@ -72,7 +73,7 @@ export function RankingsIndexPollCard({ card }: { card: RankingsIndexCard }) {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm">
         <Link
           href={poll.weekHref}
-          prefetch={true}
+          prefetch={false}
           transitionTypes={[...NAV_FORWARD_TRANSITION]}
           className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
         >

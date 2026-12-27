@@ -4,6 +4,7 @@ const { mockPublic, mockRecruiting, mockPlayers } = vi.hoisted(() => ({
   mockPlayers: vi.fn(),
 }));
 
+vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 vi.mock("@/lib/get-base-url", () => ({
   getBaseUrl: () => "https://redshirtsports.com/",
 }));

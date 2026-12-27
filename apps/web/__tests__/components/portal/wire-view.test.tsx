@@ -486,10 +486,15 @@ describe("WireView", () => {
     await pick(user, "Sort", "Name");
     await waitFor(() =>
       expect(
-        screen.getByText("Couldn't load these players. Try again."),
+        screen.getByText("Couldn't load these players."),
       ).toBeInTheDocument(),
     );
     expect(rows()).toHaveLength(50);
+
+    // The same view, asked for again.
+    vi.mocked(fetch).mockClear();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalled());
   });
 
   it("keeps the list up when more won't load", async () => {
@@ -499,7 +504,9 @@ describe("WireView", () => {
     await user.click(screen.getByRole("button", { name: "Load more" }));
     await waitFor(() =>
       expect(
-        screen.getByText("Couldn't load more players. Try again."),
+        screen.getByText(
+          "Couldn't load more players. Press Load more to try again.",
+        ),
       ).toBeInTheDocument(),
     );
     expect(rows()).toHaveLength(50);

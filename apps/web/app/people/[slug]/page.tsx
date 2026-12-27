@@ -6,6 +6,7 @@ import { authorBySlug } from "@redshirt-sports/sanity/queries";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
+import PersonRouteLoading from "@/app/people/[slug]/loading";
 import { PersonProfile } from "@/features/people/components/person-profile";
 import { draftAwareParamsPage } from "@/lib/draft-cache";
 import { getPageMetadata } from "@/lib/global-seo-settings";
@@ -74,14 +75,18 @@ export default function Page({
   params: Promise<{ slug: string }>;
   searchParams: Promise<{ page?: string | string[] }>;
 }) {
-  return draftAwareParamsPage(params, null, async ({ slug }, options) => {
-    const { page } = await searchParams;
-    const pageIndex = validatePageIndex(page);
+  return draftAwareParamsPage(
+    params,
+    <PersonRouteLoading />,
+    async ({ slug }, options) => {
+      const { page } = await searchParams;
+      const pageIndex = validatePageIndex(page);
 
-    if (page && typeof page === "string" && pageIndex === 1) {
-      redirect(personHref(slug));
-    }
+      if (page && typeof page === "string" && pageIndex === 1) {
+        redirect(personHref(slug));
+      }
 
-    return <PersonProfile slug={slug} pageIndex={pageIndex} {...options} />;
-  });
+      return <PersonProfile slug={slug} pageIndex={pageIndex} {...options} />;
+    },
+  );
 }

@@ -136,7 +136,7 @@ export async function generateMetadata({
   );
 }
 
-export default async function SchoolTeamPage({
+export default function SchoolTeamPage({
   params,
 }: {
   params: Promise<{ slug: string }>;

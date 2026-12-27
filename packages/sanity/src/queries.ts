@@ -1,4 +1,4 @@
-import { defineQuery, groq } from "next-sanity";
+import { defineQuery } from "next-sanity";
 
 export const querySettingsData = defineQuery(/* groq */ `
   *[_type == "settings" && _id == "settings"][0]{
@@ -202,9 +202,10 @@ const authorListImageFragment = /* groq */ `
 
 const postAuthorFragment = /* groq */ `
   authors[]->{
-    ...,
+    _id,
+    name,
     "slug": slug.current,
-    ${imageFragment}
+    archived
   }
 `;
 
@@ -219,10 +220,10 @@ const homePostCardFragment = /* groq */ `
   "divisionLabel": coalesce(
     sportSubgrouping->shortName,
     sportSubgrouping->name,
-    coalesce(classification, division)->shortName,
-    coalesce(classification, division)->name
+    classification->shortName,
+    classification->name
   ),
-  "divisionSlug": coalesce(classification, division)->slug.current,
+  "divisionSlug": classification->slug.current,
   "subgroupingSlug": sportSubgrouping->slug.current,
   "tagNames": tags[]->name,
   "sportTitle": sport->title,
@@ -240,11 +241,9 @@ const postSportFragment = /* groq */ `
 /**
  * A post's level of play. The Sanity type is `classification`; the key stays
  * `division` because that is what the site's routes and components call it.
- * Projections read `coalesce(classification, division)` so posts editorial-01
- * hasn't moved yet keep their level; drop the fallback after editorial-10.
  */
 const divisionFragment = /* groq */ `
-  "division": coalesce(classification, division)->{
+  "division": classification->{
     _id,
     "name": coalesce(shortName, name),
     "fullName": name,
@@ -376,7 +375,7 @@ export const queryArticleLists = defineQuery(/* groq */ `
       ${postImageFragment},
       "slug": slug.current,
       "tagNames": tags[]->name,
-      "division": coalesce(classification, division)->{ "name": coalesce(shortName, name) },
+      "division": classification->{ "name": coalesce(shortName, name) },
       sportSubgrouping->{ shortName, name },
       ${postAuthorFragment}
     },
@@ -395,7 +394,7 @@ export const queryArticleLists = defineQuery(/* groq */ `
       ${postImageFragment},
       "slug": slug.current,
       "tagNames": tags[]->name,
-      "division": coalesce(classification, division)->{ "name": coalesce(shortName, name) },
+      "division": classification->{ "name": coalesce(shortName, name) },
       sportSubgrouping->{ shortName, name }
     },
     "moreFromAuthor": *[
@@ -416,6 +415,16 @@ export const queryArticleLists = defineQuery(/* groq */ `
 /** Whether a published post has this slug; the proxy's 404 check. */
 export const queryPostSlugExists = defineQuery(/* groq */ `
   defined(*[_type == "post" && slug.current == $slug][0]._id)
+`);
+
+/** Whether a team, person or legal page has this slug; the proxy's 404 check. */
+export const queryDocumentSlugExists = defineQuery(/* groq */ `
+  defined(*[_type == $type && slug.current == $slug && archived != true][0]._id)
+`);
+
+/** Whether an author's archive reaches past `$from`; the proxy's 404 check. */
+export const queryAuthorPageExists = defineQuery(/* groq */ `
+  count(*[_type == "post" && defined(publishedAt) && *[_type == "author" && slug.current == $slug && archived == false][0]._id in authors[]._ref]) > $from
 `);
 
 export const queryPostPaths = defineQuery(/* groq */ `
@@ -457,14 +466,13 @@ const teamDirectorySchoolProjection = /* groq */ `
   ${schoolImageFragment}
 `;
 
-export const queryTeamDirectorySchools = defineQuery(/* groq */ `
-  *[
-    _type == "school" &&
-    defined(slug.current) &&
-    count(*[${publishedPostsTaggingSchoolFromParentFilter}]) > 0
-  ] | order(coalesce(shortName, name) asc) {
-    ${teamDirectorySchoolProjection}
-  }
+/**
+ * Every school a published post tags. Read first, then passed as `$ids`:
+ * counting posts per school in one query took five times as long (1.5 s at
+ * 1,100 schools and articles).
+ */
+export const queryTaggedSchoolIds = defineQuery(/* groq */ `
+  array::unique(*[_type == "post" && defined(publishedAt)].teams[]._ref)
 `);
 
 export const queryTeamDirectorySchoolsByIds = defineQuery(/* groq */ `
@@ -486,13 +494,9 @@ export const queryTeamDirectorySchoolsByIds = defineQuery(/* groq */ `
 const sportIdBySlug = /* groq */ `*[_type == "sport" && slug.current == $sport][0]._id`;
 /**
  * The division (`d2`) or subdivision (`fcs`) named by `$division`.
- *
- * Transitional: `division` documents and fields are read too, so archives
- * are right before and after the editorial-01 migration moves them to
- * `classification`. Remove the `division` parts after editorial-10.
  */
-const segmentIdsBySlug = /* groq */ `*[_type in ["sportSubgrouping", "classification", "division"] && slug.current == $division]._id`;
-const postInSegment = /* groq */ `(sportSubgrouping._ref in ${segmentIdsBySlug} || classification._ref in ${segmentIdsBySlug} || division._ref in ${segmentIdsBySlug})`;
+const segmentIdsBySlug = /* groq */ `*[_type in ["sportSubgrouping", "classification"] && slug.current == $division]._id`;
+const postInSegment = /* groq */ `(sportSubgrouping._ref in ${segmentIdsBySlug} || classification._ref in ${segmentIdsBySlug})`;
 /** The archive's "Type" filter: the article's format (`storyType`), e.g. "analysis". */
 const storyTypeFilter = /* groq */ `($storyType == "" || storyType == $storyType)`;
 /**
@@ -505,7 +509,7 @@ const archiveConferenceIds = /* groq */ `*[
   slug.current == $conference &&
   (
     count(sportSubdivisionAffiliations[sport._ref == ${sportIdBySlug} && subgrouping._ref in ${segmentIdsBySlug}]) > 0 ||
-    ($division != "d1" && (primaryClassification._ref in ${segmentIdsBySlug} || division._ref in ${segmentIdsBySlug}))
+    ($division != "d1" && primaryClassification._ref in ${segmentIdsBySlug})
   )
 ]._id`;
 
@@ -515,6 +519,16 @@ const archiveConferenceIds = /* groq */ `*[
  * repeat or drop between pages. Deep pages cost more to sort and skip (about
  * 219 ms at page 40), but each is rendered once and then served from cache.
  */
+
+/**
+ * Whether a news archive's sport, division and conference exist; the proxy's
+ * 404 check. Pass "" for a level the URL doesn't have.
+ */
+export const queryNewsArchiveExists = defineQuery(/* groq */ `
+  defined(${sportIdBySlug}) &&
+  ($division == "" || count(${segmentIdsBySlug}) > 0) &&
+  ($conference == "" || count(${archiveConferenceIds}) > 0)
+`);
 
 const sportsNewsFilter = /* groq */ `
   _type == "post" &&
@@ -939,14 +953,18 @@ export const authorBySlug = defineQuery(/* groq */ `
 export const postsByAuthor = defineQuery(/* groq */ `
   *[_type == "author" && slug.current == $slug && archived == false][0]{
     "authorId": _id,
-    "posts": *[_type == "post" && references(^._id)] | order(publishedAt desc)[$from...$to]{
-      ...,
+    "posts": *[_type == "post" && defined(publishedAt) && ^._id in authors[]._ref] | order(publishedAt desc)[$from...$to]{
+      _id,
+      title,
       "slug": slug.current,
-      "division": coalesce(classification, division)->{ "name": coalesce(shortName, name) },
-      ${postImageFragment},
-      ${postAuthorFragment},
+      publishedAt,
+      storyType,
+      "division": classification->{ "name": coalesce(shortName, name) },
+      sportSubgrouping->{ shortName, name },
+      "tags": tags[]->{ name },
+      ${postImageFragment}
     },
-    "totalPosts": count(*[_type == "post" && references(^._id)])
+    "totalPosts": count(*[_type == "post" && defined(publishedAt) && ^._id in authors[]._ref])
   }
 `);
 
@@ -1108,9 +1126,7 @@ export const globalNavigationQuery = defineQuery(/* groq */ `
         "conferences": *[
           _type == "conference" &&
           _id in ^.^.conferenceIds &&
-          // Transitional: also match the retired division field until
-          // editorial-01 has run (see segmentIdsBySlug).
-          (primaryClassification._ref == ^._id || division->slug.current == ^.slug.current)
+          primaryClassification._ref == ^._id
         ] | order(name asc) { _id, name, shortName, "slug": slug.current }
       }
     )[count(conferences) > 0]
@@ -1127,7 +1143,7 @@ const rssFeedItemFragment = /* groq */ `
   ${richTextFragment},
   "authors": authors[]->name,
   "sport": sport->title,
-  "division": coalesce(classification, division)->name,
+  "division": classification->name,
   "sportSubgrouping": coalesce(sportSubgrouping->shortName, sportSubgrouping->name),
   "conferences": conferences[]->{ name, shortName },
   "tags": tags[]->name,
@@ -1244,7 +1260,7 @@ export const schoolsQuery = defineQuery(/* groq */ `
  * in the admin app (which copies name and logo into that season).
  */
 export const activeBowlGamesQuery = defineQuery(/* groq */ `
-  *[_type == "bowl" && sport->slug.current == $sport && retired != true]
+  *[_type == "bowl" && sport._ref == ${sportIdBySlug} && retired != true]
     | order(name asc){
     _id,
     name,
@@ -1300,7 +1316,7 @@ export const subdivisionsQuery = defineQuery(/* groq */ `
 
 `;
 
-export const schoolsByIdsQuery = groq`
+export const schoolsByIdsQuery = defineQuery(/* groq */ `
 *[_type == "school" && _id in $ids]{
   _id,
   name,
@@ -1308,7 +1324,7 @@ export const schoolsByIdsQuery = groq`
   abbreviation,
   ${schoolImageFragment},
 }
-`;
+`);
 
 /**
  * Header typeahead: the same matching and scoring as `searchQuery`. Takes 20
@@ -1324,16 +1340,17 @@ export const postsSearchQuery = defineQuery(/* groq */ `
   "sportTitle": sport->title
 }`);
 
-export const schoolsForVotesQuery = groq`*[_type == "school" && _id in $schoolIds]{
+export const schoolsForVotesQuery =
+  defineQuery(/* groq */ `*[_type == "school" && _id in $schoolIds]{
     _id,
     name,
     shortName,
     abbreviation,
     nickname,
     ${schoolImageFragment}
-  }`;
+  }`);
 
-export const postsForSitemapQuery = groq`
+export const postsForSitemapQuery = defineQuery(/* groq */ `
   *[_type == "post" && defined(publishedAt) && defined(slug.current)] | order(publishedAt asc, _id asc)[$start...$end]{
     _id,
     "slug": slug.current,
@@ -1342,16 +1359,16 @@ export const postsForSitemapQuery = groq`
     // _updatedAt, and Google stops trusting lastmod that moves without cause.
     "lastModified": coalesce(modifiedAt, publishedAt)
   }
-`;
+`);
 
-export const countOfPostsQuery = groq`
+export const countOfPostsQuery = defineQuery(/* groq */ `
   count(*[_type == "post" && defined(slug.current) && defined(publishedAt)])
-  `;
+  `);
 
-export const queryForCollegeSitemap = groq`
+export const queryForCollegeSitemap = defineQuery(/* groq */ `
 *[_type == "post" && defined(sport._ref) && defined(publishedAt)] | order(publishedAt desc){
   "sport": sport->slug.current,
-  "division": coalesce(classification, division)->slug.current,
+  "division": classification->slug.current,
   "sportSubgrouping": sportSubgrouping->slug.current,
   "conferences": conferences[]->{
       "slug": slug.current,
@@ -1362,7 +1379,7 @@ export const queryForCollegeSitemap = groq`
       }
     },
   _updatedAt
-}`;
+}`);
 
 export const queryDivisionOrSubgroupingDisplayName = defineQuery(
   /* groq */
@@ -1444,13 +1461,13 @@ export const postsBySchoolQuery = defineQuery(/* groq */ `
   }
 `);
 
-export const schoolSlugsForSitemapQuery = groq`
+export const schoolSlugsForSitemapQuery = defineQuery(/* groq */ `
   *[_type == "school" && defined(slug.current) && count(*[${publishedPostsTaggingSchoolFromParentFilter}]) >= $minPosts]{
     "slug": slug.current,
     // A team hub changes when a story about the school is published.
     "lastModified": coalesce(*[${publishedPostsTaggingSchoolFromParentFilter}] | order(publishedAt desc)[0].publishedAt, _updatedAt)
   }
-`;
+`);
 
 /** Resolve team hub slugs for schools that appear in rankings (by Sanity _id). */
 export const schoolSlugsByIdsQuery = defineQuery(/* groq */ `

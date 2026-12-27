@@ -1,6 +1,6 @@
 {
-  "id": "062407c1-0676-4c71-af98-35415b66c363",
-  "prevId": "c7fbf358-3c9f-430b-a1a5-7b41c9c842d3",
+  "id": "c7fbf358-3c9f-430b-a1a5-7b41c9c842d3",
+  "prevId": "e2341307-ea40-4f13-95f0-d2e976e717e0",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -669,7 +669,16 @@
         }
       },
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "ballot_entries_rank_check": {
+          "name": "ballot_entries_rank_check",
+          "value": "\"ballot_entries\".\"rank\" between 1 and 25"
+        },
+        "ballot_entries_points_check": {
+          "name": "ballot_entries_points_check",
+          "value": "\"ballot_entries\".\"points\" = 26 - \"ballot_entries\".\"rank\""
+        }
+      },
       "isRLSEnabled": false
     },
     "public.ballots": {
@@ -2195,7 +2204,34 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "conference_sports_conference_id_conferences_id_fk": {
+          "name": "conference_sports_conference_id_conferences_id_fk",
+          "tableFrom": "conference_sports",
+          "tableTo": "conferences",
+          "columnsFrom": [
+            "conference_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "conference_sports_sport_id_sports_id_fk": {
+          "name": "conference_sports_sport_id_sports_id_fk",
+          "tableFrom": "conference_sports",
+          "tableTo": "sports",
+          "columnsFrom": [
+            "sport_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "conference_sports_conference_id_sport_id_unique": {
@@ -2295,7 +2331,21 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "conferences_division_id_divisions_id_fk": {
+          "name": "conferences_division_id_divisions_id_fk",
+          "tableFrom": "conferences",
+          "tableTo": "divisions",
+          "columnsFrom": [
+            "division_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "conferences_sanity_id_unique": {
@@ -2364,7 +2414,34 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "division_sports_sport_id_sports_id_fk": {
+          "name": "division_sports_sport_id_sports_id_fk",
+          "tableFrom": "division_sports",
+          "tableTo": "sports",
+          "columnsFrom": [
+            "sport_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "division_sports_division_id_divisions_id_fk": {
+          "name": "division_sports_division_id_divisions_id_fk",
+          "tableFrom": "division_sports",
+          "tableTo": "divisions",
+          "columnsFrom": [
+            "division_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "division_sports_sport_id_division_id_unique": {
@@ -2482,7 +2559,21 @@
           "with": {}
         }
       },
-      "foreignKeys": {},
+      "foreignKeys": {
+        "divisions_parent_division_id_divisions_id_fk": {
+          "name": "divisions_parent_division_id_divisions_id_fk",
+          "tableFrom": "divisions",
+          "tableTo": "divisions",
+          "columnsFrom": [
+            "parent_division_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "divisions_sanity_id_unique": {
@@ -3359,160 +3450,6 @@
       },
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.fantasy_notifications": {
-      "name": "fantasy_notifications",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "CURRENT_TIMESTAMP"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "CURRENT_TIMESTAMP"
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "league_id": {
-          "name": "league_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "message": {
-          "name": "message",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "href": {
-          "name": "href",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "read_at": {
-          "name": "read_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "fantasy_notifications_user_id_created_at_index": {
-          "name": "fantasy_notifications_user_id_created_at_index",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "fantasy_notifications_unread_index": {
-          "name": "fantasy_notifications_unread_index",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"fantasy_notifications\".\"read_at\" is null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "fantasy_notifications_league_id_index": {
-          "name": "fantasy_notifications_league_id_index",
-          "columns": [
-            {
-              "expression": "league_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "fantasy_notifications_user_id_users_id_fk": {
-          "name": "fantasy_notifications_user_id_users_id_fk",
-          "tableFrom": "fantasy_notifications",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "fantasy_notifications_league_id_fantasy_leagues_id_fk": {
-          "name": "fantasy_notifications_league_id_fantasy_leagues_id_fk",
-          "tableFrom": "fantasy_notifications",
-          "tableTo": "fantasy_leagues",
-          "columnsFrom": [
-            "league_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "fantasy_notifications_kind_check": {
-          "name": "fantasy_notifications_kind_check",
-          "value": "\"fantasy_notifications\".\"kind\" in ('trade_offer', 'trade_answer', 'waiver', 'week_result', 'draft')"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.fantasy_roster_entries": {
@@ -7951,6 +7888,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "rating_pool_members_conference_id_index": {
+          "name": "rating_pool_members_conference_id_index",
+          "columns": [
+            {
+              "expression": "conference_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -8683,6 +8635,21 @@
           "columns": [
             {
               "expression": "school_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "rating_snapshots_conference_id_index": {
+          "name": "rating_snapshots_conference_id_index",
+          "columns": [
+            {
+              "expression": "conference_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -9705,9 +9672,63 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "school_conference_affiliations_subdivision_override_id_index": {
+          "name": "school_conference_affiliations_subdivision_override_id_index",
+          "columns": [
+            {
+              "expression": "subdivision_override_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
+        "school_conference_affiliations_school_id_schools_id_fk": {
+          "name": "school_conference_affiliations_school_id_schools_id_fk",
+          "tableFrom": "school_conference_affiliations",
+          "tableTo": "schools",
+          "columnsFrom": [
+            "school_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "school_conference_affiliations_sport_id_sports_id_fk": {
+          "name": "school_conference_affiliations_sport_id_sports_id_fk",
+          "tableFrom": "school_conference_affiliations",
+          "tableTo": "sports",
+          "columnsFrom": [
+            "sport_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "school_conference_affiliations_conference_id_conferences_id_fk": {
+          "name": "school_conference_affiliations_conference_id_conferences_id_fk",
+          "tableFrom": "school_conference_affiliations",
+          "tableTo": "conferences",
+          "columnsFrom": [
+            "conference_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
         "school_conference_affiliations_subdivision_override_id_divisions_id_fk": {
           "name": "school_conference_affiliations_subdivision_override_id_divisions_id_fk",
           "tableFrom": "school_conference_affiliations",

@@ -1,4 +1,3 @@
-import type { SportParam } from "@redshirt-sports/clients/espn";
 import {
   type DynamicFetchOptions,
   sanityFetchMetadata,
@@ -14,7 +13,7 @@ import { RankingsIndexPollCard } from "@/features/rankings/components/rankings-i
 import { sportRankingsHubMetaDescription } from "@/features/rankings/meta-descriptions";
 import { rankingsMethodologyHref } from "@/features/rankings/rankings-nav";
 import { loadRankingsIndexCards } from "@/features/rankings/read-model";
-import { validateSport } from "@/features/rankings/vote-ballot";
+import { findSport } from "@/features/rankings/vote-ballot";
 import { buildIndexedPageJsonLd } from "@/lib/page-json-ld";
 import { sportNavLabel } from "@/lib/sport-nav";
 
@@ -23,7 +22,7 @@ export async function RankingsIndex({
   perspective,
   stega,
 }: { sport: string } & DynamicFetchOptions) {
-  const sport = validateSport(sportSlug) as SportParam | null;
+  const sport = findSport(sportSlug);
   if (!sport) {
     notFound();
   }

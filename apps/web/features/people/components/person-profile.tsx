@@ -46,6 +46,11 @@ export async function PersonProfile({
   const totalPosts = authorPosts?.totalPosts ?? 0;
   const posts = authorPosts?.posts ?? [];
 
+  // Past the last page there's nothing to show, so it isn't a page.
+  if (pageIndex > 1 && posts.length === 0) {
+    notFound();
+  }
+
   const authorJsonLd: Graph = {
     "@context": "https://schema.org",
     "@graph": [
@@ -91,7 +96,7 @@ export async function PersonProfile({
           width: "1920",
           height: "1080",
           contentUrl: buildSafeImageUrl(author.image),
-          caption: author.image.alt,
+          caption: author.image?.alt,
           inLanguage: "en-US",
         },
         mainEntity: {
@@ -111,11 +116,10 @@ export async function PersonProfile({
           width: "1920",
           height: "1080",
           contentUrl: buildSafeImageUrl(author.image),
-          caption: author.image.alt,
+          caption: author.image?.alt,
           inLanguage: "en-US",
         },
         jobTitle: author.roles.join(", "),
-        knowsAbout: author.roles,
         sameAs: [...Object.values(author?.socialLinks || {})].filter(Boolean),
         worksFor: {
           "@type": "Organization",
@@ -140,54 +144,7 @@ export async function PersonProfile({
           image: author.image,
           socialLinks: author.socialLinks,
         }}
-        posts={posts
-          .filter(
-            (post): post is typeof post & { slug: string } =>
-              typeof post.slug === "string" && post.slug.length > 0,
-          )
-          .map((post) => ({
-            _id: post._id,
-            title: post.title,
-            slug: post.slug,
-            publishedAt: post.publishedAt,
-            image: post.image,
-            sport:
-              post.sport &&
-              typeof post.sport === "object" &&
-              "slug" in post.sport
-                ? {
-                    slug: (post.sport as { slug?: string | null }).slug ?? null,
-                    title:
-                      (post.sport as { title?: string | null }).title ?? null,
-                  }
-                : null,
-            division:
-              post.division && typeof post.division === "object"
-                ? {
-                    name:
-                      (post.division as { name?: string | null }).name ?? null,
-                  }
-                : null,
-            sportSubgrouping:
-              post.sportSubgrouping && typeof post.sportSubgrouping === "object"
-                ? {
-                    shortName:
-                      (post.sportSubgrouping as { shortName?: string | null })
-                        .shortName ?? null,
-                    name:
-                      (post.sportSubgrouping as { name?: string | null })
-                        .name ?? null,
-                  }
-                : null,
-            tags: Array.isArray(post.tags)
-              ? post.tags.map((tag) =>
-                  typeof tag === "object" && tag && "name" in tag
-                    ? { name: (tag as { name?: string | null }).name ?? null }
-                    : { name: null },
-                )
-              : null,
-            storyType: post.storyType ?? null,
-          }))}
+        posts={posts.filter((post) => Boolean(post.slug))}
         totalPosts={totalPosts}
         pageIndex={pageIndex}
       />

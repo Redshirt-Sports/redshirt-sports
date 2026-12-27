@@ -365,4 +365,15 @@ describe("describePick", () => {
       "Ada Voter · Outlet didn't rank South Dakota State (receiving votes)",
     );
   });
+
+  it("keeps typed spaces, trims the URL, and says when no team matches", () => {
+    replace.mockClear();
+    render(<BallotsMatrixPanel matrix={matrix} highlightVoterIds={[]} />);
+    const box = screen.getByRole("textbox", { name: /team/i });
+    fireEvent.change(box, { target: { value: "south " } });
+    expect(box).toHaveValue("south ");
+    expect(replace.mock.calls.at(-1)?.[0]).toMatch(/=south(&|$)/);
+    fireEvent.change(box, { target: { value: "zzz" } });
+    expect(screen.getByText(/No teams match/)).toBeInTheDocument();
+  });
 });

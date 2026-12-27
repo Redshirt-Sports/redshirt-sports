@@ -43,7 +43,10 @@ export default function Onboarding() {
     },
   });
 
-  const handleSubmit = async (formData: FormData) => {
+  const handleSubmit = async (values: OnboardingValues) => {
+    const formData = new FormData();
+    formData.set("organizationName", values.organizationName);
+    formData.set("organizationRole", values.organizationRole);
     const res = await completeOnboarding(formData);
     if (res?.error) {
       toast.error(res.error);
@@ -72,7 +75,11 @@ export default function Onboarding() {
       </CardHeader>
       <CardContent className="space-y-6">
         <Form {...form}>
-          <form action={handleSubmit} className="grid gap-4">
+          <form
+            onSubmit={form.handleSubmit(handleSubmit)}
+            className="grid gap-4"
+            noValidate
+          >
             <FormField
               control={form.control}
               name="organizationName"
@@ -109,7 +116,9 @@ export default function Onboarding() {
                 </FormItem>
               )}
             />
-            <Button type="submit">Submit</Button>
+            <Button type="submit" disabled={form.formState.isSubmitting}>
+              {form.formState.isSubmitting ? "Submitting…" : "Submit"}
+            </Button>
           </form>
         </Form>
       </CardContent>

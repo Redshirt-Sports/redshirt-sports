@@ -77,7 +77,6 @@ import {
   getCachedPollWeekBallotContext,
   getCachedRankedSchoolSanityIds,
   getCachedSchoolRankingHistory,
-  getCachedVotesForWeekAndYearByVoter,
   getCachedWeeksThatHaveVotes,
   getCachedYearsThatHaveVotes,
 } from "@/features/rankings/rankings-queries";
@@ -115,13 +114,6 @@ describe("rankings-data", () => {
         getCachedLatestFinalRankings({ sport: "football", division: "fcs" }),
       () => getCachedLatestFinalRankingsBySportSlug("football"),
       () => getCachedRankedSchoolSanityIds(),
-      () =>
-        getCachedVotesForWeekAndYearByVoter({
-          sport: "football",
-          division: "fcs",
-          year: 2026,
-          week: 7,
-        }),
     ];
     const published = new Set(
       rankingsInvalidationTags({
@@ -253,18 +245,6 @@ describe("rankings-data", () => {
     });
     await expect(
       getCachedPollWeekBallotContext(ballotContextInput),
-    ).resolves.toBeNull();
-  });
-
-  it("getCachedVotesForWeekAndYearByVoter returns null without sport id", async () => {
-    mockGetSportIdBySlug.mockResolvedValue(null);
-    await expect(
-      getCachedVotesForWeekAndYearByVoter({
-        sport: "football",
-        division: "fbs",
-        year: 2025,
-        week: 1,
-      }),
     ).resolves.toBeNull();
   });
 
