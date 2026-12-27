@@ -20,11 +20,11 @@ vi.mock("@redshirt-sports/db/queries", () => ({
   getVotesForWeekAndYearByVoter: mockGetVotesForWeekAndYearByVoter,
 }));
 
-vi.mock("@redshirt-sports/sanity/client", () => ({
-  client: { fetch: mockSanityFetch },
+vi.mock("@redshirt-sports/sanity/live", () => ({
+  cachedSanityRemote: async (options: unknown) => ({
+    data: await mockSanityFetch(options),
+  }),
 }));
-
-vi.mock("@redshirt-sports/sanity/token", () => ({ token: "token" }));
 
 vi.mock("@/features/rankings/rankings-queries", () => ({
   getCachedFinalRankings: mockGetCachedFinalRankings,

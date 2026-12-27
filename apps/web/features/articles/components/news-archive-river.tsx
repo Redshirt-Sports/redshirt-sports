@@ -21,9 +21,11 @@ function sportBadgeClass(sportSlug?: string | null): string {
 function LeadStory({
   post,
   showSportLabel,
+  isLatest,
 }: {
   post: HomePost;
   showSportLabel?: boolean;
+  isLatest: boolean;
 }) {
   const author = post.authors?.[0]?.name;
 
@@ -33,6 +35,8 @@ function LeadStory({
         href={`/${post.slug}`}
         prefetch={false}
         className="relative aspect-[16/9] overflow-hidden rounded-lg"
+        aria-hidden
+        tabIndex={-1}
       >
         <CustomImage
           image={post.image as Parameters<typeof CustomImage>[0]["image"]}
@@ -53,7 +57,8 @@ function LeadStory({
             </span>
           ) : null}
           <div className="kicker text-primary">
-            Latest · {postArchiveKicker(post)}
+            {isLatest ? "Latest · " : null}
+            {postArchiveKicker(post)}
           </div>
         </div>
         <h2 className="mt-1 font-display text-2xl font-extrabold leading-tight group-hover:underline">
@@ -128,6 +133,8 @@ function RiverRow({
           href={`/${post.slug}`}
           prefetch={false}
           className="relative aspect-[4/3] overflow-hidden rounded-md"
+          aria-hidden
+          tabIndex={-1}
         >
           <CustomImage
             image={post.image as Parameters<typeof CustomImage>[0]["image"]}
@@ -143,6 +150,21 @@ function RiverRow({
   );
 }
 
+/** Shown under the filters when a search or type matches nothing. */
+export function NewsArchiveNoResults({ search }: { search: string }) {
+  return (
+    <div>
+      <h2 className="font-display text-2xl font-extrabold">No stories found</h2>
+      <p role="status" className="mt-2 text-muted-foreground">
+        {search
+          ? `Nothing matches “${search}” with these filters.`
+          : "Nothing matches these filters."}{" "}
+        Try a different search or type.
+      </p>
+    </div>
+  );
+}
+
 export function NewsArchiveRiver({
   posts,
   pageIndex,
@@ -150,6 +172,7 @@ export function NewsArchiveRiver({
   totalPages,
   showSportLabels = false,
   showLead: leadOnFirstPage = true,
+  latestFirst = true,
 }: {
   posts: HomePost[];
   pageIndex: number;
@@ -158,6 +181,8 @@ export function NewsArchiveRiver({
   showSportLabels?: boolean;
   /** Feature the first story on page 1. Off when the page features its own. */
   showLead?: boolean;
+  /** Newest first and unfiltered, so the lead story really is the latest. */
+  latestFirst?: boolean;
 }) {
   const showLead = leadOnFirstPage && pageIndex === 1 && posts.length > 0;
   const lead = showLead ? posts[0] : null;
@@ -166,10 +191,16 @@ export function NewsArchiveRiver({
   return (
     <div>
       <h2 className="sr-only">Stories</h2>
-      {lead ? <LeadStory post={lead} showSportLabel={showSportLabels} /> : null}
+      {lead ? (
+        <LeadStory
+          post={lead}
+          showSportLabel={showSportLabels}
+          isLatest={latestFirst}
+        />
+      ) : null}
       <div className="mt-6 flex items-center justify-between">
         <p className="text-sm text-muted-foreground" aria-live="polite">
-          {totalPosts.toLocaleString()} stories
+          {totalPosts.toLocaleString()} {totalPosts === 1 ? "story" : "stories"}
         </p>
         {totalPages > 1 ? (
           <span className="text-sm text-muted-foreground">

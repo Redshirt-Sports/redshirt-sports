@@ -21,8 +21,8 @@ export const initializeSentry = (): ReturnType<typeof Sentry.init> =>
 
     dataCollection,
 
-    // Adjust this value in production, or use tracesSampler for greater control
-    tracesSampleRate: 1,
+    // Errors are always sent; this is only the share of requests traced.
+    tracesSampleRate: process.env.NODE_ENV === "production" ? 0.1 : 1,
 
     // Setting this option to true will print useful information to the console while you're setting up Sentry.
     debug: false,

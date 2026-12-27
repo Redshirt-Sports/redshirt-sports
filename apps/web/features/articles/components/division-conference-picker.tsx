@@ -59,8 +59,6 @@ export function DivisionConferencePicker({
               type="button"
               variant="outline"
               className="h-9 shrink-0 gap-2 px-3 font-medium"
-              aria-haspopup="listbox"
-              aria-expanded={open}
             />
           }
         >
@@ -120,6 +118,12 @@ export function DivisionConferencePicker({
               </li>
             ))}
           </ul>
+          <p
+            role="status"
+            className="px-3 pb-3 text-sm text-muted-foreground empty:hidden"
+          >
+            {filtered.length === 0 ? "No conferences match." : null}
+          </p>
         </PopoverContent>
       </Popover>
       {popular.length > 0 ? (

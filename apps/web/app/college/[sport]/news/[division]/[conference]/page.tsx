@@ -50,7 +50,7 @@ export async function generateMetadata({
   ]);
 
   if (
-    !conferenceInfo ||
+    !conferenceInfo.data ||
     !sportTitle.data?.title ||
     !divisionDisplayName?.data
   ) {
@@ -58,7 +58,7 @@ export async function generateMetadata({
   }
 
   const conferenceName =
-    conferenceInfo.data?.shortName ?? conferenceInfo.data?.name;
+    conferenceInfo.data.shortName ?? conferenceInfo.data.name;
   const divisionLabel = (divisionDisplayName?.data as DivisionDisplayMeta)
     ?.displayName;
   const baseTitle = `${conferenceName} ${divisionLabel} ${sportTitle.data.title} News, Updates & Analysis`;

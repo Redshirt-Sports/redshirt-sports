@@ -6,6 +6,7 @@ import {
   AvatarImage,
 } from "@redshirt-sports/ui/components/avatar";
 import Link from "next/link";
+import { Fragment } from "react";
 
 import FormatDate from "@/components/format-date";
 import { RelativeTime } from "@/components/relative-time";
@@ -22,6 +23,19 @@ function authorInitials(name?: string | null): string {
     .join("")
     .slice(0, 2)
     .toUpperCase();
+}
+
+function AuthorName({ author }: { author: PostAuthor }) {
+  if (author.archived || !author.slug) return author.name;
+  return (
+    <Link
+      href={`/people/${author.slug}`}
+      className="hover:underline"
+      prefetch={false}
+    >
+      {author.name}
+    </Link>
+  );
 }
 
 export function ArticleByline({
@@ -68,17 +82,16 @@ export function ArticleByline({
         {primary ? (
           <div className="font-semibold">
             By{" "}
-            {primary.archived || !primary.slug ? (
-              primary.name
-            ) : (
-              <Link
-                href={`/people/${primary.slug}`}
-                className="hover:underline"
-                prefetch={false}
-              >
-                {primary.name}
-              </Link>
-            )}
+            {authors.map((author, index) => (
+              <Fragment key={author._id}>
+                {index === 0
+                  ? null
+                  : index === authors.length - 1
+                    ? " and "
+                    : ", "}
+                <AuthorName author={author} />
+              </Fragment>
+            ))}
           </div>
         ) : null}
         <div className="text-muted-foreground">

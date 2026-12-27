@@ -3,12 +3,13 @@ import userEvent from "@testing-library/user-event";
 
 import { ModeToggle } from "@/components/mode-toggle";
 
-const { mockSetTheme } = vi.hoisted(() => ({
+const { mockSetTheme, mockTheme } = vi.hoisted(() => ({
   mockSetTheme: vi.fn(),
+  mockTheme: vi.fn(),
 }));
 
 vi.mock("next-themes", () => ({
-  useTheme: () => ({ setTheme: mockSetTheme }),
+  useTheme: () => ({ theme: mockTheme(), setTheme: mockSetTheme }),
 }));
 
 describe("ModeToggle", () => {
@@ -16,19 +17,29 @@ describe("ModeToggle", () => {
     mockSetTheme.mockReset();
   });
 
-  it("sets light, dark, and system themes from the menu", async () => {
+  it.each([
+    ["Light", "dark"],
+    ["Dark", "light"],
+    ["System", "light"],
+  ])("switches to %s", async (name, from) => {
+    mockTheme.mockReturnValue(from);
     const user = userEvent.setup();
     render(<ModeToggle />);
+    await user.click(screen.getByRole("button", { name: "Toggle theme" }));
+    await user.click(screen.getByRole("menuitemradio", { name }));
+    expect(mockSetTheme).toHaveBeenCalledWith(name.toLowerCase());
+  });
 
+  it("marks the theme in use, and System before one is picked", async () => {
+    mockTheme.mockReturnValue(undefined);
+    const user = userEvent.setup();
+    render(<ModeToggle />);
     await user.click(screen.getByRole("button", { name: "Toggle theme" }));
-    await user.click(screen.getByRole("menuitem", { name: /Light/i }));
-    await user.click(screen.getByRole("button", { name: "Toggle theme" }));
-    await user.click(screen.getByRole("menuitem", { name: /Dark/i }));
-    await user.click(screen.getByRole("button", { name: "Toggle theme" }));
-    await user.click(screen.getByRole("menuitem", { name: /System/i }));
-
-    expect(mockSetTheme).toHaveBeenNthCalledWith(1, "light");
-    expect(mockSetTheme).toHaveBeenNthCalledWith(2, "dark");
-    expect(mockSetTheme).toHaveBeenNthCalledWith(3, "system");
+    expect(
+      screen.getByRole("menuitemradio", { name: "System" }),
+    ).toHaveAttribute("aria-checked", "true");
+    expect(
+      screen.getByRole("menuitemradio", { name: "Light" }),
+    ).toHaveAttribute("aria-checked", "false");
   });
 });

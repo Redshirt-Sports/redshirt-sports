@@ -104,6 +104,8 @@ function CoverageRail({
           <Link
             href={`/${post.slug}`}
             prefetch={false}
+            aria-hidden
+            tabIndex={-1}
             className="relative mt-0.5 aspect-[4/3] overflow-hidden rounded-md"
           >
             <CustomImage
@@ -223,6 +225,8 @@ export function HomePageContent({
               <Link
                 href={`/${post.slug}`}
                 prefetch={false}
+                aria-hidden
+                tabIndex={-1}
                 className="relative aspect-[4/3] overflow-hidden rounded-lg"
               >
                 <CustomImage
@@ -301,6 +305,8 @@ export function HomePageContent({
                 <Link
                   href={`/${post.slug}`}
                   prefetch={false}
+                  aria-hidden
+                  tabIndex={-1}
                   className="relative block aspect-[4/3] w-full overflow-hidden rounded-md"
                 >
                   <CustomImage

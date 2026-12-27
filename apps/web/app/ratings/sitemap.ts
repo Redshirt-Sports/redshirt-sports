@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { connection } from "next/server";
 
 import {
   RATINGS_METHODOLOGY_PATH,
@@ -15,6 +16,9 @@ import { getBaseUrl } from "@/lib/get-base-url";
  * weekly archives. Team sheets are noindex; each team's ratings live on its team page.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // Built per request from the tagged cache. Regenerated as a static file, it
+  // fails on `Date.now()` and keeps serving the last good copy.
+  await connection();
   const base = getBaseUrl().replace(/\/$/, "");
   const entries: MetadataRoute.Sitemap = [];
   const pools = await getCachedPublicPools();

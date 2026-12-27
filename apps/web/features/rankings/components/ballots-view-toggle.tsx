@@ -19,7 +19,6 @@ export function BallotsViewToggle({
       <Link
         href={allBallotsHref}
         prefetch={false}
-        title={allBallotsHref}
         className={cn(
           "inline-flex h-[calc(100%-1px)] items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap",
           active === "matrix"
@@ -34,7 +33,6 @@ export function BallotsViewToggle({
       <Link
         href={byVoterHref}
         prefetch={false}
-        title={byVoterHref}
         className={cn(
           "inline-flex h-[calc(100%-1px)] items-center gap-1.5 rounded-md px-3 text-sm font-medium whitespace-nowrap",
           active === "by-voter"

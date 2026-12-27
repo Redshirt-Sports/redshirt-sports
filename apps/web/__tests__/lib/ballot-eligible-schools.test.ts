@@ -1,7 +1,9 @@
 const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }));
 
-vi.mock("@redshirt-sports/sanity/client", () => ({
-  client: { fetch: mockFetch },
+vi.mock("@redshirt-sports/sanity/live", () => ({
+  cachedSanityRemote: async (options: unknown) => ({
+    data: await mockFetch(options),
+  }),
 }));
 
 import { getBallotEligibleSanityIds } from "@/features/voting/ballot-eligible-schools";
@@ -13,9 +15,9 @@ describe("getBallotEligibleSanityIds", () => {
     mockFetch.mockResolvedValue(["school-a", "school-b"]);
     const ids = await getBallotEligibleSanityIds("football", "fcs");
     expect([...ids]).toEqual(["school-a", "school-b"]);
-    expect(mockFetch).toHaveBeenCalledWith(expect.any(String), {
-      sport: "football",
-      subgrouping: "fcs",
+    expect(mockFetch).toHaveBeenCalledWith({
+      query: expect.any(String),
+      params: { sport: "football", subgrouping: "fcs" },
     });
   });
 

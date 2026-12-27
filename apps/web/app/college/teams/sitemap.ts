@@ -12,6 +12,7 @@ import type {
   SchoolSlugsForSitemapQueryResult,
 } from "@redshirt-sports/sanity/types";
 import type { MetadataRoute } from "next";
+import { connection } from "next/server";
 
 import { getCachedRankedSchoolSanityIds } from "@/features/rankings/rankings-queries";
 import { getBaseUrl } from "@/lib/get-base-url";
@@ -19,6 +20,9 @@ import { getBaseUrl } from "@/lib/get-base-url";
 const baseUrl = getBaseUrl();
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  // Built per request from the tagged cache. Regenerated as a static file, it
+  // fails on `Date.now()` and keeps serving the last good copy.
+  await connection();
   const perspective = PUBLISHED_FETCH_OPTIONS.perspective;
   const [{ data: postQualified }, rankedSanityIds] = await Promise.all([
     sanityFetchMetadata({

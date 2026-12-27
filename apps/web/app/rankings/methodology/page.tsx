@@ -26,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
   );
 }
 
-export default async function RankingsMethodologyPage() {
+export default function RankingsMethodologyPage() {
   return draftAwarePage(null, CachedRankingsMethodologyPage);
 }
 

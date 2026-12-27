@@ -13,7 +13,7 @@ import {
 } from "@/features/articles/articles-queries";
 import { ArticlePageContent } from "@/features/articles/components/article-page-content";
 import { RankingsWidgetSlot } from "@/features/rankings/components/rankings-widget-slot";
-import { validateSport } from "@/features/rankings/vote-ballot";
+import { findSport } from "@/features/rankings/vote-ballot";
 import { WORDS_PER_MINUTE } from "@/lib/constants";
 import { fetchGlobalSeoSettings } from "@/lib/global-seo-settings";
 import { sanityFetchPage } from "@/lib/sanity-fetch";
@@ -42,6 +42,7 @@ export async function ArticlePage({
   const readingTimeMinutes = Math.ceil(wordCount / WORDS_PER_MINUTE);
 
   const sportSlug = data.sport?.slug;
+  const rankedSport = sportSlug ? findSport(sportSlug) : null;
   const lists = await getCachedArticleLists({
     params: articleListParams(data),
     perspective,
@@ -71,9 +72,7 @@ export async function ArticlePage({
           />
         }
         rankings={
-          sportSlug ? (
-            <RankingsWidgetSlot sport={validateSport(sportSlug)} />
-          ) : null
+          rankedSport ? <RankingsWidgetSlot sport={rankedSport} /> : null
         }
       />
     </DirectionalPageTransition>
