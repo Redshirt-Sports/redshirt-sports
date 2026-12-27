@@ -9,23 +9,19 @@ export function TeamLogo({
   image,
   name,
   abbreviation,
-  size = "sm",
 }: {
   image: unknown;
   name: string;
   abbreviation?: string | null;
-  size?: "sm" | "md";
 }) {
-  const box = size === "sm" ? "size-8" : "size-12";
-  const pixels = size === "sm" ? 64 : 96;
   return (
-    <span className={`${box} inline-flex shrink-0 items-center justify-center`}>
+    <span className="inline-flex size-8 shrink-0 items-center justify-center">
       {image ? (
         <CustomImage
           image={image as Parameters<typeof CustomImage>[0]["image"]}
-          width={pixels}
-          height={pixels}
-          sizes={`${pixels / 2}px`}
+          width={64}
+          height={64}
+          sizes="32px"
           mode="contain"
           className="size-full object-contain dark:drop-shadow-[0_0_1px_rgb(255_255_255/0.85)]"
           alt={`${name} logo`}

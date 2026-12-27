@@ -212,13 +212,13 @@ export type PublishedTeamRow = {
   isProvisional: boolean;
 };
 
-/** A row with its game-by-game explanation, for team sheets and full downloads. */
+/** A row with its game-by-game explanation, for the JSON download. */
 export type PublishedTeamSheetRow = PublishedTeamRow & {
   explanation: TeamExplanation;
 };
 
 // The snapshot columns a published row needs. Explanations are about 77% of a
-// run on the wire (~700 kB with, ~160 kB without), and only team sheets and
+// run on the wire (~700 kB with, ~160 kB without), and only the
 // full downloads render them, so tables and archives never load them. Row ids,
 // timestamps, and the run/conference ids aren't shown anywhere either.
 const {
@@ -651,7 +651,7 @@ export function getPublishedRun(runId: string) {
   return orNothingPublished(() => readGetPublishedRun(runId), null);
 }
 
-/** Every team's explanation in a published run (team sheets, JSON download). */
+/** Every team's explanation in a published run, for the JSON download. */
 export function listPublishedRunExplanations(runId: string) {
   return orNothingPublished(
     () => readListRunExplanations(runId),
