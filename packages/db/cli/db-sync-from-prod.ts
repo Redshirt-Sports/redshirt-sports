@@ -333,7 +333,7 @@ async function restoreForeignKeys(target: postgres.Sql, keys: ForeignKey[]) {
 }
 
 /**
- * Migration 0050 split `users_table` into `users`, `voters` and
+ * Migration 0051 split `users_table` into `users`, `voters` and
  * `staff_roles`. The copy keeps production's shape until local migrations
  * run, so this works on either.
  */

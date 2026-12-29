@@ -8,7 +8,6 @@ import {
 
 const data = vi.hoisted(() => ({
   loadRatingsWeek: vi.fn(),
-  loadRatingsSheets: vi.fn(),
   loadRatingsSeason: vi.fn(),
   requirePool: vi.fn(),
   getCachedPublicPools: vi.fn(),
@@ -45,32 +44,6 @@ vi.mock("@/features/ratings/components/ratings-week-view", () => ({
     <div data-testid="week-view" data-sort={sort} data-base={basePath} />
   ),
 }));
-vi.mock("@/features/ratings/components/ratings-week-picker", () => ({
-  RatingsWeekPicker: ({ suffix }: { suffix: string }) => (
-    <div data-testid="picker" data-suffix={suffix} />
-  ),
-}));
-vi.mock("@/features/ratings/components/team-sheet", () => ({
-  TeamSheet: ({
-    row,
-    opponentHref,
-    showTierLegend,
-  }: {
-    row: { name: string; schoolId: string };
-    opponentHref: (id: string) => string | null;
-    showTierLegend: boolean;
-  }) => (
-    <div
-      data-testid="sheet"
-      data-href={String(opponentHref("x"))}
-      data-self={String(opponentHref(row.schoolId))}
-      data-legend={String(showTierLegend)}
-    >
-      {row.name}
-    </div>
-  ),
-  TierLegend: () => <div data-testid="legend" />,
-}));
 vi.mock("next/server", () => ({
   connection: vi.fn().mockResolvedValue(undefined),
 }));
@@ -103,9 +76,6 @@ vi.mock("@/features/ratings/components/ratings-accuracy", () => ({
 import WeekPage, {
   generateMetadata as weekMeta,
 } from "@/app/college/[sport]/ratings/[pool]/[year]/[week]/page";
-import TeamSheetsPage, {
-  generateMetadata as teamSheetsMeta,
-} from "@/app/college/[sport]/ratings/[pool]/[year]/[week]/team-sheets/page";
 import AccuracyPage, {
   generateMetadata as accuracyMeta,
 } from "@/app/college/[sport]/ratings/[pool]/accuracy/page";
@@ -126,7 +96,6 @@ describe("ratings pages", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     data.loadRatingsWeek.mockResolvedValue(model);
-    data.loadRatingsSheets.mockResolvedValue(model);
     data.loadRatingsSeason.mockResolvedValue({
       pool: model.pool,
       weeks: model.weeks.slice(0, 2).reverse(),
@@ -183,36 +152,6 @@ describe("ratings pages", () => {
     expect(screen.getByTestId("week-view")).toHaveAttribute("data-sort", "sor");
   });
 
-  it("team sheets: picker, one tier legend, every team anchored by slug, noindex", async () => {
-    const params = p({ ...pool, year: "2025", week: "postseason" });
-    await expect(teamSheetsMeta({ params })).resolves.toMatchObject({
-      noIndex: true,
-    });
-    render(await resolveSuspense(TeamSheetsPage({ params })));
-    expect(screen.getByTestId("picker")).toHaveAttribute(
-      "data-suffix",
-      "/team-sheets",
-    );
-    expect(screen.getAllByTestId("legend")).toHaveLength(1);
-    expect(screen.getAllByTestId("sheet")).toHaveLength(3);
-    // Metadata uses the light week; only the sheets themselves load explanations.
-    expect(data.loadRatingsSheets).toHaveBeenCalledTimes(1);
-    // Opponents link to their sheet on the same page; unknown ones don't link.
-    expect(screen.getAllByTestId("sheet")[0]).toHaveAttribute(
-      "data-href",
-      "null",
-    );
-    const montana = screen.getByText("Montana State");
-    expect(document.getElementById("montana-state-bobcats")).toContainElement(
-      montana,
-    );
-    expect(montana).toHaveAttribute("data-self", "#montana-state-bobcats");
-    expect(screen.getAllByTestId("sheet")[0]).toHaveAttribute(
-      "data-legend",
-      "false",
-    );
-  });
-
   it("methodology lists every public pool", async () => {
     await expect(methodologyMeta()).resolves.toMatchObject({
       slug: "/ratings/methodology",
@@ -248,7 +187,7 @@ describe("ratings pages", () => {
 });
 
 describe("ratings sitemap", () => {
-  it("lists the methodology, then each public pool's latest, accuracy, and weeks, with no team sheets", async () => {
+  it("lists the methodology, then each public pool's latest, accuracy, and weeks", async () => {
     data.getCachedPublicPools.mockResolvedValue([
       model.pool,
       { ...model.pool, id: "empty", slug: "fbs" },

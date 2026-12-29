@@ -18,29 +18,26 @@ export type PickerWeek = { year: number; segment: string; label: string };
 /**
  * Season and week dropdowns that scale to any number of seasons. Picking a
  * season goes straight to that season's latest published week.
- * `basePath` is the pool's ratings path; `suffix` keeps you on the same view
- * (e.g. "/team-sheets").
+ * `basePath` is the pool's ratings path.
  */
 export function RatingsWeekPicker({
   weeks,
   year,
   segment,
   basePath,
-  suffix = "",
 }: {
   /** Every published week, newest first. */
   weeks: PickerWeek[];
   year: number;
   segment: string;
   basePath: string;
-  suffix?: string;
 }) {
   const router = useRouter();
   const id = useId();
   const years = [...new Set(weeks.map((week) => week.year))];
   const seasonWeeks = weeks.filter((week) => week.year === year).reverse();
   const go = (nextYear: number, nextSegment: string) =>
-    router.push(`${basePath}/${nextYear}/${nextSegment}${suffix}`, {
+    router.push(`${basePath}/${nextYear}/${nextSegment}`, {
       transitionTypes: [...NAV_LATERAL_TRANSITION],
     });
 

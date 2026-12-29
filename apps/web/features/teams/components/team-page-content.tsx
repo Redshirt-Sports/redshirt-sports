@@ -237,10 +237,7 @@ export function TeamPageContent({
                 ) : null}
                 {sectionRatings ? (
                   <div className="mt-4">
-                    <TeamRatingsInline
-                      ratings={sectionRatings}
-                      teamSlug={school.slug}
-                    />
+                    <TeamRatingsInline ratings={sectionRatings} />
                   </div>
                 ) : null}
                 {sectionPosts.length > 0 ? (
