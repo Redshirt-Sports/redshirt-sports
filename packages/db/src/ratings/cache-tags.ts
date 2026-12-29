@@ -9,7 +9,7 @@ export const RATINGS_CACHE_TAG = "ratings";
 /** The list of public pools. */
 export const RATINGS_POOLS_TAG = "ratings:pools";
 
-/** Every published page for one pool: latest, archives, team sheets, sitemap. */
+/** Every published page for one pool: latest, archives, sitemap. */
 export function ratingsPoolTag(sport: string, pool: string) {
   return `ratings:${sport}:${pool}`;
 }

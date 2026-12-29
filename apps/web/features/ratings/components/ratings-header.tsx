@@ -71,12 +71,6 @@ export function RatingsHeader({ model }: { model: RatingsWeekModel }) {
           <Link href={paths.accuracy} className="hover:underline">
             Accuracy
           </Link>
-          <Link
-            href={paths.teamSheets(week.year, week.segment)}
-            className="hover:underline"
-          >
-            Team sheets
-          </Link>
           <RatingsDownloadMenu
             weekLabel={`${week.year} ${week.label}`}
             year={week.year}

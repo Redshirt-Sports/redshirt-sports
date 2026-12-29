@@ -7,7 +7,6 @@ import {
 import { ratingsCsv, ratingsJson } from "@/features/ratings/export";
 import {
   formatPoints,
-  formatRankRange,
   formatRecord,
   formatScore,
   formatSor,
@@ -16,7 +15,6 @@ import {
   parseSortDir,
   RATINGS_METHODOLOGY_PATH,
   ratingsPaths,
-  siteLabel,
   sortHref,
   sortRows,
 } from "@/features/ratings/format";
@@ -27,9 +25,6 @@ describe("ratings format", () => {
     const paths = ratingsPaths("football", "fcs");
     expect(paths.latest).toBe("/college/football/ratings/fcs");
     expect(paths.week(2025, "3")).toBe("/college/football/ratings/fcs/2025/3");
-    expect(paths.teamSheets(2025, "3")).toBe(
-      "/college/football/ratings/fcs/2025/3/team-sheets",
-    );
     expect(paths.data(2025, "3", "json")).toBe(
       "/api/ratings/football/fcs/2025/3?format=json",
     );
@@ -38,7 +33,7 @@ describe("ratings format", () => {
     expect(RATINGS_METHODOLOGY_PATH).toBe("/ratings/methodology");
   });
 
-  it("formats records, scores, SOR, points, ranges, sites, and dates", () => {
+  it("formats records, scores, SOR, points, and dates", () => {
     expect(formatRecord({ wins: 9, losses: 2, ties: 0 })).toBe("9-2");
     expect(formatRecord({ wins: 9, losses: 2, ties: 1 })).toBe("9-2-1");
     expect(formatScore(null)).toBe("—");
@@ -52,12 +47,6 @@ describe("ratings format", () => {
     expect(formatPoints(-3.14)).toBe("−3.1");
     expect(formatPoints(0)).toBe("0.0");
     expect(formatPoints(-2, false)).toBe("2.0");
-    expect(formatRankRange(null, 3)).toBeNull();
-    expect(formatRankRange(2, 2)).toBe("2");
-    expect(formatRankRange(2, 9)).toBe("2–9");
-    expect(siteLabel("home")).toBe("vs");
-    expect(siteLabel("away")).toBe("at");
-    expect(siteLabel("neutral")).toBe("vs (N)");
     expect(formatThrough(null)).toBeNull();
     expect(formatThrough("2025-11-02T03:30:00Z")).toBe("Saturday, November 1");
   });
