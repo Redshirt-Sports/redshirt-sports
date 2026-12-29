@@ -13,7 +13,7 @@ import { getBaseUrl } from "@/lib/get-base-url";
 
 /**
  * The shared methodology, then every public pool's latest page, accuracy, and
- * weekly archives. Team sheets are noindex; each team's ratings live on its team page.
+ * weekly archives. Each team's ratings live on its team page.
  */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Built per request from the tagged cache. Regenerated as a static file, it

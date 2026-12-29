@@ -12,8 +12,6 @@ export function ratingsPaths(sport: string, pool: string) {
     latest: base,
     week: (year: number | string, segment: string) =>
       `${base}/${year}/${segment}`,
-    teamSheets: (year: number | string, segment: string) =>
-      `${base}/${year}/${segment}/team-sheets`,
     seasonWorkbook: (year: number | string) =>
       `/api/ratings/${sport}/${pool}/${year}`,
     data: (year: number | string, segment: string, format: "csv" | "json") =>
@@ -46,14 +44,6 @@ export function formatPoints(value: number | null, signed = true): string {
   const text = Math.abs(value).toFixed(1);
   if (!signed) return text;
   return value > 0 ? `+${text}` : value < 0 ? `−${text}` : text;
-}
-
-export function formatRankRange(
-  low: number | null,
-  high: number | null,
-): string | null {
-  if (low == null || high == null) return null;
-  return low === high ? `${low}` : `${low}–${high}`;
 }
 
 const SORT_KEYS = [
@@ -161,10 +151,6 @@ function sortRowsAscending<T extends Sortable>(rows: T[], key: SortKey): T[] {
     if (rb != null) return 1;
     return a.powerRank - b.powerRank || a.name.localeCompare(b.name);
   });
-}
-
-export function siteLabel(site: "home" | "away" | "neutral"): string {
-  return site === "home" ? "vs" : site === "away" ? "at" : "vs (N)";
 }
 
 export function formatThrough(iso: string | null): string | null {

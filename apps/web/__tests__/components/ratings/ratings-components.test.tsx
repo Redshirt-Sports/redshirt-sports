@@ -114,14 +114,10 @@ import { RatingsTable } from "@/features/ratings/components/ratings-table";
 import { RatingsWeekPicker } from "@/features/ratings/components/ratings-week-picker";
 import { RatingsWeekView } from "@/features/ratings/components/ratings-week-view";
 import { TeamLogo } from "@/features/ratings/components/team-logo";
-import {
-  TeamSheet,
-  TierLegend,
-} from "@/features/ratings/components/team-sheet";
 import { validationReport } from "@/features/ratings/validation";
 
 describe("RatingsHeader", () => {
-  it("titles the pool and links the method, accuracy, sheets, and data", () => {
+  it("titles the pool and links the method, accuracy, and data", () => {
     const model = weekModel();
     render(<RatingsHeader model={model} />);
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
@@ -209,30 +205,23 @@ describe("RatingsWeekPicker", () => {
     expect(week).toHaveTextContent("Week 16");
   });
 
-  it("goes to a season's latest week, and to a picked week, keeping the suffix", () => {
+  it("goes to a season's latest week, and to a picked week", () => {
     render(
       <RatingsWeekPicker
         weeks={weeks}
         year={2025}
         segment="16"
         basePath="/b"
-        suffix="/team-sheets"
       />,
     );
     fireEvent.click(screen.getByText("option 2024"));
-    expect(mockPush).toHaveBeenLastCalledWith(
-      "/b/2024/postseason/team-sheets",
-      {
-        transitionTypes: expect.any(Array),
-      },
-    );
+    expect(mockPush).toHaveBeenLastCalledWith("/b/2024/postseason", {
+      transitionTypes: expect.any(Array),
+    });
     fireEvent.click(screen.getByText("option Postseason"));
-    expect(mockPush).toHaveBeenLastCalledWith(
-      "/b/2025/postseason/team-sheets",
-      {
-        transitionTypes: expect.any(Array),
-      },
-    );
+    expect(mockPush).toHaveBeenLastCalledWith("/b/2025/postseason", {
+      transitionTypes: expect.any(Array),
+    });
   });
 
   it("does nothing when re-picking the current season or week", () => {
@@ -261,7 +250,7 @@ describe("TeamLogo", () => {
   it("renders the logo, or initials without one", () => {
     render(<TeamLogo image={{ asset: {} }} name="Montana State" />);
     expect(screen.getByAltText("Montana State logo")).toBeInTheDocument();
-    render(<TeamLogo image={null} name="Newcomer" size="md" />);
+    render(<TeamLogo image={null} name="Newcomer" />);
     expect(screen.getByText("NEWC")).toBeInTheDocument();
     render(<TeamLogo image={null} name="Newcomer" abbreviation="NU" />);
     expect(screen.getByText("NU")).toBeInTheDocument();
@@ -408,110 +397,6 @@ describe("RatingsTable", () => {
     expect(
       within(screen.getAllByRole("row")[1]!).getAllByText("—").length,
     ).toBeGreaterThan(0);
-  });
-});
-
-describe("TeamSheet", () => {
-  it("shows every metric, compact tiers with a legend, counted, remaining, and excluded games", () => {
-    render(
-      <TeamSheet
-        row={teamRow()}
-        poolName="FCS"
-        teamCount={129}
-        opponentHref={(id) => (id === "ndsu" ? "/t/ndsu" : null)}
-        benchmark={8.42}
-        sigma={14.6}
-      />,
-    );
-    expect(
-      screen.getByRole("heading", { name: "Montana State" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Big Sky · 14-1 vs FCS · 14-2 overall/),
-    ).toBeInTheDocument();
-    expect(screen.getByText("#12 of 129")).toBeInTheDocument();
-    expect(
-      screen.getByText("Would be favored over a #25-level team"),
-    ).toBeInTheDocument();
-    expect(screen.getByText("Record by opponent quality")).toBeInTheDocument();
-    expect(screen.getByText("#25-level or better")).toBeInTheDocument();
-    expect(screen.getByText("6-1")).toBeInTheDocument();
-    expect(screen.getByText("FBS")).toBeInTheDocument();
-    expect(screen.getByText("Non-NCAA")).toBeInTheDocument();
-    expect(
-      screen.getByText(/Opp\. 61\.0% · Opp\. opp\. 55\.0%/),
-    ).toBeInTheDocument();
-    expect(screen.getByText("W 35-34 OT")).toBeInTheDocument();
-    expect(screen.getByText("L 10-17")).toBeInTheDocument();
-    expect(screen.getByText("T 21-21")).toBeInTheDocument();
-    expect(
-      screen.getAllByRole("link", { name: "North Dakota State" })[0],
-    ).toHaveAttribute("href", "/t/ndsu");
-    expect(screen.getByText(/Not In Table/).tagName).toBe("TD");
-    expect(
-      screen.getByText(/Wk 12: vs North Dakota State · p 0\.810/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/Not counted \(opponent not FCS\)/),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/at Oregon · L 14-59/)).toBeInTheDocument();
-    expect(screen.getByText(/vs Some D-II · W 50-0/)).toBeInTheDocument();
-    expect(screen.getByText(/vs \(N\) Draw U · T 7-7/)).toBeInTheDocument();
-    expect(screen.getByText(/Wk 1: vs Cancelled$/)).toBeInTheDocument();
-  });
-
-  it("can leave the tier legend to the page", () => {
-    render(
-      <TeamSheet
-        row={teamRow()}
-        poolName="FCS"
-        teamCount={3}
-        opponentHref={() => null}
-        benchmark={8}
-        sigma={14}
-        showTierLegend={false}
-      />,
-    );
-    expect(
-      screen.queryByText("Would be favored over a #25-level team"),
-    ).not.toBeInTheDocument();
-    const { container } = render(<TierLegend />);
-    expect(container).toHaveTextContent(
-      "Tier 4, Weak:Beats a #25-level team under 10% of the time",
-    );
-  });
-
-  it("handles a team with no conference, ranks, record SOS, or remaining or excluded games", () => {
-    const row = rows()[1]!;
-    render(
-      <TeamSheet
-        row={{ ...row, conference: null, sorRank: null, sovRank: null }}
-        poolName="FCS"
-        teamCount={129}
-        opponentHref={() => null}
-        benchmark={8.42}
-        sigma={14.6}
-      />,
-    );
-    expect(screen.getByText("Unranked: too few games")).toBeInTheDocument();
-    expect(screen.getByText("12 wins")).toBeInTheDocument();
-    expect(screen.queryByText(/Remaining FCS games/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/Not counted/)).not.toBeInTheDocument();
-    expect(screen.getByText(/^12-1-1 vs FCS/)).toBeInTheDocument();
-  });
-
-  it("falls back to 0 for a missing opponents' opponents percentage", () => {
-    render(
-      <TeamSheet
-        row={teamRow({ oowp: null })}
-        poolName="FCS"
-        teamCount={3}
-        opponentHref={() => null}
-        benchmark={8}
-        sigma={14}
-      />,
-    );
-    expect(screen.getByText(/Opp\. opp\. 0\.0%/)).toBeInTheDocument();
   });
 });
 

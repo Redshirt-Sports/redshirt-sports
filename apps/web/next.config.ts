@@ -158,6 +158,12 @@ let nextConfig: NextConfig = {
         destination: "/college/teams/:slug",
         permanent: true,
       },
+      {
+        // Each week's team sheets page is gone; its links were shared publicly.
+        source: "/college/:sport/ratings/:pool/:year/:week/team-sheets",
+        destination: "/college/:sport/ratings/:pool/:year/:week",
+        permanent: true,
+      },
       ...cmsRedirects,
     ];
   },
