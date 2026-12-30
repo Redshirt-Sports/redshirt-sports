@@ -95,13 +95,16 @@ export async function POST(request: Request) {
         );
   if (affiliations && affiliations.unknownSubdivisions.length > 0) {
     console.warn(
-      `School ${school._id}: subdivision overrides Postgres doesn't have; run the admin subdivision loader.`,
+      "School %s: subdivision overrides Postgres doesn't have; run the admin subdivision loader.",
+      school._id,
       affiliations.unknownSubdivisions,
     );
   }
   if (affiliations && affiliations.skipped.length > 0) {
     console.warn(
-      `School ${school._id}: ${affiliations.skipped.length} affiliations name a conference or sport Postgres doesn't have; run the admin conference loader.`,
+      "School %s: %d affiliations name a conference or sport Postgres doesn't have; run the admin conference loader.",
+      school._id,
+      affiliations.skipped.length,
       affiliations.skipped,
     );
   }
