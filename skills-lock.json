@@ -22,8 +22,8 @@
       "sourceType": "github"
     },
     "improve-codebase-architecture": {
-      "commit": "8497ce434abe59d36dc159ef47d46b4f84912c4f",
-      "computedHash": "5d69191136d3a0d622ff3a4a07dfa96ec286326380946b8a5e335d5cb6f6b8bc",
+      "commit": "558baad362af1352fb24c7998d758ba15ed8d581",
+      "computedHash": "a29257203a34853650b57382c47021713d7124401f57e8c7c7e5347a0fbd9455",
       "skillPath": "skills/engineering/improve-codebase-architecture/SKILL.md",
       "source": "mattpocock/skills",
       "sourceType": "github"
@@ -36,8 +36,8 @@
       "sourceType": "github"
     },
     "sanity-best-practices": {
-      "commit": "ca04c57519a06ea82bb14050010e55bc9eb624c4",
-      "computedHash": "ee254b63613debc3fadfaa5d6b4ea4a4ea6b36c01c43a7cac1e348514bba863f",
+      "commit": "535d0f7f665131857b25ade4747bb648e00355b3",
+      "computedHash": "24a5530335e1f0ac3da122288d8d327fc4c5c19f4e99d6e3376c366944ed9b46",
       "skillPath": "skills/sanity-best-practices/SKILL.md",
       "source": "sanity-io/agent-toolkit",
       "sourceType": "github"
