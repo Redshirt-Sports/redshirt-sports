@@ -75,7 +75,8 @@ export async function POST(request: Request) {
   }
   if (result.subdivisions && result.subdivisions.skipped.length > 0) {
     console.warn(
-      `Conference ${conference._id}: subdivisions Postgres doesn't have; run the admin subdivision loader.`,
+      "Conference %s: subdivisions Postgres doesn't have; run the admin subdivision loader.",
+      conference._id,
       result.subdivisions.skipped,
     );
   }

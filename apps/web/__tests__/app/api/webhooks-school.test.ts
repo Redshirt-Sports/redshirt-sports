@@ -138,6 +138,7 @@ describe("POST /api/webhooks/sanity/school", () => {
       );
       expect(warn).toHaveBeenCalledWith(
         expect.stringContaining("admin subdivision loader"),
+        "sanity-school-1",
         ["sanity-new-subdivision"],
       );
       warn.mockRestore();
@@ -162,6 +163,8 @@ describe("POST /api/webhooks/sanity/school", () => {
       expect(await res.json()).toMatchObject({ skippedAffiliations: 1 });
       expect(warn).toHaveBeenCalledWith(
         expect.stringContaining("admin conference loader"),
+        "sanity-school-1",
+        1,
         skipped,
       );
       warn.mockRestore();

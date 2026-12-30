@@ -140,6 +140,7 @@ describe("POST /api/webhooks/sanity/conference", () => {
     );
     expect(warn).toHaveBeenCalledWith(
       expect.stringContaining("admin subdivision loader"),
+      "sanity-big-sky",
       skipped,
     );
     warn.mockRestore();
