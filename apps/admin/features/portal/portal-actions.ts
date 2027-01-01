@@ -50,6 +50,7 @@ import {
   searchPortalSchools,
   setPlayerHidden,
   updateEnrollmentStartYear,
+  updateImportedPortalRow,
   updatePlayerBio,
   updatePlayerSport,
   updateRecruitmentDetails,
@@ -817,6 +818,34 @@ export async function applyPortalImport(input: unknown) {
   });
   refresh();
   return results;
+}
+
+const importEditSchema = z.object({
+  playerId,
+  line: z.number().int().min(1),
+  before: z.unknown(),
+  after: z.unknown(),
+  allowUnlistedSchools: z.boolean().optional(),
+});
+
+/** Save an edit to a row after it was imported. Live at the next push. */
+export async function updatePortalImport(input: unknown) {
+  await requireArea("portal");
+  const edit = importEditSchema.parse(input);
+  const result = await updateImportedPortalRow(
+    {
+      playerId: edit.playerId,
+      line: edit.line,
+      before: edit.before,
+      after: edit.after,
+    },
+    {
+      allowUnlistedSchools: edit.allowUnlistedSchools,
+      actorUserId: await actorId(),
+    },
+  );
+  refresh(edit.playerId);
+  return result;
 }
 
 /** Optional: blank means it wasn't reported. */

@@ -1,7 +1,12 @@
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import type { ZodError } from "zod";
 
 import { primaryDb as db } from "../client";
-import { isValidPosition } from "../portal/constants";
+import {
+  guessOriginStartYear,
+  isValidPosition,
+  type PlayerClassCode,
+} from "../portal/constants";
 import {
   type PortalImportOutcome,
   type PortalImportPastOutcome,
@@ -20,19 +25,28 @@ import {
   recruitmentsTable,
   schoolsTable,
 } from "../schema";
-import { addPlayerExternalId } from "./player-external-ids";
+import {
+  addPlayerExternalId,
+  removePlayerExternalId,
+} from "./player-external-ids";
 import { PortalWriteError } from "./players";
 import {
   addPastEnrollment,
   createPortalPlayer,
   listPortalSports,
   searchPortalSchools,
+  updateEnrollmentStartYear,
+  updatePlayerBio,
+  updatePlayerSport,
+  updateRecruitmentDetails,
 } from "./portal-admin";
 import {
   openRecruitment,
   recordPastTransfer,
   recordRecruitmentEvents,
+  replaceRecruitmentEvents,
   stageEnteredRecruitment,
+  updateTransferOrigin,
 } from "./recruitments";
 
 /*
@@ -57,6 +71,67 @@ const sameSchool = (stored: School, school: ResolvedSchool) =>
       stored.schoolName?.toLowerCase() === school.schoolName.toLowerCase();
 
 const dayOf = (value: Date) => value.toISOString().slice(0, 10);
+
+/** Same type, school and day. Enrolled has no day of its own: any will do. */
+const isOnFile = (
+  row: School & { type: string; occurredAt: Date },
+  event: { type: string; occurredAt: Date; school: ResolvedSchool | null },
+) =>
+  row.type === event.type &&
+  (event.type === "enrolled" ||
+    dayOf(row.occurredAt) === dayOf(event.occurredAt)) &&
+  (event.school === null
+    ? row.schoolId === null && row.schoolName === null
+    : sameSchool(row, event.school));
+
+/** One school in a player's career. Ids and links are 0 for one a preview made up. */
+type Stint = School & {
+  id: number;
+  startYear: number;
+  endYear: number | null;
+  viaRecruitmentId: number | null;
+};
+
+const newStint = (
+  school: ResolvedSchool,
+  startYear: number,
+  endYear: number | null,
+): Stint => ({
+  id: 0,
+  schoolId: "schoolId" in school ? school.schoolId : null,
+  schoolName: "schoolName" in school ? school.schoolName : null,
+  startYear,
+  endYear,
+  viaRecruitmentId: null,
+});
+
+/**
+ * The stint a move led to. Someone can play at a school twice, so it's the
+ * first one there after the season they started at the school they left, and
+ * the latest when that isn't known.
+ */
+function stintAfter(
+  career: Stint[],
+  school: ResolvedSchool,
+  fromStartYear: number | null | undefined,
+) {
+  const there = career
+    .filter((stint) => sameSchool(stint, school))
+    .sort((a, b) => a.startYear - b.startYear);
+  return (
+    (fromStartYear
+      ? there.find((stint) => stint.startYear > fromStartYear)
+      : undefined) ?? there.at(-1)
+  );
+}
+
+const differs = <T extends object>(a: T, b: T) =>
+  (Object.keys(b) as Array<keyof T>).some((key) => a[key] !== b[key]);
+
+/** Stop an edit with a message for the admin. */
+function refuse(message: string): never {
+  throw new PortalWriteError("invalid_transition", message);
+}
 
 type PendingEvent = {
   type: PortalImportRow["events"][number]["type"];
@@ -231,10 +306,11 @@ function importer(options: PortalImportOptions) {
     ];
   }
 
-  /** The row's moves the entry doesn't have yet (same type, school and day; enrolled: any day). */
-  async function newEvents(recruitmentId: number, events: PendingEvent[]) {
-    const stored = await db
+  /** An entry's moves that haven't been undone, oldest first. */
+  function liveEvents(recruitmentId: number) {
+    return db
       .select({
+        id: recruitmentEventsTable.id,
         type: recruitmentEventsTable.type,
         occurredAt: recruitmentEventsTable.occurredAt,
         schoolId: recruitmentEventsTable.schoolId,
@@ -246,19 +322,15 @@ function importer(options: PortalImportOptions) {
           eq(recruitmentEventsTable.recruitmentId, recruitmentId),
           isNull(recruitmentEventsTable.voidedAt),
         ),
-      );
+      )
+      .orderBy(recruitmentEventsTable.occurredAt, recruitmentEventsTable.id);
+  }
+
+  /** The row's moves the entry doesn't have yet. */
+  async function newEvents(recruitmentId: number, events: PendingEvent[]) {
+    const stored = await liveEvents(recruitmentId);
     return events.filter(
-      (event) =>
-        !stored.some(
-          (row) =>
-            row.type === event.type &&
-            // Enrolled has no day of its own: one at the school is enough.
-            (event.type === "enrolled" ||
-              dayOf(row.occurredAt) === dayOf(event.occurredAt)) &&
-            (event.school === null
-              ? row.schoolId === null && row.schoolName === null
-              : sameSchool(row, event.school)),
-        ),
+      (event) => !stored.some((row) => isOnFile(row, event)),
     );
   }
 
@@ -285,6 +357,37 @@ function importer(options: PortalImportOptions) {
       );
   }
 
+  /** The row's sport, schools and moves looked up, or why it can't be saved. */
+  async function resolveRow(row: PortalImportRow) {
+    const skip = (note: string) => ({ problem: note }) as const;
+    const sport = await sportFor(row.sport);
+    if (!sport) return skip(`"${row.sport}" isn't a portal sport`);
+    if (row.position && !isValidPosition(sport.slug, row.position)) {
+      return skip(`${row.position} isn't a ${sport.slug} position`);
+    }
+    const origin = await resolveSchool(row.origin);
+    if (typeof origin === "string") return skip(`Origin school: ${origin}`);
+
+    const announced = row.status === "announced";
+    const events: PendingEvent[] = [];
+    for (const event of [...row.events].sort(
+      (a, b) => a.occurredAt.getTime() - b.occurredAt.getTime(),
+    )) {
+      const school = event.school ? await resolveSchool(event.school) : null;
+      if (typeof school === "string") return skip(`${event.type}: ${school}`);
+      events.push({ type: event.type, occurredAt: event.occurredAt, school });
+    }
+    if (announced && events.length > 0) {
+      return skip(
+        "An announced player can't have moves yet: clear status or the moves",
+      );
+    }
+    if (events.some((event) => event.occurredAt < row.enteredAt)) {
+      return skip("A move is dated before entered_at");
+    }
+    return { sport, origin, announced, events };
+  }
+
   /** The row's own entry: the player, opened or created, and their moves. */
   async function importEntry(row: PortalImportRow): Promise<{
     outcome: PortalImportOutcome;
@@ -293,44 +396,11 @@ function importer(options: PortalImportOptions) {
     sportId?: string;
     origin?: ResolvedSchool;
   }> {
-    const sport = await sportFor(row.sport);
-    if (!sport) {
-      return {
-        outcome: "skipped",
-        note: `"${row.sport}" isn't a portal sport`,
-      };
+    const resolved = await resolveRow(row);
+    if ("problem" in resolved) {
+      return { outcome: "skipped", note: resolved.problem };
     }
-    if (row.position && !isValidPosition(sport.slug, row.position)) {
-      return {
-        outcome: "skipped",
-        note: `${row.position} isn't a ${sport.slug} position`,
-      };
-    }
-    const origin = await resolveSchool(row.origin);
-    if (typeof origin === "string") {
-      return { outcome: "skipped", note: `Origin school: ${origin}` };
-    }
-
-    const announced = row.status === "announced";
-    const events: PendingEvent[] = [];
-    for (const event of [...row.events].sort(
-      (a, b) => a.occurredAt.getTime() - b.occurredAt.getTime(),
-    )) {
-      const school = event.school ? await resolveSchool(event.school) : null;
-      if (typeof school === "string") {
-        return { outcome: "skipped", note: `${event.type}: ${school}` };
-      }
-      events.push({ type: event.type, occurredAt: event.occurredAt, school });
-    }
-    if (announced && events.length > 0) {
-      return {
-        outcome: "skipped",
-        note: "An announced player can't have moves yet: clear status or the moves",
-      };
-    }
-    if (events.some((event) => event.occurredAt < row.enteredAt)) {
-      return { outcome: "skipped", note: "A move is dated before entered_at" };
-    }
+    const { sport, origin, announced, events } = resolved;
 
     const source = {
       sourceType: row.sourceType ?? null,
@@ -495,16 +565,43 @@ function importer(options: PortalImportOptions) {
     };
   }
 
-  /** The row's earlier transfers, once its player exists. */
+  /**
+   * The row's earlier transfers, once its player exists. Results are in the
+   * row's order. They're worked latest first, since each needs the school it
+   * led to in the career already. A preview keeps the career it would leave
+   * in memory, so a chain of schools is checked the way it would be saved.
+   */
   async function importPast(
     row: PortalImportRow,
     player: { playerId?: number; sportId?: string; origin?: ResolvedSchool },
   ): Promise<PortalImportResult["past"]> {
+    const { playerId, sportId, origin } = player;
     const results: PortalImportResult["past"] = [];
-    for (const past of row.pastTransfers) {
+    const order = row.pastTransfers
+      .map((past, index) => ({ past, index }))
+      .sort((a, b) =>
+        a.past.fromStartYear && b.past.fromStartYear
+          ? b.past.fromStartYear - a.past.fromStartYear || a.index - b.index
+          : a.index - b.index,
+      );
+    let career: Stint[] =
+      playerId && sportId ? await careerOf(playerId, sportId) : [];
+    if (!apply && origin && !career.some((stint) => stint.endYear === null)) {
+      career.push(
+        newStint(
+          origin,
+          row.originStartYear ??
+            guessOriginStartYear(row.cycleYear, row.classAtEntry),
+          null,
+        ),
+      );
+    }
+
+    for (const { past, index } of order) {
       const label = `${await schoolLabel(past.from)} → ${past.to ? await schoolLabel(past.to) : "origin"}`;
-      const done = (outcome: PortalImportPastOutcome, note: string) =>
-        results.push({ outcome, note: `${label}: ${note}` });
+      const done = (outcome: PortalImportPastOutcome, note: string) => {
+        results[index] = { outcome, note: `${label}: ${note}` };
+      };
       const dates = [past.enteredAt, past.committedAt, past.signedAt].filter(
         (value): value is Date => value instanceof Date,
       );
@@ -518,23 +615,18 @@ function importer(options: PortalImportOptions) {
         done("skipped", "committed and signed dates need past_entered_at");
         continue;
       }
-      if (!player.playerId || !player.sportId || !player.origin) {
-        // A preview of a new player: nothing to look up yet.
-        done(
-          apply ? "skipped" : "recorded",
-          apply ? "player not found" : "with the new player",
-        );
+      if (!sportId || !origin || (apply && !playerId)) {
+        done("skipped", "player not found");
         continue;
       }
       try {
         const from = await resolveSchool(past.from);
-        const to = past.to ? await resolveSchool(past.to) : player.origin;
+        const to = past.to ? await resolveSchool(past.to) : origin;
         if (typeof from === "string" || typeof to === "string") {
           done("skipped", typeof from === "string" ? from : (to as string));
           continue;
         }
-        const career = await careerOf(player.playerId, player.sportId);
-        const toStint = career.find((stint) => sameSchool(stint, to));
+        const toStint = stintAfter(career, to, past.fromStartYear);
         if (!toStint) {
           done("skipped", "no stint at the school they moved to");
           continue;
@@ -555,40 +647,62 @@ function importer(options: PortalImportOptions) {
             );
             continue;
           }
-          if (!apply) {
-            done(
-              "recorded",
-              schoolOnly
-                ? "adds the school; no transfer without past_entered_at"
-                : `adds the school, then the ${toStint.startYear} transfer`,
+          const startYear = past.fromStartYear;
+          const endYear = past.fromEndYear ?? toStint.startYear - 1;
+          if (apply && playerId) {
+            await addPastEnrollment({
+              playerId,
+              sportId,
+              schoolId: "schoolId" in from ? from.schoolId : null,
+              schoolName: "schoolName" in from ? from.schoolName : null,
+              startYear,
+              endYear,
+              actorUserId,
+            });
+            career = await careerOf(playerId, sportId);
+          } else {
+            if (endYear < startYear) {
+              done(
+                "skipped",
+                `last season there (${endYear}) is before the first (${startYear})`,
+              );
+              continue;
+            }
+            const overlap = career.find(
+              (stint) =>
+                stint.startYear <= endYear &&
+                (stint.endYear ?? Number.POSITIVE_INFINITY) >= startYear,
             );
-            continue;
+            if (overlap) {
+              done(
+                "skipped",
+                `${startYear}–${endYear} overlaps another school (${overlap.startYear}–${overlap.endYear ?? "now"})`,
+              );
+              continue;
+            }
+            career.push(newStint(from, startYear, endYear));
           }
-          await addPastEnrollment({
-            playerId: player.playerId,
-            sportId: player.sportId,
-            schoolId: "schoolId" in from ? from.schoolId : null,
-            schoolName: "schoolName" in from ? from.schoolName : null,
-            startYear: past.fromStartYear,
-            endYear: past.fromEndYear ?? toStint.startYear - 1,
-            actorUserId,
-          });
         }
         if (!past.enteredAt) {
           done(
             inCareer ? "unchanged" : "recorded",
             inCareer
               ? "already in their career"
-              : "added the school; no transfer without past_entered_at",
+              : `${apply ? "added" : "adds"} the school; no transfer without past_entered_at`,
           );
           continue;
         }
-        if (!apply) {
-          done("recorded", `the ${toStint.startYear} transfer`);
+        if (!apply || !playerId) {
+          // Marks the stint as explained, as recording the transfer will.
+          toStint.viaRecruitmentId = 0;
+          done(
+            "recorded",
+            `${inCareer ? "" : "adds the school, then "}the ${toStint.startYear} transfer`,
+          );
           continue;
         }
         const result = await recordPastTransfer({
-          playerId: player.playerId,
+          playerId,
           toEnrollmentId: toStint.id,
           enteredAt: past.enteredAt,
           committedAt: past.committedAt ?? null,
@@ -600,6 +714,7 @@ function importer(options: PortalImportOptions) {
           sourceNote: row.sourceNote ?? null,
           actorUserId,
         });
+        career = await careerOf(playerId, sportId);
         done("recorded", `the ${result.cycleYear} transfer`);
       } catch (error) {
         done("failed", errorText(error));
@@ -608,12 +723,324 @@ function importer(options: PortalImportOptions) {
     return results;
   }
 
-  return { importEntry, importPast };
+  /**
+   * Save an edit to a row that was already imported. Everything the edited row
+   * fills in ends up on the player; a field is cleared only when `before` had
+   * it and `after` doesn't, so what was never in the sheet stays as it is.
+   * Every step compares with what's on file, so saving again after a failure
+   * picks up where it stopped.
+   */
+  async function updateImported(
+    playerId: number,
+    before: PortalImportRow,
+    after: PortalImportRow,
+  ): Promise<{ changed: string[]; past: PortalImportResult["past"] }> {
+    if (before.sport !== after.sport || before.cycleYear !== after.cycleYear) {
+      refuse("Sport and cycle can't change after the import");
+    }
+    const was = await resolveRow(before);
+    const now = await resolveRow(after);
+    if ("problem" in now) refuse(now.problem);
+    if ("problem" in was) refuse(was.problem);
+    const sportId = now.sport.id;
+    const entries = await findEntries([playerId], sportId, after.cycleYear);
+    const [entry] = entries;
+    if (!entry || entries.length > 1) {
+      refuse(
+        entry
+          ? "They have more than one entry this cycle: edit it on their page"
+          : "Their portal entry is gone",
+      );
+    }
+    const changed: string[] = [];
+    /** What a field should be: as typed, cleared if it was typed before, else as on file. */
+    const merged = <T>(next: T | null | undefined, last: unknown, saved: T) =>
+      next ?? (last === null || last === undefined ? saved : null);
+
+    if (!sameSchool(entry, now.origin)) {
+      await updateTransferOrigin({
+        playerId,
+        recruitmentId: entry.recruitmentId,
+        origin: now.origin,
+        actorUserId,
+      });
+      changed.push("origin school");
+    }
+
+    const [bio] = await db
+      .select({
+        firstName: playersTable.firstName,
+        lastName: playersTable.lastName,
+        suffix: playersTable.suffix,
+        hometownCity: playersTable.hometownCity,
+        hometownState: playersTable.hometownState,
+        highSchoolId: playersTable.highSchoolId,
+        highSchoolName: playersTable.highSchoolName,
+        hsGradYear: playersTable.hsGradYear,
+      })
+      .from(playersTable)
+      .where(eq(playersTable.id, playerId));
+    if (!bio) refuse("Player not found");
+    const highSchoolName = merged(
+      after.highSchool,
+      before.highSchool,
+      bio.highSchoolName,
+    );
+    const nextBio = {
+      firstName: after.firstName,
+      lastName: after.lastName,
+      suffix: merged(after.suffix, before.suffix, bio.suffix),
+      hometownCity: merged(
+        after.hometownCity,
+        before.hometownCity,
+        bio.hometownCity,
+      ),
+      hometownState: merged(
+        after.hometownState,
+        before.hometownState,
+        bio.hometownState,
+      ),
+      highSchoolId:
+        highSchoolName === bio.highSchoolName ? bio.highSchoolId : null,
+      highSchoolName,
+      hsGradYear: bio.hsGradYear,
+    };
+    if (differs(bio, nextBio)) {
+      await updatePlayerBio({ ...nextBio, playerId, actorUserId });
+      changed.push("bio");
+    }
+
+    const [attributes] = await db
+      .select({
+        position: playerSportsTable.position,
+        heightIn: playerSportsTable.heightIn,
+        weightLb: playerSportsTable.weightLb,
+      })
+      .from(playerSportsTable)
+      .where(
+        and(
+          eq(playerSportsTable.playerId, playerId),
+          eq(playerSportsTable.sportId, sportId),
+        ),
+      );
+    if (attributes) {
+      const next = {
+        position: merged(after.position, before.position, attributes.position),
+        heightIn: merged(after.heightIn, before.heightIn, attributes.heightIn),
+        weightLb: merged(after.weightLb, before.weightLb, attributes.weightLb),
+      };
+      if (differs(attributes, next)) {
+        await updatePlayerSport({
+          playerId,
+          sportId,
+          attributes: next,
+          actorUserId,
+        });
+        changed.push("position and size");
+      }
+    }
+
+    const [details] = await db
+      .select({
+        classAtEntry: recruitmentsTable.classAtEntry,
+        eligibilityYears: recruitmentsTable.eligibilityYears,
+        isGradTransfer: recruitmentsTable.isGradTransfer,
+        originEnrollmentId: recruitmentsTable.originEnrollmentId,
+        originStartYear: playerEnrollmentsTable.startYear,
+      })
+      .from(recruitmentsTable)
+      .leftJoin(
+        playerEnrollmentsTable,
+        eq(playerEnrollmentsTable.id, recruitmentsTable.originEnrollmentId),
+      )
+      .where(eq(recruitmentsTable.id, entry.recruitmentId));
+    if (!details) refuse("Their portal entry is gone");
+    const savedDetails = {
+      classAtEntry: details.classAtEntry as PlayerClassCode | null,
+      eligibilityYears: details.eligibilityYears,
+      isGradTransfer: details.isGradTransfer,
+    };
+    const nextDetails = {
+      classAtEntry: merged(
+        after.classAtEntry,
+        before.classAtEntry,
+        savedDetails.classAtEntry,
+      ),
+      eligibilityYears: merged(
+        after.eligibilityYears,
+        before.eligibilityYears,
+        savedDetails.eligibilityYears,
+      ),
+      isGradTransfer:
+        after.isGradTransfer ||
+        (before.isGradTransfer ? false : savedDetails.isGradTransfer),
+    };
+    if (differs(savedDetails, nextDetails)) {
+      await updateRecruitmentDetails({
+        ...nextDetails,
+        playerId,
+        recruitmentId: entry.recruitmentId,
+        actorUserId,
+      });
+      changed.push("class and eligibility");
+    }
+    if (
+      after.originStartYear &&
+      details.originEnrollmentId !== null &&
+      after.originStartYear !== details.originStartYear
+    ) {
+      await updateEnrollmentStartYear({
+        playerId,
+        enrollmentId: details.originEnrollmentId,
+        startYear: after.originStartYear,
+        actorUserId,
+      });
+      changed.push("first season");
+    }
+
+    if (await updateEspnId(playerId, before.espnId, after.espnId)) {
+      changed.push("ESPN id");
+    }
+    if (await updateMoves(entry.recruitmentId, before, after, was, now)) {
+      changed.push("moves");
+    }
+
+    const past =
+      after.pastTransfers.length > 0
+        ? await importPast(after, { playerId, sportId, origin: now.origin })
+        : [];
+    if (past.some((each) => each.outcome === "recorded")) {
+      changed.push("earlier transfers");
+    }
+    return { changed, past };
+  }
+
+  /** True when the player's ESPN id changed. */
+  async function updateEspnId(
+    playerId: number,
+    before: string | null | undefined,
+    after: string | null | undefined,
+  ) {
+    if (!before && !after) return false;
+    const ids = await db
+      .select({
+        id: playerExternalIdsTable.id,
+        playerId: playerExternalIdsTable.playerId,
+        externalId: playerExternalIdsTable.externalId,
+      })
+      .from(playerExternalIdsTable)
+      .where(
+        and(
+          eq(playerExternalIdsTable.provider, "espn"),
+          or(
+            eq(playerExternalIdsTable.playerId, playerId),
+            after ? eq(playerExternalIdsTable.externalId, after) : undefined,
+          ),
+        ),
+      );
+    const own = ids.find((each) => each.playerId === playerId);
+    if ((own?.externalId ?? null) === (after ?? null)) return false;
+    const owner = ids.find((each) => each.playerId !== playerId);
+    if (owner) {
+      refuse(
+        `Player ${owner.playerId} already has ESPN id ${after}. If they're the same person, merge them`,
+      );
+    }
+    // Only the id this sheet gave them is replaced; any other is refused below.
+    if (own && own.externalId === before) {
+      await removePlayerExternalId({ playerId, id: own.id, actorUserId });
+      if (!after) return true;
+    }
+    if (!after) return false;
+    await addPlayerExternalId({
+      playerId,
+      provider: "espn",
+      externalId: after,
+      actorUserId,
+    });
+    return true;
+  }
+
+  /**
+   * Swap the moves an edit changed. Moves are kept up to the first one that
+   * differs; it and the sheet's later ones are undone and recorded again, so
+   * they stay in order even when they share a day. Moves that never came from
+   * the sheet (an offer added since) are left alone.
+   */
+  async function updateMoves(
+    recruitmentId: number,
+    before: PortalImportRow,
+    after: PortalImportRow,
+    was: { events: PendingEvent[] },
+    now: { events: PendingEvent[] },
+  ) {
+    const opening = (row: PortalImportRow) => ({
+      type: row.status,
+      occurredAt: row.enteredAt,
+      school: null,
+    });
+    const old = [opening(before), ...was.events];
+    const next = [opening(after), ...now.events];
+    const same = (
+      a: (typeof old)[number] | undefined,
+      b: (typeof old)[number] | undefined,
+    ) =>
+      a !== undefined &&
+      b !== undefined &&
+      a.type === b.type &&
+      (a.type === "enrolled" ||
+        a.occurredAt.getTime() === b.occurredAt.getTime()) &&
+      JSON.stringify(a.school) === JSON.stringify(b.school);
+    let kept = 0;
+    while (same(old[kept], next[kept])) kept++;
+    if (kept === old.length && kept === next.length) return false;
+
+    const live = await liveEvents(recruitmentId);
+    const undone = new Set<number>();
+    for (const [index, event] of old.entries()) {
+      if (index < kept) continue;
+      const match = live.find(
+        (row) =>
+          !undone.has(row.id) &&
+          row.type === event.type &&
+          // The opening is the only one of its type, whatever day it has.
+          (index === 0 || isOnFile(row, event)),
+      );
+      if (match) undone.add(match.id);
+    }
+    const add = next
+      .slice(kept)
+      .filter(
+        (event) =>
+          !live.some((row) => !undone.has(row.id) && isOnFile(row, event)),
+      );
+    if (undone.size === 0 && add.length === 0) return false;
+    await replaceRecruitmentEvents({
+      recruitmentId,
+      voidEventIds: [...undone],
+      add: add.map((event) => ({
+        ...event,
+        sourceType: after.sourceType ?? null,
+        sourceUrl: after.sourceUrl ?? null,
+        sourceNote: after.sourceNote ?? null,
+      })),
+      reason: "Corrected after import.",
+      actorUserId,
+    });
+    return true;
+  }
+
+  return { importEntry, importPast, updateImported };
 }
 
 function errorText(error: unknown) {
   if (error instanceof PortalWriteError) return error.message;
   return error instanceof Error ? error.message : String(error);
+}
+
+function issueText(error: ZodError) {
+  const issue = error.issues[0];
+  return `${issue?.path.join(".") || "Row"}: ${issue?.message ?? "invalid"}`;
 }
 
 function rowName(value: unknown) {
@@ -641,12 +1068,11 @@ export async function importPortalRows(
     const name = rowName(value);
     const parsed = portalImportRowSchema.safeParse(value);
     if (!parsed.success) {
-      const issue = parsed.error.issues[0];
       results.push({
         line,
         name,
         outcome: "skipped",
-        note: `${issue?.path.join(".") || "Row"}: ${issue?.message ?? "invalid"}`,
+        note: issueText(parsed.error),
         past: [],
       });
       continue;
@@ -677,4 +1103,45 @@ export async function importPortalRows(
     }
   }
   return results;
+}
+
+/**
+ * Save an edit to one imported row: `before` as it was imported, `after` as
+ * it is now. Bad input comes back as `skipped`, a refused write as `failed`;
+ * parts saved before a refusal stay, and saving again finishes the rest.
+ */
+export async function updateImportedPortalRow(
+  input: { playerId: number; line: number; before: unknown; after: unknown },
+  options: Omit<PortalImportOptions, "apply">,
+): Promise<PortalImportResult> {
+  const base = {
+    line: input.line,
+    name: rowName(input.after),
+    playerId: input.playerId,
+    past: [],
+  };
+  const before = portalImportRowSchema.safeParse(input.before);
+  const after = portalImportRowSchema.safeParse(input.after);
+  if (!before.success || !after.success) {
+    const error = after.error ?? before.error;
+    return {
+      ...base,
+      outcome: "skipped",
+      note: error ? issueText(error) : "invalid",
+    };
+  }
+  try {
+    const { changed, past } = await importer({
+      ...options,
+      apply: true,
+    }).updateImported(input.playerId, before.data, after.data);
+    return {
+      ...base,
+      outcome: changed.length > 0 ? "updated" : "unchanged",
+      note: changed.length > 0 ? `Saved ${changed.join(", ")}` : "No changes",
+      past,
+    };
+  } catch (error) {
+    return { ...base, outcome: "failed", note: errorText(error) };
+  }
 }
