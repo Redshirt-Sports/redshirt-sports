@@ -12,14 +12,14 @@ This API is intentionally decoupled from `apps/web`'s internal endpoints and exi
 
 ## Motivation
 
-- There are currently no partner integrations to migrate, so the new API contract can be chosen deliberately rather than preserving an earlier partner contract. Existing public rankings endpoint usage still needs investigation before changing those endpoints.
+- There are currently no partner integrations to migrate, so the new API contract can be chosen deliberately rather than preserving an earlier partner contract. The existing public rankings endpoints see very little traffic and will be deprecated once this API is live.[^answers]
 - Existing public JSON endpoints live inside `apps/web/app/api/v1/` (e.g. `docs/rankings-api.md`), are unauthenticated, rate-limited by IP, and tightly coupled to `apps/web`.
 - External partners need a predictable, documented contract for traversing the college sports hierarchy (`sport → division → conference → school`) plus published rankings without depending on internal web routes.
 - Keeping the external API in its own app lets us apply stricter auth, rate limiting, caching, and versioning independently of `apps/web`.
 
 ## Non-goals
 
-- Replacing or breaking the existing unauthenticated `/api/v1/college/[sport]/rankings/` endpoints in `apps/web` as part of this rollout. Their long-term future remains an open question pending a usage review.
+- Replacing or breaking the existing unauthenticated `/api/v1/college/[sport]/rankings/` endpoints in `apps/web` as part of this rollout. They will be deprecated once the new API is live (see [Legacy endpoints](#legacy-endpoints)).
 - Arbitrary filtering / search (`?q=...`, field selectors) in v1. Explicit division, subdivision, conference, poll, and rankings-date filters are in scope.
 - Exposing internal CMS asset blobs (e.g. Sanity `image` jsonb) in v1 responses.
 - Write operations (POST/PUT/DELETE) or voter/admin endpoints.
@@ -62,7 +62,9 @@ Sport-dependent collection routes are scoped under `/{sport}/`, with placement s
 
 Studio already separates governing bodies, classifications, and sport subgroupings. Existing sync projections map classifications and subgroupings into Postgres `divisions`, retaining the subgrouping's parent; the API does not need a governing-body table or filter.[^placement] FBS/FCS are official NCAA football subdivisions; mid-major/power-conferences are unofficial basketball groupings used by this site, not NCAA designations. In v1 this distinction is documented here and in the public API docs rather than adding a metadata field.
 
-For v1, use `division` as the public term for a classification, including `naia` alongside `d1`, `d2`, and `d3`. NAIA is not an NCAA division; the common filter groups the classifications already used in Studio. Do not add a `governingBody` filter. This is the proposed approach for RFC feedback; NAIA data coverage still needs verification.
+Use `division` as the public term for a classification, including `naia` alongside `d1`, `d2`, and `d3`. NAIA is not an NCAA division; the common filter groups the classifications already used in Studio. Do not add a `governingBody` filter.
+
+NAIA is held out of the launch until its data coverage improves: omit NAIA from division lists and from school and conference affiliations, and return `400 INVALID_FILTER` for `division=naia`.
 
 `getSchoolPlacement` is a useful precedent for separate fields, but currently takes the division from the conference even when an override is present. Do not import the recruitment module into the public API or silently change recruitment snapshots as part of this work; implement and test the public placement rules in the public query module.[^recruitment]
 
@@ -144,13 +146,13 @@ Use the existing Upstash service as a shared, cache-aside store, not Next's cach
 | Cached data | TTL |
 | --- | --- |
 | Catalog collections/details | 300 seconds |
-| Rankings, poll discovery, available years/weeks | 60 seconds |
+| Rankings, poll discovery, available years/weeks | 300 seconds |
 
 - Keys include API contract version, deployment/environment namespace, a shared data-generation token, resource, and canonical validated parameters (including defaults, filters, pagination, and normalized week aliases). Never include a partner credential. All v1 keys see the same public dataset.
 - Start with one generation token for all API data in that environment. Rotate it after a relevant committed write; no key scan/delete is needed. Readers capture the token before querying and write only under that token, so an old in-flight read cannot refill the new generation. Missing tokens are initialized atomically with a fresh unique token, never a reused default. Old entries expire by TTL. Coarse invalidation is intentional at this scale; finer-grained tags are deferred.
 - Rotate after manual publish, republish, unpublish, automatic publishing, poll metadata changes, and catalog sync/load changes (sports, classifications, subdivisions, conferences, schools and affiliations). Manual admin actions and the web cron are separate publish callers and both must participate. Existing `rankingsInvalidationTags`/Next revalidation alone cannot invalidate Upstash entries.[^publishing]
 - Share only framework-independent cache-key/invalidation code between the server apps, using the existing Redis credentials. Call invalidation after commit, within an awaited operation or a supported lifecycle hook. Do not have admin import the Hono app or add a public cache-purge endpoint.
-- If cache reads/writes fail after rate limiting succeeded, query Postgres and return the normal result. If invalidation fails after a DB commit, report the failure without claiming the write rolled back; TTLs provide bounded eventual freshness, not immediate data consistency. In-flight reads and failed invalidation may briefly serve a prior generation. Immediate **key revocation** is unaffected because authentication is uncached.
+- If cache reads/writes fail after rate limiting succeeded, query Postgres and return the normal result. If invalidation fails after a DB commit, report the failure without claiming the write rolled back; TTLs (the backstop to generation rotation) provide bounded eventual freshness, not immediate data consistency. In-flight reads and failed invalidation may briefly serve a prior generation. Immediate **key revocation** is unaffected because authentication is uncached.
 
 ## Route Design
 
@@ -169,11 +171,11 @@ GET /v1/{sport}/subdivisions
 GET /v1/{sport}/subdivisions/{subdivision}
 
 GET /v1/{sport}/conferences
-GET /v1/{sport}/conferences/{conference}
+GET /v1/{sport}/conferences/{conference}           # by ID or slug
 
 GET /v1/{sport}/schools
 
-GET /v1/schools/{school}                             # single school info by Sanity ID or slug
+GET /v1/schools/{school}                             # single school info by ID or slug
 
 GET /v1/{sport}/polls
 GET /v1/{sport}/polls/{poll}/years
@@ -187,22 +189,23 @@ GET /v1/{sport}/rankings?poll=fcs&year=2026&week=5    # specific season week
 
 - Single-school detail lives at `/v1/schools/{school}` because school identity is independent of sport; sport-specific affiliations are included in the detail response.
 - Conferences support `division` and `subdivision` filters. Schools support `division`, `subdivision`, and `conference` filters. Subdivisions support a parent `division` filter. Scope filters use slugs. Omitted filters do not narrow the collection; supplied filters combine with AND semantics on the **same affiliation**, not different affiliations of a school.
-- Examples: `GET /v1/football/conferences?division=d1&subdivision=fcs` and `GET /v1/football/schools?subdivision=fcs&conference=big-sky`.
-- NAIA uses the same classification filter: `GET /v1/football/schools?division=naia` and `GET /v1/football/conferences?division=naia`. It does not require a separate governing-body filter or an artificial subdivision.
+- Examples: `GET /v1/football/conferences?division=d1&subdivision=fcs` and `GET /v1/football/schools?subdivision=fcs&conference=big-sky-conference`. Existing conference slugs are kept, since site URLs use them.
+- When NAIA is enabled, it uses the same classification filter: `division=naia`. It does not require a separate governing-body filter or an artificial subdivision.
 - Rankings require a `poll` filter. Omit both `year` and `week` for the latest published rankings, or supply both for a specific season week. Existing preseason/final-rankings week aliases remain supported. Missing required, malformed, repeated, or incompatible filters return `400` rather than silently changing the query scope.
 - Date validation accepts four-digit years `1000`–`9999` and integer weeks `0`–`999`, with `preseason` normalized to `0` and `final-rankings` to `999`. Reject signs, fractions, exponent notation, and unknown aliases. Discovery and rankings use the same validation; valid dates without published rows do not imply that the calendar contains them.
 - Reject unsupported query parameters, including `governingBody`. A subdivision in the wrong sport or under a different requested division is an invalid filter (`400`); valid filters with no matching data return an empty list (`200`). A known conference combined with a valid placement filter but no matching affiliation also returns an empty list.
-- Public division lists contain parent classifications supported by conferences/affiliations in that sport, including D2/D3/NAIA when covered. Subdivision lists use `division_sports` for applicability. Do not treat that table as the complete list of divisions or exclude a parent just because it has subdivisions.
+- Public division lists contain parent classifications supported by conferences/affiliations in that sport, including D2/D3 when covered. Subdivision lists use `division_sports` for applicability. Do not treat that table as the complete list of divisions or exclude a parent just because it has subdivisions.
 - School lists contain one item per school with an `affiliations` array restricted to that sport and the matching filters. School detail includes all known sport affiliations. Count and page distinct schools before expanding affiliations, and never choose an arbitrary conference when a school has multiple affiliations. Apply the same validated scope to the page query and total-count query in a consistent database snapshot.
 - Resource routes are registered on Hono routers delegating to named handlers and shared query functions in `packages/db`.
 - Future reserved path: `GET /v1/schools/{school}/rankings` for school rankings history.
 
-### Public school identity
+### Public identifiers
 
-- Use the published Sanity document ID as `school.id` consistently in school collections, school detail, and rankings. Postgres primary keys remain internal and are not alternative public school IDs.
-- `GET /v1/schools/{school}` accepts either the Sanity ID or the school slug. Partners should store the ID; slugs are convenient human-readable lookups and may change.
-- Before launch, verify that every exposed school has a unique published Sanity ID and usable slug. Resolve missing identifiers rather than silently falling back to Postgres IDs.
-- Check for cross-record ID/slug collisions before launch. If an input ever matches one school's ID and another school's slug, return `400 AMBIGUOUS_IDENTIFIER` rather than choosing silently. Do not expose Postgres school IDs as a fallback.
+- Use the Postgres `id` as the public `id` for schools, conferences, divisions, and subdivisions, consistently across collections, detail, nested references, and rankings. It is not tied to the CMS, and a normal Sanity re-sync keeps it because the upsert updates the existing row.
+- Treat these IDs as permanent: do not delete and reload these tables with new IDs. IDs are specific to an environment.
+- The keyless rankings API keeps returning the Sanity ID as `school.id`, so the two APIs differ until it is retired.
+- School and conference detail accept the ID or the slug. Partners should store the ID; slugs are convenient human-readable lookups and may change.
+- If an input matches one record's ID and another record's slug, return `400 AMBIGUOUS_IDENTIFIER` rather than choosing silently.
 
 ### Rankings discovery
 
@@ -252,7 +255,7 @@ GET /v1/{sport}/rankings?poll=fcs&year=2026&week=5    # specific season week
 | `401` | `UNAUTHORIZED` | Missing, malformed, unknown, revoked, or expired Bearer API key |
 | `404` | `NOT_FOUND` | Resource/path not found, or rankings not published |
 | `429` | `RATE_LIMITED` | IP or per-key rate limit exceeded |
-| `500` | `INTERNAL_ERROR` | Unexpected error or broken required catalog identity/placement |
+| `500` | `INTERNAL_ERROR` | Unexpected error, or a detail request for a record with broken required identity/placement |
 | `503` | `SERVICE_UNAVAILABLE` | Authentication/query database or mandatory rate-limit dependency unavailable |
 
 Codes are documented public values; messages are descriptive and may change. Do not return SQL, stack traces, credentials, or the reason a key is invalid. Apply the envelope to validation, unknown paths, and unexpected failures alike.
@@ -271,18 +274,22 @@ Supported on every list endpoint (`sports`, `divisions`, `subdivisions`, `confer
 
 - **Sport:** `{ slug, name, displayName }`
 - **Division:** `{ id, slug, name }` — classifications only, never a subdivision mixed into this collection.
-- **Subdivision:** `{ id, slug, name, division: { slug, name } }`
-- **Conference:** `{ id, slug, name, shortName, abbreviation, division: { slug, name }, subdivision: { slug, name } | null }` — sport-specific placement.
-- **School (list and detail):** `{ id, slug, name, shortName, abbreviation, nickname, affiliations: [{ sport, conference: { slug, name }, division: { slug, name }, subdivision: { slug, name } | null }] }`
+- **Subdivision:** `{ id, slug, name, division: { id, slug, name } }`
+- **Conference:** `{ id, slug, name, shortName, abbreviation, division: { id, slug, name }, subdivision: { id, slug, name } | null }` — sport-specific placement.
+- **School (list and detail):** `{ id, slug, name, shortName, abbreviation, nickname, affiliations: [{ sport, conference: { id, slug, name }, division: { id, slug, name }, subdivision: { id, slug, name } | null }] }`
 - **Poll:** `{ slug, name }`; sport comes from the route. Years/weeks are described under discovery.
-- **Rankings:** reuse the public rankings payload shape from `apps/web/lib/rankings-api.ts` wrapped in `{ data }`.
+- **Rankings:** reuse the public rankings payload shape from `apps/web/features/rankings/rankings-api.ts` wrapped in `{ data }`, with the Postgres ID as `school.id`.
+
+#### Rankings school ID
+
+The rankings queries join on the Postgres school ID but only return the Sanity ID, as `_id`. Add `schoolId` (the Postgres ID) to the ranking rows in both row-mapping paths, as a field independent of `_id`. `_id` is unchanged because the web app relies on it. The shared pure mapper takes a `getSchoolId` option: it defaults to `row._id` for the keyless API, and `apps/api` passes `row.schoolId`. The response has a single `school.id` in both APIs. Remove the option once the keyless API is retired.
 
 #### Nullable fields
 
-- Public IDs, slugs, and required names are non-null. A broken required identity is a data-integrity error, not an empty-string fallback. Catalog exposure is limited to the canonical published Sanity-backed records confirmed by the pre-launch audit; internal/unmapped records must not leak into it.
+- Public IDs, slugs, and required names are non-null, never an empty-string fallback. Lists skip a record with broken required identity or placement and report it to Sentry; only that record's detail route returns `500`. Exclude such records in the query, before pagination and totals, so page sizes and `total` stay correct. Catalog exposure is limited to the canonical published Sanity-backed records confirmed by the pre-launch audit; internal/unmapped records must not leak into it.
 - `displayName`, `shortName`, `abbreviation`, and school `nickname` are nullable. Return explicit `null` rather than omit the field. No fabricated abbreviation/name is required just to expose a school.
 - `subdivision` is explicitly `null` when none applies; `affiliations` is an array and may be empty on school detail. Known but unresolved required relationships fail integrity validation rather than masquerade as absent.
-- Rankings preserve the existing pure mapper's behavior: school display strings can be empty when absent, school slug can be null, and others-receiving-votes rank is null. This exception is explicit; public `school.id` must still be a valid Sanity ID. Existing web API output is unchanged. Only the pure mapper is shared; site URL and app-specific caching are passed/owned separately.[^rankings]
+- Rankings preserve the existing pure mapper's behavior: school display strings can be empty when absent, school slug can be null, and others-receiving-votes rank is null. This exception is explicit; `school.id` is always present. Existing web API output is unchanged. Only the pure mapper is shared; site URL and app-specific caching are passed/owned separately.[^rankings]
 
 ## Proposed File Layout
 
@@ -330,12 +337,12 @@ James's missing-slug and nullable-field counts came from a local copy, not verif
 
 1. **Audit production read-only and published Sanity data.** Record source/date and aggregate counts for missing/blank/noncanonical/duplicate slugs, missing/duplicate/draft Sanity IDs, missing required names, and cross-school ID/slug collisions. Cover conferences, classifications/subdivisions, sports, and all public schools including schools in published rankings. Count nullable display fields separately; those are not blockers. Confirm full visibility rather than interpreting an RLS-filtered result as complete.
 2. **Audit placement coverage.** Check classification parents, sport applicability, conference sport mappings, school overrides, dangling references, multiple affiliations per school/sport, and parent mismatches. Explicitly check D1 without a subdivision, D2/D3, and NAIA. Compare with published Sanity; an empty local mapping table does not prove production lacks data.
-3. **Backfill in Sanity first.** Assign missing unique conference slugs and repair published identities/relationships there, reviewing collisions rather than overwriting established slugs. Do not repair only Postgres and let the next sync undo it. No production mutations occur merely by accepting this RFC; apply the reviewed backfill separately.
-4. **Sync idempotently in dependency order:** sports → classifications → subdivisions/applicability → conferences/sport mappings → schools/affiliations. Fix the existing conference loader's insert-only behavior before relying on it: it skips existing records and therefore does not backfill their slugs. Reuse the existing transactional conference upsert where appropriate. Report and resolve skipped/unloaded mappings instead of silently proceeding.[^loaders]
-5. **Re-audit, then constrain.** Require non-null, nonblank, globally unique conference slugs and unique nonblank classification/subdivision slugs across the shared `divisions` table. Existing school Sanity-ID/slug uniqueness stays in place. Enforce required public-school identity at the catalog exposure boundary and repair every intended public school; do not make legitimate internal/unmapped records invalid by applying a blanket school `NOT NULL` migration without auditing their use. An incomplete canonical published record must not simply disappear from results.
+3. **Re-sync conference slugs.** No Sanity backfill is needed for them: all published conferences already have unique slugs, and the gap is in Postgres.[^answers] Repair any other published identities/relationships in Sanity, not only in Postgres. No production mutations occur merely by accepting this RFC.
+4. **Sync idempotently in dependency order:** sports → classifications → subdivisions/applicability → conferences/sport mappings → schools/affiliations. Re-sync conferences once through the existing transactional upsert; the conference loader skips existing records, so it cannot do this as written. Report and resolve skipped/unloaded mappings instead of silently proceeding.[^loaders]
+5. **Re-audit, then constrain.** Require non-null, nonblank, globally unique conference slugs and unique nonblank classification/subdivision slugs across the shared `divisions` table. Existing school Sanity-ID/slug uniqueness stays in place. Enforce required public-school identity at the catalog exposure boundary and repair every intended public school; do not make legitimate internal/unmapped records invalid by applying a blanket school `NOT NULL` migration without auditing their use. Repair incomplete canonical published records before launch.
 6. **Test constraints against every writer and stage the migration.** Check Studio validation, admin loaders, and sync payloads before tightening constraints, so future null/duplicate writes fail clearly rather than break sync unexpectedly. Test generated migrations and backfills on a dedicated local database before requesting production application. Do not delete schools/conferences or change their IDs to resolve collisions.
 
-The current projections preserve the classification/subdivision distinction without syncing a governing-body relationship; this is sufficient for the chosen filter contract. Only names/metadata and IDs needed by this API are exposed. Source records lacking required public identity are readiness failures, not permission to substitute Postgres school IDs or fabricate slugs.
+The current projections preserve the classification/subdivision distinction without syncing a governing-body relationship; this is sufficient for the chosen filter contract. Only names/metadata and IDs needed by this API are exposed. Source records lacking required public identity are readiness failures, not permission to fabricate slugs.
 
 ## Implementation Plan
 
@@ -343,19 +350,20 @@ The current projections preserve the classification/subdivision distinction with
 2. **DB contract:** Add API-key schema/security plus direct query exports, public catalog placement/filter queries, and published-only discovery queries. Share only the pure rankings mapper. DB queries use the existing pooler-safe client; no Next cache imports.
 3. **Runtime and security:** Adapt the stashed Hono scaffold to the revised routes, named handlers, filter validation, Bearer auth, two-stage rate limits, expiry/creator fields, throttled tracking, stable errors, and Node monitoring. The stash is prior work to selectively reuse, not the contract to preserve.
 4. **Data cache:** Add Redis DTO caching and after-commit generation rotation in every identified manual/automatic publishing, metadata, and catalog-sync/load path. Do not treat existing web revalidation as completion of API invalidation.
-5. **Verification and deployment:** Pass the acceptance checks below, deploy a preview through the real Hono/Vercel path, and verify build skipping. Production launch requires successful data audit, configured DB/Redis/Sentry, namespace isolation, and `api` DNS.
+5. **Verification and deployment:** Pass the acceptance checks below, deploy a preview through the real Hono/Vercel path, and verify build skipping. Production launch requires successful data audit, configured DB/Redis/Sentry, namespace isolation, `api` DNS, and no bot challenge on server-to-server requests.
 6. **Admin UI (after API work):** Add issuance with one-time secret display, creator/expiry metadata, listing, and revocation using existing admin gating. Defer optional rate-limit editing and key rotation UI.
-7. **Public docs:** Publish `docs/external-api.md` with filters, identifiers, nullability, unofficial groupings, freshness/limits, error codes, and discovery examples. Document the decision on legacy endpoints separately after usage investigation.
+7. **Public docs:** Publish `docs/external-api.md` with filters, identifiers, nullability, unofficial groupings, freshness/limits, error codes, and discovery examples. Announce the legacy endpoint deprecation once the new API is live.
 
 ## Acceptance Checks
 
 This RFC-only revision does not implement these checks. When implementation resumes, write focused failing tests before changing behavior; use existing regression tests for pure moves/renames.
 
 - **HTTP contract:** cover every collection/detail/discovery route, Bearer errors, `WWW-Authenticate`, filter combinations/duplicates/unknown parameters, wrong-sport subdivisions, missing ranking date pairs, pagination past the end, `X-Request-ID`, and stable error codes. Mock DB/Redis boundaries here, not the handler logic.
-- **Database integration:** use the dedicated integration database for placement override precedence, deriving override parents, D1 with and without subdivisions, D2/D3/NAIA, unofficial basketball groupings, multi-affiliation schools, distinct counts, missing identifiers, and ID/slug ambiguity. Include schema/RLS/privilege checks as `anon`/`authenticated`, positive limits, expiry and creator auditing; never run destructive fixtures against production.
+- **Database integration:** use the dedicated integration database for placement override precedence, deriving override parents, D1 with and without subdivisions, D2/D3, excluded NAIA, unofficial basketball groupings, multi-affiliation schools, distinct counts, skipped broken records with correct totals, and ID/slug ambiguity. Include schema/RLS/privilege checks as `anon`/`authenticated`, positive limits, expiry and creator auditing; never run destructive fixtures against production.
 - **Security and limiting:** invalid-key floods hit the IP limit before DB lookup; key-limit overrides do not affect another configured limit; Redis failure and Upstash timeout fail closed. A key rejected after revocation/expiry must stay rejected even with warm data caches, across app instances. Usage tracking is globally throttled and failures remain non-blocking. No raw credentials/IPs appear in Redis analytics or logs.
 - **Cache:** normalized filters share keys; different filters/pages/environments do not. List items and totals are cached together. Exercise TTLs, cache outage fallback, failed invalidation reporting, missing generation initialization, and old in-flight cache fills. Verify manual publish/unpublish/republish, automatic publishing, discovery changes and catalog sync/load all rotate the generation after commit.
 - **Runtime:** build and run both bundled entry points without global React conditions or `server-only` aliases. Health is dependency-free; `/v1` fails closed without valid credentials/dependencies. Verify a sanitized, single Sentry event for a deliberate preview `500` and no event for expected client errors. Confirm Next-specific query imports never enter the Hono bundle.
+- **Server-to-server access:** a plain `curl` to the deployed API returns JSON, not a Vercel Security Checkpoint page.[^answers]
 - **Existing behavior:** retain the web rankings payload and pure-mapper regression tests. No changes to legacy endpoint auth/CORS/routes or recruitment snapshot behavior in this implementation.
 
 ## Risks & Data Checks
@@ -366,13 +374,9 @@ This RFC-only revision does not implement these checks. When implementation resu
 - **IP ceiling:** shared NAT/proxy clients can hit the coarse pre-auth limit even when individual keys remain under their quotas. Measure before raising partner traffic or key limits.
 - **Deployment wiring:** verify the Vercel Hono bundle, DB pooler access, Redis/Sentry configuration, preview isolation, build skipping, and DNS before launch.
 
-## Open Questions and Review Targets
+## Legacy endpoints
 
-1. **Legacy endpoints:** permanent coexistence or eventual deprecation? Investigate current callers and available request telemetry, including external consumers not visible in repository searches. Document the decision, rationale and any migration plan before changing those endpoints. There are no current partners, but that does not establish zero anonymous usage.
-2. **Classification terminology:** feedback requested on `division=naia`, using division to mean classification, with separate subdivision fields/endpoints and no governing-body filter. Data coverage remains a launch gate.
-3. **Operational defaults:** review the proposed 600/minute IP ceiling, 120/minute default key quota, 300-second catalog cache, and 60-second rankings/discovery cache. These are starting policies, not measured capacity guarantees.
-
-The identifier, Bearer-auth, filter-routing and immediate-revocation decisions are settled. The remaining operational details above are concrete RFC proposals for review, not implemented behavior or authorization to modify production.
+Deprecate the keyless rankings API once this API is live. Vercel showed 12 requests from November 29 to December 29, 2026: six received a `429`, and most of the rest looked like manual testing. That window does not cover earlier in the season, but no consumer is known to rely on it.[^answers] The timeline and any notice period are decided at deprecation time; the endpoints are unchanged until then.
 
 ## References
 
@@ -383,7 +387,8 @@ The identifier, Bearer-auth, filter-routing and immediate-revocation decisions a
 [^recruitment]: [Existing recruitment placement reader](../packages/db/src/queries/recruitments.ts#L167-L230).
 [^vercel-ip]: [Vercel's trusted client-IP headers](https://vercel.com/docs/headers/request-headers#x-forwarded-for).
 [^upstash]: [Upstash multiple limits, global dynamic limits, and timeout behavior](https://upstash.com/docs/redis/sdks/ratelimit-ts/features).
-[^publishing]: [Manual publish/unpublish callers](../apps/admin/actions/publish-rankings.ts#L96-L158), [automatic publishing](../apps/web/app/api/cron/rankings/route.ts), and [existing web-only invalidation](../apps/admin/lib/revalidate-web-rankings.ts).
+[^publishing]: [Manual publish/unpublish callers](../apps/admin/features/rankings/rankings-actions.ts), [automatic publishing](../apps/web/app/api/cron/rankings/route.ts), and [existing web-only invalidation](../apps/admin/features/rankings/revalidate-web-rankings.ts).
 [^rankings]: [Published rankings/latest readers](../packages/db/src/queries/rankings.ts) and [existing public rankings contract](../docs/rankings-api.md).
-[^loaders]: [Admin loaders, including insert-only conferences](../apps/admin/actions/data-loaders.ts), [transactional conference upsert](../packages/db/src/queries/conferences.ts), and [school/conference sync handlers](../apps/web/app/api/webhooks/sanity/).
+[^loaders]: [Admin loaders, including insert-only conferences](../apps/admin/features/data-loaders/data-loaders-actions.ts), [transactional conference upsert](../packages/db/src/queries/conferences.ts), and [school/conference sync handlers](../apps/web/app/api/webhooks/sanity/).
 [^review]: [James's review on PR #392](https://github.com/Redshirt-Sports/redshirt-sports/pull/392#pullrequestreview-6453043312).
+[^answers]: [James's answers on PR #392](https://github.com/Redshirt-Sports/redshirt-sports/pull/392#issuecomment-8224628873).
