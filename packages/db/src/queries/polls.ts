@@ -6,6 +6,8 @@ import {
   getTableColumns,
   inArray,
   isNull,
+  notExists,
+  sql,
 } from "drizzle-orm";
 
 import { primaryDb as db } from "../client";
@@ -16,6 +18,7 @@ import {
   seasonTypesTable,
   sportsTable,
   usersTable,
+  votersTable,
   weeksTable,
 } from "../schema";
 import { legacyWeekToSeasonTypeAndNumber } from "../utils/week-mapping";
@@ -251,19 +254,18 @@ export async function listActivePollVoters(pollId: string) {
         id: usersTable.id,
         firstName: usersTable.firstName,
         lastName: usersTable.lastName,
-        organization: usersTable.organization,
-        organizationRole: usersTable.organizationRole,
-        isAdmin: usersTable.isAdmin,
-        isVoter: usersTable.isVoter,
+        organization: votersTable.organization,
+        organizationRole: votersTable.organizationRole,
       },
     })
     .from(pollVotersTable)
     .innerJoin(usersTable, eq(pollVotersTable.userId, usersTable.id))
+    .innerJoin(votersTable, eq(votersTable.userId, pollVotersTable.userId))
     .where(
       and(
         eq(pollVotersTable.pollId, pollId),
         isNull(pollVotersTable.revokedAt),
-        eq(usersTable.isVoter, true),
+        eq(votersTable.active, true),
       ),
     );
 }
@@ -285,12 +287,12 @@ export async function listActivePollVoterUserIdsByPollIds(pollIds: string[]) {
       userId: pollVotersTable.userId,
     })
     .from(pollVotersTable)
-    .innerJoin(usersTable, eq(pollVotersTable.userId, usersTable.id))
+    .innerJoin(votersTable, eq(votersTable.userId, pollVotersTable.userId))
     .where(
       and(
         inArray(pollVotersTable.pollId, pollIds),
         isNull(pollVotersTable.revokedAt),
-        eq(usersTable.isVoter, true),
+        eq(votersTable.active, true),
       ),
     );
 
@@ -310,12 +312,21 @@ export async function revokeAssignmentsForNonVoters(userId?: string) {
   await db
     .update(pollVotersTable)
     .set({ revokedAt: now, updatedAt: now })
-    .from(usersTable)
     .where(
       and(
-        eq(pollVotersTable.userId, usersTable.id),
         isNull(pollVotersTable.revokedAt),
-        eq(usersTable.isVoter, false),
+        // Not an active voter: never was one, or no longer is.
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(votersTable)
+            .where(
+              and(
+                eq(votersTable.userId, pollVotersTable.userId),
+                eq(votersTable.active, true),
+              ),
+            ),
+        ),
         ...(userId ? [eq(pollVotersTable.userId, userId)] : []),
       ),
     );
@@ -331,13 +342,13 @@ export async function isUserAssignedToPoll({
   const [row] = await db
     .select({ id: pollVotersTable.id })
     .from(pollVotersTable)
-    .innerJoin(usersTable, eq(pollVotersTable.userId, usersTable.id))
+    .innerJoin(votersTable, eq(votersTable.userId, pollVotersTable.userId))
     .where(
       and(
         eq(pollVotersTable.pollId, pollId),
         eq(pollVotersTable.userId, userId),
         isNull(pollVotersTable.revokedAt),
-        eq(usersTable.isVoter, true),
+        eq(votersTable.active, true),
       ),
     )
     .limit(1);
@@ -352,12 +363,12 @@ export async function assignVoterToPoll({
   pollId: string;
   userId: string;
 }) {
-  const [user] = await db
-    .select({ id: usersTable.id, isVoter: usersTable.isVoter })
-    .from(usersTable)
-    .where(eq(usersTable.id, userId))
+  const [voter] = await db
+    .select({ active: votersTable.active })
+    .from(votersTable)
+    .where(eq(votersTable.userId, userId))
     .limit(1);
-  if (!user?.isVoter) {
+  if (!voter?.active) {
     throw new Error("User is not a credentialed voter");
   }
 
@@ -408,10 +419,18 @@ export async function revokeVoterFromPoll({
     );
 }
 
+/** Every account, for the admin Voters page to credential. */
 export async function listUsers() {
   return db
-    .select()
+    .select({
+      id: usersTable.id,
+      firstName: usersTable.firstName,
+      lastName: usersTable.lastName,
+      organization: votersTable.organization,
+      isVoter: sql<boolean>`coalesce(${votersTable.active}, false)`,
+    })
     .from(usersTable)
+    .leftJoin(votersTable, eq(votersTable.userId, usersTable.id))
     .orderBy(asc(usersTable.lastName), asc(usersTable.firstName));
 }
 
@@ -426,7 +445,22 @@ export async function setUserIsVoter({
   userId: string;
   isVoter: boolean;
 }) {
-  await db.update(usersTable).set({ isVoter }).where(eq(usersTable.id, userId));
+  if (isVoter) {
+    // Organization arrives with Clerk's webhook.
+    await db
+      .insert(votersTable)
+      .values({ userId, active: true })
+      .onConflictDoUpdate({
+        target: votersTable.userId,
+        set: { active: true, updatedAt: sql`now()` },
+        setWhere: sql`not ${votersTable.active}`,
+      });
+  } else {
+    await db
+      .update(votersTable)
+      .set({ active: false, updatedAt: sql`now()` })
+      .where(and(eq(votersTable.userId, userId), eq(votersTable.active, true)));
+  }
 
   if (!isVoter) {
     await revokeAssignmentsForNonVoters(userId);

@@ -11,6 +11,7 @@ import {
   seasonTypesTable,
   sportsTable,
   usersTable,
+  votersTable,
   weeksTable,
 } from "../schema";
 import {
@@ -76,12 +77,12 @@ export async function recordMissedBallotsForPollWeek(
   const assigned = await executor
     .select({ userId: pollVotersTable.userId })
     .from(pollVotersTable)
-    .innerJoin(usersTable, eq(pollVotersTable.userId, usersTable.id))
+    .innerJoin(votersTable, eq(votersTable.userId, pollVotersTable.userId))
     .where(
       and(
         eq(pollVotersTable.pollId, pollId),
         isNull(pollVotersTable.revokedAt),
-        eq(usersTable.isVoter, true),
+        eq(votersTable.active, true),
       ),
     );
   const submitted = await executor
@@ -442,11 +443,12 @@ export async function listPollAttendance(
       })
       .from(pollVotersTable)
       .innerJoin(usersTable, eq(pollVotersTable.userId, usersTable.id))
+      .innerJoin(votersTable, eq(votersTable.userId, pollVotersTable.userId))
       .where(
         and(
           inArray(pollVotersTable.pollId, pollIds),
           isNull(pollVotersTable.revokedAt),
-          eq(usersTable.isVoter, true),
+          eq(votersTable.active, true),
         ),
       )
       .orderBy(asc(usersTable.lastName), asc(usersTable.firstName)),
@@ -469,7 +471,7 @@ export async function listPollAttendance(
       weekText: weeksTable.text,
       firstName: usersTable.firstName,
       lastName: usersTable.lastName,
-      organization: usersTable.organization,
+      organization: votersTable.organization,
       lockedOutAt: pollVotersTable.lockedOutAt,
     })
     .from(pollMissedBallotsTable)
@@ -480,6 +482,7 @@ export async function listPollAttendance(
     )
     .innerJoin(seasonsTable, eq(seasonTypesTable.seasonId, seasonsTable.id))
     .innerJoin(usersTable, eq(pollMissedBallotsTable.userId, usersTable.id))
+    .innerJoin(votersTable, eq(votersTable.userId, usersTable.id))
     .innerJoin(
       pollVotersTable,
       and(
@@ -496,7 +499,7 @@ export async function listPollAttendance(
         // Current voters only: still credentialed, and still on the poll or
         // locked out by misses (listed so they can be reinstated). Anyone
         // removed by hand drops off; their misses stay on record.
-        eq(usersTable.isVoter, true),
+        eq(votersTable.active, true),
         or(
           isNull(pollVotersTable.revokedAt),
           isNotNull(pollVotersTable.lockedOutAt),
