@@ -94,6 +94,7 @@ describe("csvRecordToRow", () => {
       sport: "football",
       cycleYear: 2027,
       status: "entered",
+      statusGiven: false,
       enteredAt: "iso:2026-12-08",
       origin: "Weber State",
       heightIn: 74,
@@ -260,6 +261,7 @@ describe("parsePortalCsv", () => {
     );
     expect(row).toMatchObject({
       status: "announced",
+      statusGiven: true,
       heightIn: 72,
       origin: "Weber State",
       originStartYear: 2026,

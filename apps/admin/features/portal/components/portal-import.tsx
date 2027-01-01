@@ -64,6 +64,11 @@ const OUTCOME: Record<
     preview: "To announced",
     tone: "border-amber-500/40 bg-amber-500/10",
   },
+  entered: {
+    label: "Entered",
+    preview: "To entered",
+    tone: "border-emerald-500/40 bg-emerald-500/10",
+  },
   unchanged: { label: "Unchanged", preview: "No change", tone: "" },
   skipped: {
     label: "Skipped",
@@ -484,6 +489,10 @@ function Columns() {
           (prefix) => `${prefix}from_school`,
         ).join(", ")}
         . Each is assumed to lead to the school after it.
+      </p>
+      <p className="text-muted-foreground mt-2">
+        To enter players who had only announced, import them again with entered
+        in status and the day they entered in entered_at.
       </p>
       <dl className="mt-3 grid grid-cols-[minmax(10rem,auto)_1fr] gap-x-4 gap-y-1">
         {PORTAL_IMPORT_COLUMNS.map(([name, help]) => (

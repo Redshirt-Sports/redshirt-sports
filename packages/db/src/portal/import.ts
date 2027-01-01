@@ -100,10 +100,13 @@ export const PORTAL_IMPORT_COLUMNS = [
   ["first_name", "Required"],
   ["last_name", "Required"],
   ["suffix", "Jr., III, ..."],
-  ["status", "entered (default) or announced (said they'll enter, not in yet)"],
+  [
+    "status",
+    "entered (default) or announced (said they'll enter, not in yet). Type entered to move a player we have as announced into the portal; a blank won't",
+  ],
   [
     "entered_at",
-    "When they entered or announced, your time: 2026-12-08 or 2026-12-08 14:30",
+    "When they entered (or announced, for announced), your time: 2026-12-08 or 2026-12-08 14:30",
   ],
   ["origin_school", "The school they're leaving, as on our list"],
   ["origin_school_id", "Our id for it, when the name matches more than one"],
@@ -331,6 +334,7 @@ export function csvRecordToRow(
     lastName: text("last_name"),
     suffix: text("suffix"),
     status: text("status")?.toLowerCase() ?? "entered",
+    statusGiven: text("status") !== null,
     enteredAt: at("entered_at"),
     origin: school("origin_school", "origin_school_id"),
     originStartYear: int("origin_start_year"),
@@ -468,6 +472,11 @@ export const portalImportRowSchema = z
     suffix: optionalText(10),
     /** `announced`: said they'll enter, not in yet (no moves allowed). */
     status: z.enum(["entered", "announced"]).default("entered"),
+    /**
+     * False: `status` was blank in the sheet, and only assumed. An old sheet
+     * without it must not enter everyone who has announced since.
+     */
+    statusGiven: z.boolean().default(true),
     enteredAt: instant,
     /** The school they're leaving. */
     origin: portalImportSchoolSchema,
@@ -511,6 +520,7 @@ export type PortalImportOutcome =
   | "opened"
   | "updated"
   | "staged"
+  | "entered"
   | "unchanged"
   | "skipped"
   | "failed";

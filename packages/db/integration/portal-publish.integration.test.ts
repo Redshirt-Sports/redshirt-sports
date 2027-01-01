@@ -1056,6 +1056,89 @@ describe("importPortalRows", () => {
     ]);
   });
 
+  it("enters announced players on their own dates, with their moves", async () => {
+    await importPortalRows(
+      [
+        row({ status: "announced" }),
+        row({ firstName: "Marcus", status: "announced" }),
+      ],
+      { apply: true },
+    );
+    const entered = [
+      row({ status: "entered", enteredAt: "2026-12-08T15:00:00.000Z" }),
+      row({
+        firstName: "Marcus",
+        status: "entered",
+        enteredAt: "2026-12-09T15:00:00.000Z",
+        events: [
+          {
+            type: "committed",
+            occurredAt: "2026-12-12T15:00:00.000Z",
+            school: "Boise State",
+          },
+        ],
+      }),
+    ];
+    const entries = () =>
+      db
+        .select({
+          id: recruitmentsTable.id,
+          status: recruitmentsTable.status,
+          enteredAt: recruitmentsTable.enteredAt,
+        })
+        .from(recruitmentsTable)
+        .orderBy(asc(recruitmentsTable.id));
+
+    const preview = await importPortalRows(entered, { apply: false });
+    expect(preview.map((each) => [each.outcome, each.note])).toEqual([
+      ["entered", "Announced → entered"],
+      ["entered", "Announced → entered + committed"],
+    ]);
+    expect((await entries()).map((each) => each.status)).toEqual([
+      "announced",
+      "announced",
+    ]);
+
+    expect(outcomes(await importPortalRows(entered, { apply: true }))).toEqual([
+      "entered",
+      "entered",
+    ]);
+    const after = await entries();
+    expect(after).toMatchObject([
+      { status: "entered", enteredAt: new Date("2026-12-08T15:00:00.000Z") },
+      { status: "committed", enteredAt: new Date("2026-12-09T15:00:00.000Z") },
+    ]);
+    const history = await getRecruitmentEvents(after[1]!.id);
+    expect(history.map((event) => event.type).sort()).toEqual([
+      "announced",
+      "committed",
+      "entered",
+    ]);
+    expect(outcomes(await importPortalRows(entered, { apply: true }))).toEqual([
+      "unchanged",
+      "unchanged",
+    ]);
+  });
+
+  it("leaves a player announced when status is blank or the date is too early", async () => {
+    await importPortalRows([row({ status: "announced" })], { apply: true });
+    const results = await importPortalRows(
+      [
+        row({ statusGiven: false, enteredAt: "2026-12-08T15:00:00.000Z" }),
+        row({ status: "entered", enteredAt: "2026-12-01T15:00:00.000Z" }),
+      ],
+      { apply: true },
+    );
+    expect(results).toMatchObject([
+      { outcome: "skipped", note: expect.stringContaining("only announced") },
+      { outcome: "skipped", note: expect.stringContaining("is before") },
+    ]);
+    const [entry] = await db
+      .select({ status: recruitmentsTable.status })
+      .from(recruitmentsTable);
+    expect(entry).toEqual({ status: "announced" });
+  });
+
   it("skips bad rows, unknown schools and namesakes elsewhere, and keeps going", async () => {
     const someone = await newPlayer();
     await enter(someone.id, { origin: { schoolId: school.idaho } });
