@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { readHighSchoolDetails } from "./details";
 import type { DirectorySchool } from "./directory";
 import { type ListedSchool, planHighSchoolImport } from "./plan";
 
@@ -147,4 +148,17 @@ describe("planHighSchoolImport", () => {
       notFound: ["Brighton Secondary College"],
     });
   });
+});
+
+it("hands a matched school's details to the one on the list", () => {
+  const details = readHighSchoolDetails((column) =>
+    column === "mascot" ? "Eagles" : "",
+  );
+  const allen = listed("Allen HS", "Allen", "TX");
+  expect(
+    planHighSchoolImport(
+      [{ ...school("Allen", "Allen", "TX"), details }],
+      [allen],
+    ).details,
+  ).toEqual([{ id: allen.id, details }]);
 });

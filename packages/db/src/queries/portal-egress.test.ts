@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
  * silently starts shipping every column added later (a headshot, a jsonb doc).
  */
 const FILES = [
+  "high-schools.ts",
   "players.ts",
   "recruitments.ts",
   "portal-publish.ts",

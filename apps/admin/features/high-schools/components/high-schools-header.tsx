@@ -6,10 +6,11 @@ import { DESKS } from "@/features/portal/desks";
 const VIEWS = {
   list: { label: "All schools", path: "/high-schools" },
   duplicates: { label: "Find duplicates", path: "/high-schools/duplicates" },
+  import: { label: "Import CSV", path: "/high-schools/import" },
 } as const;
 
 /**
- * The High schools heading and its two views, under either desk. Static, so
+ * The High schools heading and its views, under either desk. Static, so
  * it paints before any data.
  */
 export function HighSchoolsHeader({

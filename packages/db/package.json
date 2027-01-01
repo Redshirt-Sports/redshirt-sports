@@ -39,6 +39,7 @@
     "./ratings/cache-tags": "./src/ratings/cache-tags.ts",
     "./ratings/engine": "./src/ratings/engine/index.ts",
     "./ratings/segments": "./src/ratings/segments.ts",
+    "./high-schools": "./src/high-schools/index.ts",
     "./portal": "./src/portal/index.ts",
     "./portal/cache-tags": "./src/portal/cache-tags.ts"
   },

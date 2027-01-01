@@ -1,18 +1,33 @@
 "use server";
 
+import { gunzipSync } from "node:zlib";
 import { auth } from "@redshirt-sports/auth/server";
 import {
+  parseCollectedHighSchools,
+  planHighSchoolImport,
+} from "@redshirt-sports/db/high-schools";
+import {
+  addDirectorySchools,
   createHighSchool,
+  fillHighSchoolDetails,
+  listAllHighSchools,
   mergeHighSchoolGroup,
   PortalWriteError,
   resolvePortalActor,
   searchHighSchools,
   updateHighSchool,
+  vacuumHighSchools,
 } from "@redshirt-sports/db/queries";
 import * as Sentry from "@sentry/nextjs";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+import { plural } from "@/features/high-schools/high-schools-format";
+import {
+  type HighSchoolImportResult,
+  IMPORT_ROWS_SHOWN,
+  MAX_IMPORT_BYTES,
+} from "@/features/high-schools/high-schools-import";
 import { requireArea } from "@/lib/access";
 
 export type HighSchoolActionResult =
@@ -73,9 +88,6 @@ function failure(error: unknown): HighSchoolActionResult {
   Sentry.captureException(error, { tags: { area: "portal-admin" } });
   return { ok: false, message: "Couldn't save. The error was reported." };
 }
-
-const plural = (count: number, word: string) =>
-  `${count} ${word}${count === 1 ? "" : "s"}`;
 
 function refreshHighSchools() {
   for (const desk of ["/portal", "/recruiting"]) {
@@ -154,6 +166,106 @@ export async function mergeHighSchoolsAction(
     return {
       ok: true,
       message: `Merged ${plural(merged.removed, "school")} into ${merged.name}. ${plural(merged.moved, "player")} moved.`,
+    };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+/** The CSV in an upload, or what to tell the editor is wrong with it. */
+async function readImport(form: FormData) {
+  const file = form.get("file");
+  if (!(file instanceof Blob)) return { problem: "Pick a CSV file." };
+  let csv: string;
+  try {
+    csv = gunzipSync(await file.arrayBuffer(), {
+      maxOutputLength: MAX_IMPORT_BYTES,
+    }).toString("utf8");
+  } catch {
+    return {
+      problem: "Couldn't read that file. Save it as a CSV, up to 20 MB.",
+    };
+  }
+  try {
+    return parseCollectedHighSchools(csv);
+  } catch (error) {
+    // The only thing it refuses: a file without the columns it needs.
+    return {
+      problem:
+        error instanceof Error ? error.message : "Couldn't read that CSV.",
+    };
+  }
+}
+
+/** Work out what a file would change against the list as it is now. */
+async function planImport(form: FormData) {
+  const read = await readImport(form);
+  if ("problem" in read) return read;
+  const listed = await listAllHighSchools();
+  return {
+    plan: planHighSchoolImport(read.schools, listed),
+    skipped: read.skipped,
+  };
+}
+
+/** What importing a collected CSV would do. Saves nothing. */
+export async function previewHighSchoolImport(
+  form: FormData,
+): Promise<HighSchoolImportResult> {
+  await requireArea("portal", "recruiting");
+  try {
+    const planned = await planImport(form);
+    if ("problem" in planned) return { ok: false, message: planned.problem };
+    const { plan, skipped } = planned;
+    return {
+      ok: true,
+      added: plan.add.length,
+      filled: plan.details.length,
+      matched: plan.matched,
+      notInFile: plan.notFound.length,
+      heldCount: plan.held.length,
+      held: plan.held
+        .slice(0, IMPORT_ROWS_SHOWN)
+        .map(({ listed, reason, candidates }) => ({
+          listed,
+          reason,
+          candidates: candidates
+            .slice(0, 5)
+            .map(({ name, city, state }) => ({ name, city, state })),
+          more: Math.max(candidates.length - 5, 0),
+        })),
+      skippedCount: skipped.length,
+      skipped: skipped.slice(0, IMPORT_ROWS_SHOWN),
+    };
+  } catch (error) {
+    Sentry.captureException(error, { tags: { area: "portal-admin" } });
+    return {
+      ok: false,
+      message: "Couldn't check the file. The error was reported.",
+    };
+  }
+}
+
+/**
+ * Import a collected CSV: add the new schools, and fill in blank details on
+ * the ones listed. Planned again from the file, never from what the browser
+ * was shown, so importing twice adds nothing.
+ */
+export async function importHighSchools(
+  form: FormData,
+): Promise<HighSchoolActionResult> {
+  await requireArea("portal", "recruiting");
+  try {
+    const planned = await planImport(form);
+    if ("problem" in planned) return { ok: false, message: planned.problem };
+    const added = await addDirectorySchools(planned.plan.add);
+    const filled = await fillHighSchoolDetails(planned.plan.details);
+    // The schools are saved: a failure here only leaves searches slow a while.
+    await vacuumHighSchools().catch((error) => Sentry.captureException(error));
+    refreshHighSchools();
+    return {
+      ok: true,
+      message: `Added ${plural(added, "school")} and filled in details on ${filled.toLocaleString("en-US")}.`,
     };
   } catch (error) {
     return failure(error);

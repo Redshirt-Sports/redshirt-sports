@@ -11,6 +11,7 @@ import {
 } from "drizzle-orm";
 
 import { primaryDb as db } from "../client";
+import type { HighSchoolDetails } from "../high-schools/details";
 import { highSchoolNamesMatch } from "../portal/name-match";
 import { US_STATE_NAMES } from "../portal/us-states";
 import { highSchoolsTable, playersTable } from "../schema";
@@ -83,13 +84,59 @@ function splitState(needle: string) {
   return { name: name.replace(/,$/, ""), state: state.toUpperCase() };
 }
 
+/** "High School", "HS", or as much of it as has been typed. */
+const HIGH_SCHOOL_ENDING =
+  /\s+(?:h\.?\s?s\.?|high(?:\s+s(?:c(?:h(?:o(?:ol?)?)?)?)?)?)$/i;
+const SAINT = /(^|\s)(?:st\.?|saint)\s+/i;
+
+/**
+ * What a search looks for. Names on the list are written both ways ("Allen",
+ * "Allen High School"; "St. Mary's", "Saint Mary's"), so a search drops the
+ * ending and tries each spelling.
+ */
+function searchNames(needle: string) {
+  const short = needle.replace(HIGH_SCHOOL_ENDING, "");
+  const name = short.length >= 2 ? short : needle;
+  return SAINT.test(name)
+    ? ["St. ", "St ", "Saint "].map((saint) =>
+        name.replace(SAINT, (_, before: string) => before + saint),
+      )
+    : [name];
+}
+
+const anyOf = (conditions: SQL[]) => sql`(${sql.join(conditions, sql` or `)})`;
+
 const nameOrCity = (needle: string) =>
-  sql`(${highSchoolsTable.name} ilike ${`%${needle}%`} or ${highSchoolsTable.city} ilike ${`${needle}%`})`;
+  anyOf(
+    searchNames(needle).flatMap((name) => [
+      sql`${highSchoolsTable.name} ilike ${`%${name}%`}`,
+      sql`${highSchoolsTable.city} ilike ${`${name}%`}`,
+    ]),
+  );
+
+const nameStarts = (needle: string) =>
+  anyOf(
+    searchNames(needle).map(
+      (name) => sql`${highSchoolsTable.name} ilike ${`${name}%`}`,
+    ),
+  );
+
+/** The whole name, when "High School" was typed after it: no more is coming. */
+function wholeName(needle: string) {
+  if (!HIGH_SCHOOL_ENDING.test(needle)) return null;
+  return anyOf(
+    searchNames(needle).flatMap((name) =>
+      [name, `${name} HS`, `${name} High School`].map(
+        (whole) => sql`${highSchoolsTable.name} ilike ${whole}`,
+      ),
+    ),
+  );
+}
 
 /**
  * The list, by name. A query matches the name anywhere, or the city, and may
  * end in a state ("Central TX"). Names that start with it come first, then
- * schools that have players.
+ * schools that have players. "High School" at the end is optional.
  */
 export function listHighSchools(
   input: { query?: string; limit?: number } = {},
@@ -105,7 +152,8 @@ export function listHighSchools(
   const stateMatch = inState
     ? sql`(${highSchoolsTable.state} = ${inState.state} and ${nameOrCity(inState.name)})`
     : null;
-  const start = `${inState?.name ?? needle}%`;
+  const named = inState?.name ?? needle;
+  const whole = wholeName(named);
   return (
     select
       // "Santa Fe" ends in no state, but "Mount La" could be the start of a name.
@@ -116,7 +164,8 @@ export function listHighSchools(
       )
       .orderBy(
         ...(stateMatch ? [sql`${stateMatch} desc`] : []),
-        sql`(${highSchoolsTable.name} ilike ${start}) desc`,
+        ...(whole ? [sql`${whole} desc`] : []),
+        sql`${nameStarts(named)} desc`,
         sql`exists (
           select 1 from public.players p
           where p.high_school_id = "high_schools"."id" and p.merged_into_id is null
@@ -242,18 +291,100 @@ export function listAllHighSchools() {
 const INSERT_BATCH = 1000;
 
 /** Add schools in one transaction, skipping any already listed. Returns how many were added. */
-export async function addDirectorySchools(schools: HighSchoolInput[]) {
+export async function addDirectorySchools(
+  schools: (HighSchoolInput & { details?: HighSchoolDetails })[],
+) {
   return db.transaction(async (tx) => {
     let added = 0;
     for (let i = 0; i < schools.length; i += INSERT_BATCH) {
       const result = await tx
         .insert(highSchoolsTable)
-        .values(schools.slice(i, i + INSERT_BATCH).map(clean))
+        .values(
+          schools
+            .slice(i, i + INSERT_BATCH)
+            .map((school) => ({ ...school.details, ...clean(school) })),
+        )
         .onConflictDoNothing();
       added += result.count;
     }
     return added;
   });
+}
+
+/** The `high_schools` columns that hold a school's details. */
+const DETAIL_COLUMNS = [
+  "mascot",
+  "primary_color",
+  "secondary_color",
+  "address",
+  "zip_code",
+  "website",
+  "socials",
+  "abbreviation",
+  "known_as",
+  "state_association",
+] as const;
+
+/** Each blank detail of `hs`, taken from `v`. */
+const fillBlanks = sql.raw(
+  DETAIL_COLUMNS.map(
+    (name) => `${name} = coalesce(hs.${name}, v.${name})`,
+  ).join(", "),
+);
+/** Whether that would change anything. */
+const hasBlanks = sql.raw(
+  DETAIL_COLUMNS.map(
+    (name) => `(hs.${name} is null and v.${name} is not null)`,
+  ).join(" or "),
+);
+
+/**
+ * Fill in details schools on the list don't have yet. What's there already is
+ * never changed, and a school with nothing to fill isn't written. Returns how
+ * many were filled in. Players aren't queued: a push carries none of this.
+ */
+export async function fillHighSchoolDetails(
+  schools: { id: number; details: HighSchoolDetails }[],
+) {
+  return db.transaction(async (tx) => {
+    let filled = 0;
+    for (let i = 0; i < schools.length; i += INSERT_BATCH) {
+      const rows = schools
+        .slice(i, i + INSERT_BATCH)
+        .map(({ id, details }) => ({
+          id,
+          mascot: details.mascot,
+          primary_color: details.primaryColor,
+          secondary_color: details.secondaryColor,
+          address: details.address,
+          zip_code: details.zipCode,
+          website: details.website,
+          socials: details.socials,
+          abbreviation: details.abbreviation,
+          known_as: details.knownAs,
+          state_association: details.stateAssociation,
+        }));
+      const result = await tx.execute(sql`
+        update public.high_schools hs
+        set ${fillBlanks}, updated_at = now()
+        from jsonb_populate_recordset(
+          null::public.high_schools, ${JSON.stringify(rows)}::text::jsonb
+        ) v
+        where hs.id = v.id and (${hasBlanks})
+      `);
+      filled += result.count;
+    }
+    return filled;
+  });
+}
+
+/**
+ * Make searches fast right after an import, not whenever autovacuum gets to
+ * it. New rows wait in a side list of the trigram indexes, and until a vacuum
+ * files them Postgres scans the whole table instead.
+ */
+export async function vacuumHighSchools() {
+  await db.execute(sql`vacuum (analyze) public.high_schools`);
 }
 
 /** Lock every active player at these schools, lowest id first so two writes can't deadlock. */
@@ -361,7 +492,8 @@ export async function updateHighSchool(
 
 /**
  * Fold a duplicate into the school to keep: its players move over and take
- * the kept school's name, then the duplicate is removed from the list.
+ * the kept school's name and it gains any details it lacked, then the
+ * duplicate is removed from the list.
  */
 export async function mergeHighSchools(input: {
   fromId: number;
@@ -395,17 +527,15 @@ export async function mergeHighSchoolGroup(input: {
   }
   return db.transaction(async (tx) => {
     const players = await lockSchoolPlayers(tx, fromIds);
-    const [into] = await tx
+    // Lowest id first, so merges that share a school can't deadlock.
+    const locked = await tx
       .select({ id: highSchoolsTable.id, name: highSchoolsTable.name })
       .from(highSchoolsTable)
-      .where(eq(highSchoolsTable.id, input.intoId))
+      .where(inArray(highSchoolsTable.id, [input.intoId, ...fromIds]))
+      .orderBy(asc(highSchoolsTable.id))
       .for("update");
-    const from = await tx
-      .select({ id: highSchoolsTable.id })
-      .from(highSchoolsTable)
-      .where(inArray(highSchoolsTable.id, fromIds))
-      .for("update");
-    if (!into || from.length !== fromIds.length) {
+    const into = locked.find((school) => school.id === input.intoId);
+    if (!into || locked.length !== fromIds.length + 1) {
       throw new PortalWriteError(
         "high_school_not_found",
         "One of those high schools isn't on the list any more.",
@@ -418,6 +548,15 @@ export async function mergeHighSchoolGroup(input: {
       .update(playersTable)
       .set({ highSchoolId: into.id, highSchoolName: into.name })
       .where(inArray(playersTable.highSchoolId, fromIds));
+    // One duplicate at a time: the kept school may need a bit from each.
+    for (const fromId of fromIds) {
+      await tx.execute(sql`
+        update public.high_schools hs
+        set ${fillBlanks}, updated_at = now()
+        from public.high_schools v
+        where hs.id = ${into.id} and v.id = ${fromId} and (${hasBlanks})
+      `);
+    }
     await tx
       .delete(highSchoolsTable)
       .where(inArray(highSchoolsTable.id, fromIds));
@@ -482,9 +621,7 @@ export async function listHighSchoolsPage(filters: HighSchoolPageFilters = {}) {
 
   const where: SQL[] = [];
   if (needle) {
-    where.push(
-      sql`(${highSchoolsTable.name} ilike ${`%${needle}%`} or ${highSchoolsTable.city} ilike ${`${needle}%`})`,
-    );
+    where.push(nameOrCity(needle));
   }
   if (filters.state === "none") {
     where.push(isNull(highSchoolsTable.state));
@@ -499,7 +636,7 @@ export async function listHighSchoolsPage(filters: HighSchoolPageFilters = {}) {
   if (filters.sort === "players") order.push(desc(players));
   if (filters.sort === "newest") order.push(desc(highSchoolsTable.createdAt));
   if (needle && filters.sort !== "players" && filters.sort !== "newest") {
-    order.push(sql`(${highSchoolsTable.name} ilike ${`${needle}%`}) desc`);
+    order.push(sql`${nameStarts(needle)} desc`);
   }
   order.push(asc(highSchoolsTable.name), asc(highSchoolsTable.id));
 

@@ -2,6 +2,7 @@ import {
   highSchoolNamesMatch,
   highSchoolNameWords,
 } from "../portal/name-match";
+import type { HighSchoolDetails } from "./details";
 import type { DirectorySchool } from "./directory";
 
 // Deciding which directory schools are new. A school an editor already has
@@ -34,6 +35,8 @@ export interface HighSchoolPlan {
   add: DirectorySchool[];
   /** Schools on the list that are in the directory. */
   matched: number;
+  /** Which directory school each one is, when the directory knows more about it. */
+  details: { id: number; details: HighSchoolDetails }[];
   held: HeldSchool[];
   /** Schools on the list with nothing like them in the directory. */
   notFound: ListedSchool[];
@@ -116,6 +119,7 @@ export function planHighSchoolImport(
   );
 
   const claimed = new Set<DirectorySchool>();
+  const details: HighSchoolPlan["details"] = [];
   const heldBack = new Set<DirectorySchool>();
   const held: HeldSchool[] = [];
   const notFound: ListedSchool[] = [];
@@ -139,8 +143,12 @@ export function planHighSchoolImport(
       return plain.length > 0 ? plain : candidates;
     };
     const certain = closest(inTown);
-    if (certain.length === 1) claimed.add(certain[0]!);
-    else {
+    if (certain.length === 1) {
+      const match = certain[0]!;
+      claimed.add(match);
+      if (match.details)
+        details.push({ id: school.id, details: match.details });
+    } else {
       unsettled.push({
         listed: school,
         named: inTown.length > 0 ? certain : closest(named),
@@ -176,6 +184,7 @@ export function planHighSchoolImport(
       (school) => !claimed.has(school) && !heldBack.has(school),
     ),
     matched: listed.length - unsettled.length,
+    details,
     held,
     notFound,
   };

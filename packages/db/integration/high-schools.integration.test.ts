@@ -1,9 +1,11 @@
 import { eq, isNull } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { readHighSchoolDetails } from "../src/high-schools";
 import {
   addDirectorySchools,
   createHighSchool,
+  fillHighSchoolDetails,
   listAllHighSchools,
   listHighSchoolDuplicates,
   listHighSchoolStates,
@@ -319,6 +321,44 @@ describe("high schools", () => {
     expect(await found("Mount La")).toEqual(["Mount Lawn, NV"]);
   });
 
+  it("finds a school however its name is written", async () => {
+    await createHighSchool({ name: "Allen", city: "Allen", state: "TX" });
+    await createHighSchool({
+      name: "Allen High School",
+      city: "Allen",
+      state: "NE",
+    });
+    const played = await createHighSchool({
+      name: "Allen Park",
+      city: "Allen Park",
+      state: "MI",
+    });
+    await createPortalPlayer({
+      firstName: "A",
+      lastName: "One",
+      highSchoolId: played.id,
+    });
+    await createHighSchool({ name: "St. Jude", city: "Mobile", state: "AL" });
+    await createHighSchool({ name: "Saint Jude", city: "Erie", state: "PA" });
+    const found = async (query: string) =>
+      (await searchHighSchools(query)).map((s) => `${s.name}, ${s.state}`);
+    for (const query of ["Allen High School", "allen hs", "Allen High Sch"]) {
+      expect(await found(query)).toEqual([
+        "Allen, TX",
+        "Allen High School, NE",
+        "Allen Park, MI",
+      ]);
+    }
+    expect(await found("Allen High School TX")).toEqual(["Allen, TX"]);
+    for (const query of ["st jude", "St. Jude", "saint jude hs"]) {
+      expect((await found(query)).sort()).toEqual([
+        "Saint Jude, PA",
+        "St. Jude, AL",
+      ]);
+    }
+    expect((await listHighSchoolsPage({ query: "Allen HS" })).total).toBe(3);
+  });
+
   it("adds directory schools once and leaves listed ones alone", async () => {
     const listed = await createHighSchool({
       name: "Allen High School",
@@ -335,6 +375,80 @@ describe("high schools", () => {
     const all = await listAllHighSchools();
     expect(all).toHaveLength(2);
     expect(all[0]).toEqual(listed);
+  });
+
+  it("stores details, filling only blanks on a listed school", async () => {
+    const details = (row: Record<string, string>) =>
+      readHighSchoolDetails((column) => row[column] ?? "");
+    const stored = async (id: number) => {
+      const [row] = await db
+        .select({
+          mascot: highSchoolsTable.mascot,
+          website: highSchoolsTable.website,
+          socials: highSchoolsTable.socials,
+          color: highSchoolsTable.primaryColor,
+        })
+        .from(highSchoolsTable)
+        .where(eq(highSchoolsTable.id, id));
+      return row!;
+    };
+    await addDirectorySchools([
+      {
+        name: "Allen",
+        city: "Allen",
+        state: "TX",
+        details: details({
+          mascot: "Eagles",
+        }),
+      },
+    ]);
+    const [allen] = await schools();
+    expect(await stored(allen!.id)).toMatchObject({
+      mascot: "Eagles",
+      website: null,
+    });
+
+    const more = details({
+      mascot: "Hawks",
+      website: "https://allen.example.org",
+      socials: '{"footballTwitter":"AllenFB"}',
+    });
+    expect(await fillHighSchoolDetails([])).toBe(0);
+    expect(
+      await fillHighSchoolDetails([{ id: allen!.id, details: more }]),
+    ).toBe(1);
+    expect(await stored(allen!.id)).toEqual({
+      mascot: "Eagles",
+      website: "https://allen.example.org/",
+      socials: { footballTwitter: "https://x.com/AllenFB" },
+      color: null,
+    });
+    // Nothing left to fill.
+    expect(
+      await fillHighSchoolDetails([{ id: allen!.id, details: more }]),
+    ).toBe(0);
+
+    // A merge keeps what the duplicate knew.
+    const keep = await createHighSchool({ name: "Allen HS", state: "TX" });
+    await mergeHighSchools({ fromId: allen!.id, intoId: keep.id });
+    expect(await stored(keep.id)).toMatchObject({
+      mascot: "Eagles",
+      socials: { footballTwitter: "https://x.com/AllenFB" },
+    });
+  });
+
+  it("lets one of two opposite merges win without a deadlock", async () => {
+    for (let round = 0; round < 5; round++) {
+      const a = await createHighSchool({ name: `Opposite ${round} A` });
+      const b = await createHighSchool({ name: `Opposite ${round} B` });
+      const results = await Promise.allSettled([
+        mergeHighSchools({ fromId: a.id, intoId: b.id }),
+        mergeHighSchools({ fromId: b.id, intoId: a.id }),
+      ]);
+      const lost = results.filter((result) => result.status === "rejected");
+      expect(lost).toHaveLength(1);
+      expect(lost[0]!.reason).toMatchObject({ code: "high_school_not_found" });
+    }
   });
 
   it("pages, filters and sorts the list", async () => {

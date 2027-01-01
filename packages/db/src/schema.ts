@@ -20,6 +20,7 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 
+import type { HighSchoolSocials } from "./high-schools/details";
 import {
   CLOSED_RECRUITMENT_STATUSES,
   EVENT_SOURCE_TYPES,
@@ -1513,12 +1514,28 @@ export const highSchoolsTable = pgTable(
     name: text("name").notNull(),
     city: text("city"),
     state: text("state"),
+    // For the school's own page. Blank until an import has it, and no list or
+    // picker reads these.
+    mascot: text("mascot"),
+    primaryColor: text("primary_color"),
+    secondaryColor: text("secondary_color"),
+    address: text("address"),
+    zipCode: text("zip_code"),
+    website: text("website"),
+    socials: jsonb("socials").$type<HighSchoolSocials>(),
+    abbreviation: text("abbreviation"),
+    knownAs: text("known_as"),
+    stateAssociation: text("state_association"),
     ...requiredTimestamps,
   },
   (table) => [
     check(
       "high_schools_name_check",
       sql`length(trim(${table.name})) between 1 and 120`,
+    ),
+    check(
+      "high_schools_colors_check",
+      sql`${table.primaryColor} ~ '^#[0-9A-F]{6}$' and ${table.secondaryColor} ~ '^#[0-9A-F]{6}$'`,
     ),
     // One row per school: "Central High School" can exist once per town.
     uniqueIndex("high_schools_name_city_state_unique").on(
@@ -1529,6 +1546,12 @@ export const highSchoolsTable = pgTable(
     index("high_schools_name_trgm_index").using(
       "gin",
       sql`${table.name} extensions.gin_trgm_ops`,
+    ),
+    // A search asks for the name or the city, so it scans the whole list
+    // unless both have an index.
+    index("high_schools_city_trgm_index").using(
+      "gin",
+      sql`${table.city} extensions.gin_trgm_ops`,
     ),
   ],
 );

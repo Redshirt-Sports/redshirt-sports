@@ -1,4 +1,5 @@
 import { parseCsv } from "../portal/import";
+import type { HighSchoolDetails } from "./details";
 
 // The federal school directory (NCES): every public school from the Common
 // Core of Data, and private schools from the Private School Universe Survey.
@@ -9,7 +10,9 @@ export interface DirectorySchool {
   name: string;
   city: string;
   state: string;
-  source: "public" | "private";
+  source: "public" | "private" | "collected";
+  /** Only a collected list has these. */
+  details?: HighSchoolDetails;
 }
 
 const PUBLIC_SCHOOLS_URL =
@@ -107,8 +110,12 @@ function titleCase(text: string) {
 const tidy = (text: string) => text.trim().replace(/\s+/g, " ");
 
 /** "ALLEN H S" and "Allen High" both read "Allen High School". */
-export function directorySchoolName(raw: string) {
-  let name = titleCase(tidy(raw))
+export const directorySchoolName = (raw: string) =>
+  expandSchoolName(titleCase(tidy(raw)));
+
+/** Spell out the short forms in a name whose capitals are already right. */
+export function expandSchoolName(cased: string) {
+  let name = cased
     .replace(/\s*-\s*0\d$/, "")
     .replace(/\s*\(H\)$/i, "")
     .replace(/^(.*\S)\s*\(the\)$/i, "The $1");

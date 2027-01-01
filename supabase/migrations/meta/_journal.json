@@ -351,6 +351,13 @@
       "when": 1798000809667,
       "tag": "0049_drop_retired_ranking_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798783944811,
+      "tag": "0050_high_school_details",
+      "breakpoints": true
     }
   ]
 }

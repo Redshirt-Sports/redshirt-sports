@@ -1,3 +1,4 @@
+import { gzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const db = vi.hoisted(() => {
@@ -11,11 +12,15 @@ const db = vi.hoisted(() => {
   }
   return {
     PortalWriteError,
+    addDirectorySchools: vi.fn(),
     createHighSchool: vi.fn(),
+    fillHighSchoolDetails: vi.fn(),
+    listAllHighSchools: vi.fn(),
     mergeHighSchoolGroup: vi.fn(),
     resolvePortalActor: vi.fn(async () => "actor_admin"),
     searchHighSchools: vi.fn(),
     updateHighSchool: vi.fn(),
+    vacuumHighSchools: vi.fn(),
   };
 });
 const { mockRevalidatePath } = vi.hoisted(() => ({
@@ -33,7 +38,9 @@ vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
 import {
   createHighSchoolAction,
   findHighSchools,
+  importHighSchools,
   mergeHighSchoolsAction,
+  previewHighSchoolImport,
   saveHighSchool,
 } from "@/features/high-schools/high-schools-actions";
 import { requireArea } from "@/lib/access";
@@ -130,6 +137,85 @@ describe("high school actions", () => {
       ok: false,
       message: "Pick a different school to keep.",
     });
+  });
+});
+
+describe("high school CSV import", () => {
+  const upload = (csv: string, zip = true) => {
+    const form = new FormData();
+    form.set("file", new Blob([zip ? gzipSync(csv) : csv]), "schools.csv.gz");
+    return form;
+  };
+  const CSV = [
+    "name,city,state,mascot",
+    "Allen,Allen,TX,Eagles",
+    "Plano HS,Plano,TX,Wildcats",
+    "Central,Dallas,TX,",
+    "Hill Middle School,Dallas,TX,",
+  ].join("\n");
+
+  beforeEach(() => {
+    db.listAllHighSchools.mockResolvedValue([
+      { id: 1, name: "Allen High School", city: "Allen", state: "TX" },
+      { id: 2, name: "Central", city: "Houston", state: "TX" },
+    ]);
+    db.addDirectorySchools.mockResolvedValue(1);
+    db.fillHighSchoolDetails.mockResolvedValue(1);
+    db.vacuumHighSchools.mockResolvedValue(undefined);
+  });
+
+  it("previews without saving", async () => {
+    expect(await previewHighSchoolImport(upload(CSV))).toMatchObject({
+      ok: true,
+      added: 1,
+      filled: 1,
+      matched: 1,
+      heldCount: 1,
+      held: [
+        {
+          listed: { id: 2 },
+          reason: "other_town",
+          candidates: [{ name: "Central", city: "Dallas", state: "TX" }],
+          more: 0,
+        },
+      ],
+      skippedCount: 1,
+      skipped: [{ reason: "not_a_high_school" }],
+    });
+    expect(requireArea).toHaveBeenCalledWith("portal", "recruiting");
+    expect(db.addDirectorySchools).not.toHaveBeenCalled();
+    expect(db.fillHighSchoolDetails).not.toHaveBeenCalled();
+  });
+
+  it("imports what the file says, and survives a failed vacuum", async () => {
+    db.vacuumHighSchools.mockRejectedValue(new Error("busy"));
+    expect(await importHighSchools(upload(CSV))).toEqual({
+      ok: true,
+      message: "Added 1 school and filled in details on 1.",
+    });
+    expect(requireArea).toHaveBeenCalledWith("portal", "recruiting");
+    expect(db.addDirectorySchools).toHaveBeenCalledWith([
+      expect.objectContaining({ name: "Plano High School", city: "Plano" }),
+    ]);
+    expect(db.fillHighSchoolDetails).toHaveBeenCalledWith([
+      { id: 1, details: expect.objectContaining({ mascot: "Eagles" }) },
+    ]);
+    expect(mockRevalidatePath).toHaveBeenCalledWith("/portal", "layout");
+  });
+
+  it("refuses a file it can't read", async () => {
+    for (const form of [
+      new FormData(),
+      upload(CSV, false),
+      upload("a".repeat(21 * 1024 * 1024)),
+      upload("school,town\nAllen,Allen"),
+    ]) {
+      expect(await importHighSchools(form)).toMatchObject({ ok: false });
+    }
+    expect(
+      await previewHighSchoolImport(upload("name,city\nAllen,Allen")),
+    ).toEqual({ ok: false, message: "The list has no state column." });
+    expect(db.addDirectorySchools).not.toHaveBeenCalled();
   });
 });
 
