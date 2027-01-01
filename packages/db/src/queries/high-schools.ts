@@ -80,9 +80,10 @@ const stripLike = (text: string) =>
 
 /** "Central, TX" or "central tx" as a name and a state; null without a state. */
 function splitState(needle: string) {
-  const [, name, state] = needle.match(/^(.*\S)[\s,]+([a-z]{2})$/i) ?? [];
-  if (!name || !state || !(state.toUpperCase() in US_STATE_NAMES)) return null;
-  return { name: name.replace(/,$/, ""), state: state.toUpperCase() };
+  if (!/[ ,][a-z]{2}$/i.test(needle)) return null;
+  const state = needle.slice(-2).toUpperCase();
+  const name = needle.slice(0, -3).trimEnd().replace(/,$/, "").trimEnd();
+  return name && state in US_STATE_NAMES ? { name, state } : null;
 }
 
 /**

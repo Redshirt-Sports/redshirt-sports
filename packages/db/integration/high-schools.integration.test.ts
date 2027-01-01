@@ -405,7 +405,9 @@ describe("high schools", () => {
         "Allen Park, MI",
       ]);
     }
-    expect(await found("Allen High School TX")).toEqual(["Allen, TX"]);
+    for (const query of ["Allen High School TX", "allen,tx", "Allen , TX"]) {
+      expect(await found(query)).toEqual(["Allen, TX"]);
+    }
     for (const query of ["st jude", "St. Jude", "saint jude hs"]) {
       expect((await found(query)).sort()).toEqual([
         "Saint Jude, PA",
