@@ -74,8 +74,9 @@ const listColumns = {
   players: playerCount,
 };
 
+/** A search as typed, without LIKE's wildcards, and with single spaces. */
 const stripLike = (text: string) =>
-  text.trim().replaceAll("%", "").replaceAll("_", "");
+  text.replace(/[%_]/g, "").replace(/\s+/g, " ").trim();
 
 /** "Central, TX" or "central tx" as a name and a state; null without a state. */
 function splitState(needle: string) {
@@ -84,9 +85,12 @@ function splitState(needle: string) {
   return { name: name.replace(/,$/, ""), state: state.toUpperCase() };
 }
 
-/** "High School", "HS", or as much of it as has been typed. */
+/**
+ * "High School", "HS", or as much of it as has been typed. It expects single
+ * spaces: matching a run of them would be slow on a very long one.
+ */
 const HIGH_SCHOOL_ENDING =
-  /\s+(?:h\.?\s?s\.?|high(?:\s+s(?:c(?:h(?:o(?:ol?)?)?)?)?)?)$/i;
+  / (?:h\.? ?s\.?|high(?: s(?:c(?:h(?:o(?:ol?)?)?)?)?)?)$/i;
 const SAINT = /(^|\s)(?:st\.?|saint)\s+/i;
 
 /**

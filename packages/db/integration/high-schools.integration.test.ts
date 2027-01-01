@@ -398,7 +398,7 @@ describe("high schools", () => {
     await createHighSchool({ name: "Saint Jude", city: "Erie", state: "PA" });
     const found = async (query: string) =>
       (await searchHighSchools(query)).map((s) => `${s.name}, ${s.state}`);
-    for (const query of ["Allen High School", "allen hs", "Allen High Sch"]) {
+    for (const query of ["Allen High School", "allen  hs", "Allen High Sch"]) {
       expect(await found(query)).toEqual([
         "Allen, TX",
         "Allen High School, NE",
