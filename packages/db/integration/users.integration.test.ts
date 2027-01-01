@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { asc, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import {
@@ -14,7 +14,13 @@ import {
   updateUser,
 } from "../src/queries/users";
 import { submitBallot } from "../src/queries/voting";
-import { ballotsTable, pollVotersTable, usersTable } from "../src/schema";
+import {
+  ballotsTable,
+  pollVotersTable,
+  staffRolesTable,
+  usersTable,
+  votersTable,
+} from "../src/schema";
 import {
   ballotEntries,
   createPollWeekFixture,
@@ -23,12 +29,31 @@ import {
   resetDatabase,
 } from "./fixtures";
 
+/** One person across `users`, `voters` and `staff_roles`. */
 async function getUser(id: string) {
   const [user] = await db
-    .select()
+    .select({
+      firstName: usersTable.firstName,
+      lastName: usersTable.lastName,
+      organization: votersTable.organization,
+      organizationRole: votersTable.organizationRole,
+      isVoter: sql<boolean>`coalesce(${votersTable.active}, false)`,
+      hasVoterRow: sql<boolean>`${votersTable.userId} is not null`,
+    })
     .from(usersTable)
+    .leftJoin(votersTable, eq(votersTable.userId, usersTable.id))
     .where(eq(usersTable.id, id));
-  return user;
+  if (!user) return user;
+  const staff = await db
+    .select({ role: staffRolesTable.role })
+    .from(staffRolesTable)
+    .where(eq(staffRolesTable.userId, id))
+    .orderBy(asc(staffRolesTable.role));
+  return {
+    ...user,
+    isAdmin: staff.some((row) => row.role === "admin"),
+    roles: staff.map((row) => row.role).filter((role) => role !== "admin"),
+  };
 }
 
 const baseFields = {
@@ -198,7 +223,7 @@ describe("staff roles", () => {
     const staff = await listStaffUsers();
     expect(staff.map((row) => [row.id, row.roles, row.isAdmin])).toEqual([
       ["u2", [], true],
-      ["u1", ["portal", "ballots"], false],
+      ["u1", ["ballots", "portal"], false],
     ]);
   });
 
@@ -212,6 +237,34 @@ describe("staff roles", () => {
     expect((await getUser("u1"))?.roles).toEqual(["portal"]);
     await updateUser({ id: "u1", ...baseFields, isVoter: true });
     expect((await getUser("u1"))?.roles).toEqual(["portal"]);
+  });
+
+  it("lists a voter who is also staff as both", async () => {
+    // Like a voter who helps with the transfer portal.
+    await updateUser({
+      id: "u1",
+      ...baseFields,
+      isVoter: true,
+      roles: ["portal"],
+    });
+    const [row] = await listStaffUsers();
+    expect(row).toMatchObject({
+      id: "u1",
+      isVoter: true,
+      isAdmin: false,
+      roles: ["portal"],
+      organization: "Gazette",
+    });
+    // Losing staff access leaves voting alone, and the other way round.
+    await setUserRoles({ id: "u1", roles: [], isAdmin: false });
+    expect(await getUser("u1")).toMatchObject({ isVoter: true, roles: [] });
+    await setUserRoles({ id: "u1", roles: ["portal"], isAdmin: true });
+    await updateUser({ id: "u1", ...baseFields, isVoter: false });
+    expect(await getUser("u1")).toMatchObject({
+      isVoter: false,
+      isAdmin: true,
+      roles: ["portal"],
+    });
   });
 
   it("rejects anything that isn't a staff role, including admin", async () => {
@@ -254,5 +307,43 @@ describe("staff roles", () => {
       "u3",
     ]);
     expect(await searchUsersByName("za", 1)).toHaveLength(1);
+  });
+});
+
+describe("people who are only players", () => {
+  it("gets a user row and nothing else", async () => {
+    // A fantasy player or bracket entrant: no voter profile, no staff access.
+    await createUser({ id: "fan", firstName: "Fan", lastName: "Only" });
+    expect(await getUser("fan")).toEqual({
+      firstName: "Fan",
+      lastName: "Only",
+      organization: null,
+      organizationRole: null,
+      isVoter: false,
+      hasVoterRow: false,
+      isAdmin: false,
+      roles: [],
+    });
+    // A webhook update for them doesn't invent a voter profile either.
+    await updateUser({
+      id: "fan",
+      firstName: "Fan",
+      lastName: "Two",
+      isVoter: false,
+    });
+    expect(await getUser("fan")).toMatchObject({
+      lastName: "Two",
+      hasVoterRow: false,
+    });
+  });
+
+  it("keeps a former voter's organization for their old ballots", async () => {
+    await updateUser({ id: "u1", ...baseFields, isVoter: true });
+    await updateUser({ id: "u1", ...baseFields, isVoter: false });
+    expect(await getUser("u1")).toMatchObject({
+      isVoter: false,
+      hasVoterRow: true,
+      organization: "Gazette",
+    });
   });
 });

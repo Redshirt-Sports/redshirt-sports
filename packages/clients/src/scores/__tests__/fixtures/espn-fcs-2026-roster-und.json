@@ -1,0 +1,264 @@
+{
+  "team": {
+    "id": "155",
+    "abbreviation": "UND",
+    "displayName": "North Dakota Fighting Hawks"
+  },
+  "athletes": [
+    {
+      "position": "offense",
+      "items": [
+        {
+          "id": "5087211",
+          "firstName": "Liam",
+          "lastName": "Becher",
+          "fullName": "Liam Becher",
+          "displayName": "Liam Becher",
+          "jersey": "67",
+          "weight": 317.0,
+          "height": 79.0,
+          "position": {
+            "abbreviation": "OL"
+          },
+          "experience": {
+            "abbreviation": "SR"
+          },
+          "status": {
+            "type": "active"
+          }
+        },
+        {
+          "id": "5290749",
+          "firstName": "Ethan",
+          "lastName": "Beckman",
+          "fullName": "Ethan Beckman",
+          "displayName": "Ethan Beckman",
+          "jersey": "55",
+          "weight": 300.0,
+          "height": 77.0,
+          "position": {
+            "abbreviation": "OL"
+          },
+          "experience": {
+            "abbreviation": "FR"
+          },
+          "status": {
+            "type": "active"
+          }
+        },
+        {
+          "id": "5227899",
+          "firstName": "Aidan",
+          "lastName": "Behymer",
+          "fullName": "Aidan Behymer",
+          "displayName": "Aidan Behymer",
+          "jersey": "87",
+          "weight": 241.0,
+          "height": 78.0,
+          "position": {
+            "abbreviation": "TE"
+          },
+          "experience": {
+            "abbreviation": "SR"
+          },
+          "status": {
+            "type": "active"
+          }
+        },
+        {
+          "id": "5301478",
+          "firstName": "Griffin",
+          "lastName": "Broderick",
+          "fullName": "Griffin Broderick",
+          "displayName": "Griffin Broderick",
+          "jersey": "31",
+          "weight": 233.0,
+          "height": 72.0,
+          "position": {
+            "abbreviation": "RB"
+          },
+          "experience": {
+            "abbreviation": "SO"
+          },
+          "status": {
+            "type": "active"
+          }
+        }
+      ]
+    },
+    {
+      "position": "defense",
+      "items": [
+        {
+          "id": "5301480",
+          "firstName": "Pierre",
+          "lastName": "Allen Jr.",
+          "fullName": "Pierre Allen Jr.",
+          "displayName": "Pierre Allen Jr.",
+          "jersey": "36",
+          "weight": 224.0,
+          "height": 74.0,
+          "position": {
+            "abbreviation": "LB"
+          },
+          "experience": {
+            "abbreviation": "SO"
+          },
+          "status": {
+            "type": "active"
+          }
+        },
+        {
+          "id": "5301484",
+          "firstName": "Gabe",
+          "lastName": "Anderson",
+          "fullName": "Gabe Anderson",
+          "displayName": "Gabe Anderson",
+          "jersey": "43",
+          "weight": 229.0,
+          "height": 75.0,
+          "position": {
+            "abbreviation": "LB"
+          },
+          "experience": {
+            "abbreviation": "SO"
+          },
+          "status": {
+            "type": "active"
+          }
+        },
+        {
+          "id": "5438827",
+          "firstName": "Nate",
+          "lastName": "Appleget",
+          "fullName": "Nate Appleget",
+          "displayName": "Nate Appleget",
+          "jersey": "34",
+          "weight": 225.0,
+          "height": 75.0,
+          "position": {
+            "abbreviation": "LB"
+          },
+          "experience": {
+            "abbreviation": "FR"
+          },
+          "status": {
+            "type": "active"
+          }
+        },
+        {
+          "id": "5438841",
+          "firstName": "Isaac",
+          "lastName": "Beaver",
+          "fullName": "Isaac Beaver",
+          "displayName": "Isaac Beaver",
+          "jersey": "92",
+          "weight": 285.0,
+          "height": 74.0,
+          "position": {
+            "abbreviation": "DT"
+          },
+          "experience": {
+            "abbreviation": "FR"
+          },
+          "status": {
+            "type": "active"
+          }
+        }
+      ]
+    },
+    {
+      "position": "specialTeam",
+      "items": [
+        {
+          "id": "5301490",
+          "firstName": "Easton",
+          "lastName": "Choate",
+          "fullName": "Easton Choate",
+          "displayName": "Easton Choate",
+          "jersey": "52",
+          "weight": 170.0,
+          "height": 70.0,
+          "position": {
+            "abbreviation": "P"
+          },
+          "experience": {
+            "abbreviation": "SO"
+          },
+          "status": {
+            "type": "active"
+          }
+        },
+        {
+          "id": "5155534",
+          "firstName": "Sam",
+          "lastName": "Klestinski",
+          "fullName": "Sam Klestinski",
+          "displayName": "Sam Klestinski",
+          "jersey": "25",
+          "weight": 192.0,
+          "height": 72.0,
+          "position": {
+            "abbreviation": "P"
+          },
+          "experience": {
+            "abbreviation": "SR"
+          },
+          "status": {
+            "type": "active"
+          }
+        },
+        {
+          "id": "5438828",
+          "firstName": "Samuel",
+          "lastName": "Kline",
+          "fullName": "Samuel Kline",
+          "displayName": "Samuel Kline",
+          "jersey": "35",
+          "weight": 215.0,
+          "height": 74.0,
+          "position": {
+            "abbreviation": "LS"
+          },
+          "experience": {
+            "abbreviation": "FR"
+          },
+          "status": {
+            "type": "active"
+          }
+        },
+        {
+          "id": "5227878",
+          "firstName": "Kenten",
+          "lastName": "Laughman",
+          "fullName": "Kenten Laughman",
+          "displayName": "Kenten Laughman",
+          "jersey": "27",
+          "weight": 182.0,
+          "height": 76.0,
+          "position": {
+            "abbreviation": "P"
+          },
+          "experience": {
+            "abbreviation": "JR"
+          },
+          "status": {
+            "type": "active"
+          }
+        }
+      ]
+    },
+    {
+      "position": "injuredReserveOrOut",
+      "items": []
+    },
+    {
+      "position": "suspended",
+      "items": []
+    },
+    {
+      "position": "practiceSquad",
+      "items": []
+    }
+  ]
+}
