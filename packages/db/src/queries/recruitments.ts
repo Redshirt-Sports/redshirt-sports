@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 
 import { primaryDb as db } from "../client";
 import {
@@ -1025,24 +1025,7 @@ export async function voidRecruitmentEvent(input: {
     // Voiding an enroll or withdraw reopens the recruitment, which the
     // one-open-per-sport index forbids if a newer one is already open.
     if (state.closedAt === null && loaded.recruitment.closedAt !== null) {
-      const [open] = await tx
-        .select({ id: recruitmentsTable.id })
-        .from(recruitmentsTable)
-        .where(
-          and(
-            eq(
-              recruitmentsTable.playerSportId,
-              loaded.recruitment.playerSportId,
-            ),
-            isNull(recruitmentsTable.closedAt),
-          ),
-        );
-      if (open) {
-        throw new PortalWriteError(
-          "later_recruitment_exists",
-          "Player has a newer open portal entry. Undo that one first.",
-        );
-      }
+      await requireNoOpenRecruitment(tx, loaded.recruitment.playerSportId);
     }
 
     await tx
@@ -1066,6 +1049,202 @@ export async function voidRecruitmentEvent(input: {
     });
     await markPlayerPending(tx, playerId);
     return { recruitment, state };
+  });
+}
+
+/**
+ * Correct what was recorded on an entry: void some events and add others, all
+ * or none, with the history re-reduced once at the end. Unlike voiding and
+ * re-adding one at a time, the opening event can be swapped (a wrong entry
+ * date), and a refused correction leaves everything as it was.
+ */
+export async function replaceRecruitmentEvents(input: {
+  recruitmentId: number;
+  voidEventIds: number[];
+  /** In order: ties on the same instant keep it. */
+  add: Array<
+    EventSource & {
+      type: RecruitmentEventType;
+      occurredAt: Date;
+      school?: SchoolRef | null;
+    }
+  >;
+  reason?: string | null;
+  actorUserId?: string | null;
+}) {
+  const playerId = await findPlayerIdForRecruitment(input.recruitmentId);
+  if (playerId === null) {
+    throw new PortalWriteError(
+      "recruitment_not_found",
+      "Portal entry not found.",
+    );
+  }
+  return db.transaction(async (tx) => {
+    await lockPlayer(tx, playerId);
+    const loaded = await loadRecruitmentForUpdate(tx, input.recruitmentId);
+    if (!loaded) {
+      throw new PortalWriteError(
+        "recruitment_not_found",
+        "Portal entry not found.",
+      );
+    }
+    if (input.voidEventIds.length > 0) {
+      const voided = await tx
+        .update(recruitmentEventsTable)
+        .set({
+          voidedAt: new Date(),
+          voidReason: input.reason?.trim() || null,
+        })
+        .where(
+          and(
+            eq(recruitmentEventsTable.recruitmentId, input.recruitmentId),
+            inArray(recruitmentEventsTable.id, input.voidEventIds),
+            isNull(recruitmentEventsTable.voidedAt),
+          ),
+        )
+        .returning({ id: recruitmentEventsTable.id });
+      if (voided.length !== input.voidEventIds.length) {
+        throw new PortalWriteError(
+          "event_already_voided",
+          "Those moves changed since. Reload and try again.",
+        );
+      }
+    }
+    const addedIds: number[] = [];
+    for (const event of input.add) {
+      const occurredAt =
+        event.type === "enrolled"
+          ? enrolledAt(await loadReducerEvents(tx, input.recruitmentId))
+          : event.occurredAt;
+      const [row] = await tx
+        .insert(recruitmentEventsTable)
+        .values({
+          recruitmentId: input.recruitmentId,
+          type: event.type,
+          occurredAt,
+          ...toSchool(event.school),
+          sourceType: event.sourceType ?? null,
+          sourceUrl: event.sourceUrl ?? null,
+          sourceNote: event.sourceNote ?? null,
+          createdByUserId: input.actorUserId ?? null,
+        })
+        .returning({ id: recruitmentEventsTable.id });
+      if (!row) throw new Error("Event insert returned no row.");
+      addedIds.push(row.id);
+    }
+
+    const state = reduceOrReject(
+      (await loadReducerEvents(tx, input.recruitmentId)).map(toReducerEvent),
+    );
+    if (state.closedAt === null && loaded.recruitment.closedAt !== null) {
+      await requireNoOpenRecruitment(tx, loaded.recruitment.playerSportId);
+    }
+    const recruitment = await applyState(
+      tx,
+      loaded.recruitment,
+      loaded.sportId,
+      state,
+    );
+    await writePlayerAudit(tx, {
+      playerId,
+      entity: "recruitments",
+      entityId: input.recruitmentId,
+      action: "replace_events",
+      before: {
+        status: loaded.recruitment.status,
+        voidedEventIds: input.voidEventIds,
+      },
+      after: { status: recruitment.status, addedEventIds: addedIds },
+      actorUserId: input.actorUserId,
+    });
+    await markPlayerPending(tx, playerId);
+    return { recruitment, state };
+  });
+}
+
+/** Undoing an enroll or withdraw reopens an entry; only one may be open per sport. */
+async function requireNoOpenRecruitment(
+  tx: DbTransaction,
+  playerSportId: number,
+) {
+  const [open] = await tx
+    .select({ id: recruitmentsTable.id })
+    .from(recruitmentsTable)
+    .where(
+      and(
+        eq(recruitmentsTable.playerSportId, playerSportId),
+        isNull(recruitmentsTable.closedAt),
+      ),
+    );
+  if (open) {
+    throw new PortalWriteError(
+      "later_recruitment_exists",
+      "Player has a newer open portal entry. Undo that one first.",
+    );
+  }
+}
+
+/**
+ * Correct the school a transfer is leaving, on the entry and in the career it
+ * starts from. Refused when a recorded transfer brought them to that school:
+ * the school is that transfer's destination, so it's the one to fix.
+ */
+export async function updateTransferOrigin(input: {
+  playerId: number;
+  recruitmentId: number;
+  origin: SchoolRef;
+  actorUserId?: string | null;
+}) {
+  return db.transaction(async (tx) => {
+    await lockPlayer(tx, input.playerId);
+    await requireActivePlayer(tx, input.playerId);
+    const loaded = await loadRecruitmentForUpdate(tx, input.recruitmentId);
+    const enrollmentId = loaded?.recruitment.originEnrollmentId ?? null;
+    if (!loaded || loaded.playerId !== input.playerId || !enrollmentId) {
+      throw new PortalWriteError(
+        "recruitment_not_found",
+        "Portal entry not found for this player.",
+      );
+    }
+    const origin = toSchool(input.origin);
+    const [moved] = await tx
+      .update(playerEnrollmentsTable)
+      .set(origin)
+      .where(
+        and(
+          eq(playerEnrollmentsTable.id, enrollmentId),
+          isNull(playerEnrollmentsTable.viaRecruitmentId),
+        ),
+      )
+      .returning({ id: playerEnrollmentsTable.id });
+    if (!moved) {
+      throw new PortalWriteError(
+        "transfer_exists",
+        "A recorded transfer brought them to that school, so it can't be changed here.",
+      );
+    }
+    const placement = await getSchoolPlacement(
+      tx,
+      origin.schoolId,
+      loaded.sportId,
+    );
+    await tx
+      .update(recruitmentsTable)
+      .set(prefixed("origin", origin, placement))
+      .where(eq(recruitmentsTable.originEnrollmentId, enrollmentId));
+    await writePlayerAudit(tx, {
+      playerId: input.playerId,
+      entity: "recruitments",
+      entityId: input.recruitmentId,
+      action: "update",
+      before: {
+        schoolId: loaded.recruitment.originSchoolId,
+        schoolName: loaded.recruitment.originSchoolName,
+      },
+      after: origin,
+      actorUserId: input.actorUserId,
+    });
+    await markPlayerPending(tx, input.playerId);
   });
 }
 

@@ -18,6 +18,7 @@ import {
   clerkFrontendApi,
   contentSecurityPolicy,
 } from "@/lib/content-security-policy";
+import { staticIconCacheHeaders } from "@/lib/static-icon-cache-headers";
 
 const client = createClient({
   dataset,
@@ -126,6 +127,9 @@ let nextConfig: NextConfig = {
       });
     }
 
+    // After security headers so Cache-Control wins on icon paths.
+    headers.push(...staticIconCacheHeaders());
+
     return headers;
   },
   async redirects() {
@@ -152,6 +156,12 @@ let nextConfig: NextConfig = {
         // ratings card replaced them.
         source: "/college/:sport/ratings/:pool/teams/:slug",
         destination: "/college/teams/:slug",
+        permanent: true,
+      },
+      {
+        // Each week's team sheets page is gone; its links were shared publicly.
+        source: "/college/:sport/ratings/:pool/:year/:week/team-sheets",
+        destination: "/college/:sport/ratings/:pool/:year/:week",
         permanent: true,
       },
       ...cmsRedirects,

@@ -117,8 +117,8 @@ export function RatingsMethodology({ pools }: { pools: MethodologyPool[] }) {
             <strong>Power</strong>: who is better.{" "}
             <strong>Strength of schedule</strong>: who played whom. The method
             is the same for every sport and level; only a few fitted numbers
-            differ, listed at the end. Every input behind every number is on
-            each team's sheet, so anything can be checked by hand.
+            differ, listed at the end. Every input behind every number is in
+            each week's JSON download, so anything can be checked by hand.
           </p>
         </header>
 
@@ -130,8 +130,8 @@ export function RatingsMethodology({ pools }: { pools: MethodologyPool[] }) {
             a trip to an FBS power is left out, so buying one doesn't inflate a
             schedule. A game against a Division II or III school is left out
             too, so scheduling one doesn't drag a schedule down. Those games
-            still appear on each team sheet, labeled with the opponent's level,
-            for example "Arizona (FBS)".
+            still count in the "All games" record, and the JSON download lists
+            them with the opponent's level.
           </p>
           <p>
             Strength of schedule is an <strong>average per game</strong>, not a
@@ -260,7 +260,7 @@ export function RatingsMethodology({ pools }: { pools: MethodologyPool[] }) {
           <p>
             <strong>Strength of victory (SOV)</strong> is SOS over wins only:
             how good were the teams it beat. Strength of loss, SOS over losses,
-            is on each team sheet. Higher means more forgivable losses.
+            is in the JSON download. Higher means more forgivable losses.
           </p>
           <p>
             <strong>Record SOS</strong> is the NCAA RPI's schedule part, from
@@ -273,8 +273,8 @@ export function RatingsMethodology({ pools }: { pools: MethodologyPool[] }) {
             <strong>Tiers</strong> sort each game by p, which already includes
             the site. Tier 1: the opponent, at that site, would be favored over
             a #25-level team. Tier 2: it beats that team 25–50% of the time.
-            Tier 3: 10–25%. Tier 4: under 10%. Each team sheet shows its record
-            in each tier, like the quadrants on NCAA basketball team sheets.
+            Tier 3: 10–25%. Tier 4: under 10%. Each team's record by tier, like
+            the quadrants in NCAA basketball, is in the JSON download.
           </p>
         </Section>
 
@@ -283,9 +283,10 @@ export function RatingsMethodology({ pools }: { pools: MethodologyPool[] }) {
             Ratings are estimates, and early in the season they lean on last
             season. Until the teams in a group are connected by games, or
             average fewer than {config.provisionalMinAverageGames} games each,
-            the whole table is marked provisional. Each team sheet also shows a
-            likely range for its Power rank, from {config.posteriorSamples}{" "}
-            plausible sets of strengths drawn from the fit's margin of error.
+            the whole table is marked provisional. The JSON download also has a
+            likely range for each team's Power rank, from{" "}
+            {config.posteriorSamples} plausible sets of strengths drawn from the
+            fit's margin of error.
           </p>
         </Section>
 

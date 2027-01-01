@@ -67,8 +67,8 @@ async function getCachedRun(sport: string, pool: string, runId: string) {
 }
 
 /**
- * Every team's game-by-game explanation in a run. Only the team sheets
- * page and the JSON download need these; tables and archives skip them.
+ * Every team's game-by-game explanation in a run. Only the JSON download
+ * needs these; tables and archives skip them.
  */
 async function getCachedRunExplanations(
   sport: string,
@@ -119,7 +119,7 @@ export type RatingsWeekModel = {
   isLatest: boolean;
 };
 
-/** A week with every team's explanation (team sheets page, JSON download). */
+/** A week with every team's explanation, for the JSON download. */
 export type RatingsSheetsModel = Omit<RatingsWeekModel, "rows"> & {
   rows: PublishedTeamSheetRow[];
 };

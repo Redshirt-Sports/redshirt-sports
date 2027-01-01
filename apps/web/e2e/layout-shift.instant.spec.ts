@@ -74,7 +74,7 @@ function recordLayoutShifts() {
 async function scrollThrough(page: Page) {
   await page.evaluate(async () => {
     const pause = () => new Promise((resolve) => setTimeout(resolve, 150));
-    // A screen at a time: long pages (team sheets on a phone) stay quick.
+    // A screen at a time: long pages stay quick on a phone.
     const step = Math.max(400, window.innerHeight - 100);
     for (let y = 0; y < document.documentElement.scrollHeight; y += step) {
       window.scrollTo(0, y);
@@ -314,21 +314,17 @@ for (const viewport of VIEWPORTS) {
       await expectNoLayoutShift(page, loc as string);
     });
 
-    for (const sheets of [false, true]) {
-      test(`a ratings week${sheets ? "'s team sheets" : ""}`, async ({
-        page,
-      }) => {
-        // The latest ratings page links that week's team sheets.
-        const href = await discover(
-          page,
-          "/college/football/ratings/fcs",
-          /^\/college\/football\/ratings\/fcs\/\d+\/[^/]+\/team-sheets$/,
-        );
-        await expectNoLayoutShift(
-          page,
-          sheets ? href : href.replace(/\/team-sheets$/, ""),
-        );
-      });
-    }
+    test("a ratings week", async ({ page }) => {
+      // The week picker is a select, so find an archived week in the sitemap.
+      const response = await page.request.get(
+        new URL("/ratings/sitemap.xml", origin).toString(),
+      );
+      const loc =
+        /<loc>[^<]*?(\/college\/football\/ratings\/fcs\/\d+\/[^/<]+)<\/loc>/.exec(
+          await response.text(),
+        )?.[1];
+      expect(loc, "no week in /ratings/sitemap.xml").toBeTruthy();
+      await expectNoLayoutShift(page, loc as string);
+    });
   });
 }

@@ -65,7 +65,35 @@ export function parseCsv(text: string): string[][] {
 
 // ---------- Columns ----------
 
-/** Every column the import reads, in template order, with what goes in it. */
+/** The part of an earlier transfer's column names after its prefix. */
+const PAST_FIELDS = [
+  "from_school",
+  "from_school_id",
+  "from_start_year",
+  "from_end_year",
+  "to_school",
+  "to_school_id",
+  "entered_at",
+  "committed_at",
+  "signed_at",
+  "class",
+] as const;
+type PastField = (typeof PAST_FIELDS)[number];
+
+/**
+ * One column prefix per earlier transfer, latest first: `past_from_school` is
+ * the school before origin_school, `past_2_from_school` the one before that.
+ */
+export const PORTAL_IMPORT_PAST_PREFIXES = [
+  "past_",
+  "past_2_",
+  "past_3_",
+  "past_4_",
+] as const;
+export type PortalImportPastPrefix =
+  (typeof PORTAL_IMPORT_PAST_PREFIXES)[number];
+
+/** Every column the import reads but the repeats of `past_`, with what goes in it. */
 export const PORTAL_IMPORT_COLUMNS = [
   ["sport", "football, mens-basketball or womens-basketball"],
   ["cycle_year", "The season they'd next play: 2027 for the Dec 2026 window"],
@@ -100,7 +128,10 @@ export const PORTAL_IMPORT_COLUMNS = [
     "yes once they're on the roster of the school they signed with (no date: nobody reports one)",
   ],
   ["withdrew_at", "They withdrew from the portal"],
-  ["past_from_school", "An earlier transfer: the school they left"],
+  [
+    "past_from_school",
+    "An earlier transfer: the school they left. For the one before it, repeat these columns as past_2_from_school and so on, up to past_4_",
+  ],
   ["past_from_school_id", "Our id for it, when the name matches more than one"],
   [
     "past_from_start_year",
@@ -110,7 +141,10 @@ export const PORTAL_IMPORT_COLUMNS = [
     "past_from_end_year",
     "Last season there; defaults to the year before they moved",
   ],
-  ["past_to_school", "Where they moved to; defaults to origin_school"],
+  [
+    "past_to_school",
+    "Where they moved to; defaults to origin_school (past_2_ to past_from_school, and so on)",
+  ],
   ["past_to_school_id", "Our id for it, when the name matches more than one"],
   [
     "past_entered_at",
@@ -130,10 +164,41 @@ export const PORTAL_IMPORT_COLUMNS = [
   ["new_player", "yes to create a new player even if the name matches one"],
 ] as const;
 
-export type PortalImportColumn = (typeof PORTAL_IMPORT_COLUMNS)[number][0];
+export type PortalImportColumn =
+  | (typeof PORTAL_IMPORT_COLUMNS)[number][0]
+  | `${PortalImportPastPrefix}${PastField}`;
+
+/** Template columns: two earlier transfers; past_3_ and past_4_ are rarely needed. */
+const TEMPLATE_COLUMNS: PortalImportColumn[] = PORTAL_IMPORT_COLUMNS.flatMap(
+  ([name]): PortalImportColumn[] =>
+    name === "past_class"
+      ? [name, ...PAST_FIELDS.map((field) => `past_2_${field}` as const)]
+      : [name],
+);
+
+const ALL_COLUMNS: PortalImportColumn[] = [
+  ...new Set<PortalImportColumn>([
+    ...PORTAL_IMPORT_COLUMNS.map(([name]) => name),
+    ...PORTAL_IMPORT_PAST_PREFIXES.flatMap((prefix) =>
+      PAST_FIELDS.map((field) => `${prefix}${field}` as const),
+    ),
+  ]),
+];
+
+/** One CSV line as typed, by column. Blank and absent columns are left out. */
+export type PortalImportRecord = Partial<Record<PortalImportColumn, string>>;
+
+/** The prefixes with anything typed, in order: one earlier transfer each. */
+export function filledPastPrefixes(
+  get: (column: PortalImportColumn) => string,
+): PortalImportPastPrefix[] {
+  return PORTAL_IMPORT_PAST_PREFIXES.filter((prefix) =>
+    PAST_FIELDS.some((field) => get(`${prefix}${field}`).trim() !== ""),
+  );
+}
 
 /** A template to fill in: the header, then one example. */
-const TEMPLATE_EXAMPLE: Partial<Record<PortalImportColumn, string>> = {
+const TEMPLATE_EXAMPLE: PortalImportRecord = {
   sport: "football",
   cycle_year: "2027",
   first_name: "Jalen",
@@ -149,18 +214,21 @@ const TEMPLATE_EXAMPLE: Partial<Record<PortalImportColumn, string>> = {
   hometown_city: "Boise",
   hometown_state: "ID",
   past_from_school: "Idaho State",
-  past_from_start_year: "2023",
+  past_from_start_year: "2024",
   past_from_end_year: "2025",
   past_entered_at: "2025-12-08",
   past_committed_at: "2025-12-20",
   past_class: "SO",
+  past_2_from_school: "Montana State",
+  past_2_from_start_year: "2023",
+  past_2_from_end_year: "2023",
   source_type: "social",
   source_url: "https://x.com/example/status/1",
 };
 
 export const PORTAL_IMPORT_TEMPLATE = [
-  PORTAL_IMPORT_COLUMNS.map(([name]) => name).join(","),
-  PORTAL_IMPORT_COLUMNS.map(([name]) => TEMPLATE_EXAMPLE[name] ?? "").join(","),
+  TEMPLATE_COLUMNS.join(","),
+  TEMPLATE_COLUMNS.map((name) => TEMPLATE_EXAMPLE[name] ?? "").join(","),
 ].join("\n");
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -191,7 +259,9 @@ function heightInches(value: string): number | string | null {
   return /^\d+$/.test(text) ? Number(text) : text;
 }
 
-const yes = (value: string) => /^(y|yes|true|1|x)$/i.test(value.trim());
+/** Whether a yes/no cell says yes. */
+export const isImportYes = (value: string) =>
+  /^(y|yes|true|1|x)$/i.test(value.trim());
 
 /**
  * One CSV record as an import row (the shape `portalImportRowSchema` checks).
@@ -225,7 +295,7 @@ export function csvRecordToRow(
     // server files it right after their last move.
     {
       type: "enrolled",
-      occurredAt: yes(get("enrolled"))
+      occurredAt: isImportYes(get("enrolled"))
         ? (at("signed_at") ?? at("committed_at") ?? at("entered_at"))
         : null,
       school: signed,
@@ -233,25 +303,26 @@ export function csvRecordToRow(
     { type: "withdrew", occurredAt: at("withdrew_at"), school: null },
   ].filter((event) => event.occurredAt !== null);
 
-  const pastFrom = school("past_from_school", "past_from_school_id");
   // Any past column starts an earlier move, so one without its school fails
-  // the check instead of being dropped without a word.
-  const pastTransfers = PORTAL_IMPORT_COLUMNS.some(
-    ([column]) => column.startsWith("past_") && text(column) !== null,
-  )
-    ? [
-        {
-          from: pastFrom,
-          fromStartYear: int("past_from_start_year"),
-          fromEndYear: int("past_from_end_year"),
-          to: school("past_to_school", "past_to_school_id"),
-          enteredAt: at("past_entered_at"),
-          committedAt: at("past_committed_at"),
-          signedAt: at("past_signed_at"),
-          classAtEntry: text("past_class")?.toUpperCase() ?? null,
-        },
-      ]
-    : [];
+  // the check instead of being dropped without a word. Each moved to the school
+  // the one after it left, and the latest to origin_school (null).
+  let nextSchool: ReturnType<typeof school> = null;
+  const pastTransfers = filledPastPrefixes(get).map((prefix) => {
+    const from = school(`${prefix}from_school`, `${prefix}from_school_id`);
+    const to =
+      school(`${prefix}to_school`, `${prefix}to_school_id`) ?? nextSchool;
+    nextSchool = from;
+    return {
+      from,
+      fromStartYear: int(`${prefix}from_start_year`),
+      fromEndYear: int(`${prefix}from_end_year`),
+      to,
+      enteredAt: at(`${prefix}entered_at`),
+      committedAt: at(`${prefix}committed_at`),
+      signedAt: at(`${prefix}signed_at`),
+      classAtEntry: text(`${prefix}class`)?.toUpperCase() ?? null,
+    };
+  });
 
   return {
     sport: text("sport")?.toLowerCase() ?? null,
@@ -268,7 +339,7 @@ export function csvRecordToRow(
     weightLb: int("weight"),
     classAtEntry: text("class")?.toUpperCase() ?? null,
     eligibilityYears: int("eligibility_years"),
-    isGradTransfer: yes(get("grad_transfer")),
+    isGradTransfer: isImportYes(get("grad_transfer")),
     hometownCity: text("hometown_city"),
     hometownState: text("hometown_state"),
     highSchool: text("high_school"),
@@ -279,13 +350,21 @@ export function csvRecordToRow(
     sourceNote: text("source_note"),
     espnId: text("espn_id"),
     playerId: int("player_id"),
-    newPlayer: yes(get("new_player")),
+    newPlayer: isImportYes(get("new_player")),
   };
 }
 
+/** A record (as typed, maybe edited since) as the row the server checks. */
+export function importRecordToRow(
+  record: PortalImportRecord,
+  toIso: (value: string) => string = localDateToIso,
+) {
+  return csvRecordToRow((column) => record[column] ?? "", toIso);
+}
+
 export interface ParsedPortalCsv {
-  /** Rows in file order, as `csvRecordToRow` made them. */
-  rows: ReturnType<typeof csvRecordToRow>[];
+  /** Lines in file order, as typed: `importRecordToRow` makes each a row. */
+  records: PortalImportRecord[];
   /** Header cells this import doesn't read, so a typo'd column isn't silently ignored. */
   unknownColumns: string[];
   /** Required columns the header lacks. */
@@ -301,30 +380,30 @@ const REQUIRED_COLUMNS: PortalImportColumn[] = [
 ];
 
 /** A whole CSV file: the header row names the columns, in any order and case. */
-export function parsePortalCsv(
-  text: string,
-  toIso: (value: string) => string = localDateToIso,
-): ParsedPortalCsv {
+export function parsePortalCsv(text: string): ParsedPortalCsv {
   const [header = [], ...records] = parseCsv(text);
-  const known = new Set<string>(PORTAL_IMPORT_COLUMNS.map(([name]) => name));
+  const known = new Set<string>(ALL_COLUMNS);
   const names = header.map((cell) =>
     cell.trim().toLowerCase().replace(/\s+/g, "_"),
   );
-  const index = new Map<string, number>();
+  const index = new Map<PortalImportColumn, number>();
   names.forEach((name, i) => {
-    if (known.has(name) && !index.has(name)) index.set(name, i);
+    const column = name as PortalImportColumn;
+    if (known.has(name) && !index.has(column)) index.set(column, i);
   });
   const missingColumns = REQUIRED_COLUMNS.filter((name) => !index.has(name));
   if (!index.has("origin_school") && !index.has("origin_school_id")) {
     missingColumns.push("origin_school");
   }
   return {
-    rows: records.map((cells) =>
-      csvRecordToRow((column) => {
-        const at = index.get(column);
-        return at === undefined ? "" : (cells[at] ?? "");
-      }, toIso),
-    ),
+    records: records.map((cells) => {
+      const record: PortalImportRecord = {};
+      for (const [column, i] of index) {
+        const value = cells[i]?.trim();
+        if (value) record[column] = value;
+      }
+      return record;
+    }),
     unknownColumns: names.filter((name) => name && !known.has(name)),
     missingColumns,
   };

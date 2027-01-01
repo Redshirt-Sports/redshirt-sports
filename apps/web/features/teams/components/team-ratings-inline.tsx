@@ -18,10 +18,8 @@ function rank(value: number | null) {
 /** Current SOR, Power and SOS with a week-by-week rank trend, for the team page. */
 export function TeamRatingsInline({
   ratings,
-  teamSlug,
 }: {
   ratings: TeamRatingsHistory;
-  teamSlug: string | null;
 }) {
   const { pool, year, teamCount, weeks } = ratings;
   const latest = weeks.at(-1);
@@ -43,24 +41,13 @@ export function TeamRatingsInline({
         <div className="kicker text-muted-foreground">
           {pool.name} computer ratings · {year} {latest.label}
         </div>
-        <div className="flex gap-4">
-          {teamSlug ? (
-            <Link
-              href={`${paths.teamSheets(year, latest.segment)}#${teamSlug}`}
-              prefetch={false}
-              className="text-sm font-bold tracking-wide text-destructive uppercase hover:underline"
-            >
-              Team sheet
-            </Link>
-          ) : null}
-          <Link
-            href={paths.latest}
-            prefetch={false}
-            className="text-sm font-bold tracking-wide text-muted-foreground uppercase hover:underline"
-          >
-            All ratings
-          </Link>
-        </div>
+        <Link
+          href={paths.latest}
+          prefetch={false}
+          className="text-sm font-bold tracking-wide text-muted-foreground uppercase hover:underline"
+        >
+          All ratings
+        </Link>
       </div>
       <dl className="grid grid-cols-3 gap-3">
         {stats.map((stat) => (
