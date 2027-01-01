@@ -5,4 +5,4 @@ export const placeOf = (school: {
 }) => [school.city, school.state].filter(Boolean).join(", ");
 
 export const plural = (count: number, word: string) =>
-  `${count} ${word}${count === 1 ? "" : "s"}`;
+  `${count.toLocaleString("en-US")} ${word}${count === 1 ? "" : "s"}`;

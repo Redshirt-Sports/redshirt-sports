@@ -100,7 +100,10 @@ const playerDocSql = sql.raw(`jsonb_strip_nulls(jsonb_build_object(
   'v', 1, 'id', p.id, 'slug', p.slug,
   'firstName', p.first_name, 'lastName', p.last_name, 'suffix', p.suffix,
   'hometownCity', p.hometown_city, 'hometownState', p.hometown_state,
-  'highSchoolName', p.high_school_name, 'hsGradYear', p.hs_grad_year,
+  'highSchoolName', coalesce(
+    (select hs.name from public.high_schools hs where hs.id = p.high_school_id),
+    p.high_school_name
+  ), 'hsGradYear', p.hs_grad_year,
   'highSchoolCity', (select hs.city from public.high_schools hs where hs.id = p.high_school_id),
   'highSchoolState', (select hs.state from public.high_schools hs where hs.id = p.high_school_id),
   'sports', coalesce((
@@ -320,7 +323,7 @@ export async function pushPortal({
                    'playerId', p.id, 'slug', p.slug,
                    'firstName', p.first_name, 'lastName', p.last_name,
                    'suffix', p.suffix,
-                   'highSchoolName', p.high_school_name,
+                   'highSchoolName', coalesce(hs.name, p.high_school_name),
                    'highSchoolCity', hs.city, 'highSchoolState', hs.state,
                    'hometownCity', p.hometown_city,
                    'hometownState', p.hometown_state,

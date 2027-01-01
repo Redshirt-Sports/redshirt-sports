@@ -157,6 +157,8 @@ Pages compose and never fetch. A page renders static chrome and `<Suspense>`, re
 
 Internal dashboard for managing ballots and development tools. Shares UI components from `packages/ui` and uses the same authentication system (Clerk) as the web app.
 
+The high school list is imported only here: **High schools → Import CSV** (`/portal/high-schools/import`, `/recruiting/high-schools/import`) previews a collected CSV, then adds new schools and fills in blanks. `packages/db/src/high-schools/` reads the file and decides what's new.
+
 ### Styling
 
 - **Tailwind CSS v4** - All apps use Tailwind for styling

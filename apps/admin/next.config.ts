@@ -11,6 +11,12 @@ nextConfig = {
   ...nextConfig,
   cacheComponents: true,
   cacheLife: { default: sanity },
+  experimental: {
+    ...nextConfig.experimental,
+    // The high school import sends a zipped CSV of every US high school,
+    // about 2 MB. Vercel refuses anything over 4.5 MB.
+    serverActions: { bodySizeLimit: "4mb" },
+  },
 };
 
 if (env.VERCEL) {

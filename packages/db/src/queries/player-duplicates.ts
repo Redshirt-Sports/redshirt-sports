@@ -162,12 +162,12 @@ export async function listDuplicateCandidates({
            a.first_name as a_first, a.last_name as a_last,
            a.hometown_city as a_city, a.hometown_state as a_state,
            a.hs_grad_year as a_class, a.high_school_id as a_hs_id,
-           a.high_school_name as a_hs_name,
+           coalesce(ha.name, a.high_school_name) as a_hs_name,
            ha.city as a_hs_city, ha.state as a_hs_state,
            b.first_name as b_first, b.last_name as b_last,
            b.hometown_city as b_city, b.hometown_state as b_state,
            b.hs_grad_year as b_class, b.high_school_id as b_hs_id,
-           b.high_school_name as b_hs_name,
+           coalesce(hb.name, b.high_school_name) as b_hs_name,
            hb.city as b_hs_city, hb.state as b_hs_state
     from pairs p
     join public.players a on a.id = p.a_id
@@ -431,10 +431,14 @@ export async function mergePlayers(input: {
       update public.players s
       set hometown_city = coalesce(s.hometown_city, l.hometown_city),
           hometown_state = coalesce(s.hometown_state, l.hometown_state),
-          -- The link and its name copy move together.
-          high_school_id = case when s.high_school_name is null
+          -- The link and its name copy move together, and only to a survivor
+          -- with neither.
+          high_school_id = case
+            when s.high_school_id is null and s.high_school_name is null
             then l.high_school_id else s.high_school_id end,
-          high_school_name = coalesce(s.high_school_name, l.high_school_name),
+          high_school_name = case
+            when s.high_school_id is null and s.high_school_name is null
+            then l.high_school_name else s.high_school_name end,
           hs_grad_year = coalesce(s.hs_grad_year, l.hs_grad_year),
           updated_at = now()
       from public.players l

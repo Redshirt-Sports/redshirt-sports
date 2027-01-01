@@ -1,8 +1,12 @@
 import { eq, isNull } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { readHighSchoolDetails } from "../src/high-schools";
 import {
+  addDirectorySchools,
   createHighSchool,
+  fillHighSchoolDetails,
+  listAllHighSchools,
   listHighSchoolDuplicates,
   listHighSchoolStates,
   listHighSchools,
@@ -84,6 +88,111 @@ describe("high schools", () => {
       highSchoolName: "Central",
     });
     expect((await player(id)).highSchoolId).toBe(texas.id);
+  });
+
+  it("links the only school by a name to a player from another state", async () => {
+    const img = await createHighSchool({
+      name: "IMG Academy",
+      city: "Bradenton",
+      state: "FL",
+    });
+    const { id } = await createPortalPlayer({
+      firstName: "A",
+      lastName: "One",
+      hometownState: "TX",
+      highSchoolName: "IMG Academy",
+    });
+    expect((await player(id)).highSchoolId).toBe(img.id);
+  });
+
+  it("never guesses between schools that share a name", async () => {
+    const taken = [];
+    for (const [city, state] of [
+      ["Greer", "SC"],
+      ["Dayton", "OH"],
+      ["Painesville", "OH"],
+    ] as const) {
+      taken.push(
+        (await createHighSchool({ name: "Riverside", city, state })).id,
+      );
+    }
+    const add = async (lastName: string, city?: string, state?: string) => {
+      const { id } = await createPortalPlayer({
+        firstName: "A",
+        lastName,
+        hometownCity: city,
+        hometownState: state,
+        highSchoolName: "Riverside",
+      });
+      return (await player(id)).highSchoolId;
+    };
+    // The town settles it, and so does the only one in the state.
+    expect(await add("Town", "Painesville", "OH")).toBe(taken[2]);
+    expect(await add("State", "Taylors", "SC")).toBe(taken[0]);
+    // Another state, two in the state, or no home: a new school to review.
+    const texas = await add("Texas", "Dallas", "TX");
+    const ohio = await add("Ohio", "Akron", "OH");
+    const nowhere = await add("Nowhere");
+    expect(new Set([...taken, texas, ohio, nowhere]).size).toBe(6);
+    // Typed again, each finds the one it made.
+    expect(await add("Again", "Akron", "OH")).toBe(ohio);
+    expect(await add("Still")).toBe(nowhere);
+  });
+
+  it("links a typed name however the list writes it", async () => {
+    const link = async (
+      highSchoolName: string,
+      hometownCity: string,
+      hometownState: string,
+    ) => {
+      const { id } = await createPortalPlayer({
+        firstName: highSchoolName,
+        lastName: hometownCity,
+        hometownCity,
+        hometownState,
+        highSchoolName,
+      });
+      return player(id);
+    };
+    // The same name in another state, written exactly as typed, doesn't win.
+    await createHighSchool({
+      name: "Allen High School",
+      city: "Allen",
+      state: "KS",
+    });
+    const allen = await createHighSchool({
+      name: "Allen",
+      city: "Allen",
+      state: "TX",
+    });
+    const mary = await createHighSchool({
+      name: "St. Mary's",
+      city: "Orchard Lake",
+      state: "MI",
+    });
+    for (const typed of ["Allen High School", "allen hs", "Allen"]) {
+      expect(await link(typed, "Allen", "TX")).toMatchObject({
+        highSchoolId: allen.id,
+        highSchoolName: "Allen",
+      });
+    }
+    expect(
+      (await link("Saint Mary's High School", "Detroit", "MI")).highSchoolId,
+    ).toBe(mary.id);
+    expect(await schools()).toHaveLength(3);
+
+    // Two it could be in the state, written differently: added, not guessed.
+    await createHighSchool({
+      name: "Allen High School",
+      city: "Houston",
+      state: "TX",
+    });
+    const unsure = await link("Allen HS", "Dallas", "TX");
+    expect(unsure.highSchoolName).toBe("Allen HS");
+    expect(await schools()).toHaveLength(5);
+    // "School" is part of the name: a different school.
+    await link("Allen School", "Allen", "TX");
+    expect(await schools()).toHaveLength(6);
   });
 
   it("links a picked school by id, copying its name, and clears it", async () => {
@@ -240,6 +349,164 @@ describe("high schools", () => {
       "St. John Bosco",
     ]);
     expect(await searchHighSchools("%%")).toEqual([]);
+  });
+
+  it("narrows a search by state, and puts schools with players first", async () => {
+    await createHighSchool({ name: "Central", city: "Omaha", state: "NE" });
+    await createHighSchool({ name: "Central", city: "Keller", state: "TX" });
+    const played = await createHighSchool({
+      name: "Central Catholic",
+      city: "San Antonio",
+      state: "TX",
+    });
+    await createHighSchool({ name: "Mount Lawn", city: "Reno", state: "NV" });
+    await createPortalPlayer({
+      firstName: "A",
+      lastName: "One",
+      highSchoolId: played.id,
+    });
+    const found = async (query: string) =>
+      (await searchHighSchools(query)).map((s) => `${s.name}, ${s.state}`);
+    expect((await found("central"))[0]).toBe("Central Catholic, TX");
+    expect(await found("central tx")).toEqual([
+      "Central Catholic, TX",
+      "Central, TX",
+    ]);
+    expect(await found("Central, NE")).toEqual(["Central, NE"]);
+    // "La" is a state, and also the start of a word.
+    expect(await found("Mount La")).toEqual(["Mount Lawn, NV"]);
+  });
+
+  it("finds a school however its name is written", async () => {
+    await createHighSchool({ name: "Allen", city: "Allen", state: "TX" });
+    await createHighSchool({
+      name: "Allen High School",
+      city: "Allen",
+      state: "NE",
+    });
+    const played = await createHighSchool({
+      name: "Allen Park",
+      city: "Allen Park",
+      state: "MI",
+    });
+    await createPortalPlayer({
+      firstName: "A",
+      lastName: "One",
+      highSchoolId: played.id,
+    });
+    await createHighSchool({ name: "St. Jude", city: "Mobile", state: "AL" });
+    await createHighSchool({ name: "Saint Jude", city: "Erie", state: "PA" });
+    const found = async (query: string) =>
+      (await searchHighSchools(query)).map((s) => `${s.name}, ${s.state}`);
+    for (const query of ["Allen High School", "allen  hs", "Allen High Sch"]) {
+      expect(await found(query)).toEqual([
+        "Allen, TX",
+        "Allen High School, NE",
+        "Allen Park, MI",
+      ]);
+    }
+    for (const query of ["Allen High School TX", "allen,tx", "Allen , TX"]) {
+      expect(await found(query)).toEqual(["Allen, TX"]);
+    }
+    for (const query of ["st jude", "St. Jude", "saint jude hs"]) {
+      expect((await found(query)).sort()).toEqual([
+        "Saint Jude, PA",
+        "St. Jude, AL",
+      ]);
+    }
+    expect((await listHighSchoolsPage({ query: "Allen HS" })).total).toBe(3);
+  });
+
+  it("adds imported schools once and leaves listed ones alone", async () => {
+    const listed = await createHighSchool({
+      name: "Allen High School",
+      city: "Allen",
+      state: "TX",
+    });
+    const directory = [
+      { name: "Allen High School", city: "Allen", state: "TX" },
+      { name: "Plano Senior High School", city: "Plano", state: "TX" },
+    ];
+    expect(await addDirectorySchools(directory)).toBe(1);
+    expect(await addDirectorySchools(directory)).toBe(0);
+    expect(await addDirectorySchools([])).toBe(0);
+    const all = await listAllHighSchools();
+    expect(all).toHaveLength(2);
+    expect(all[0]).toEqual(listed);
+  });
+
+  it("stores details, filling only blanks on a listed school", async () => {
+    const details = (row: Record<string, string>) =>
+      readHighSchoolDetails((column) => row[column] ?? "");
+    const stored = async (id: number) => {
+      const [row] = await db
+        .select({
+          mascot: highSchoolsTable.mascot,
+          website: highSchoolsTable.website,
+          socials: highSchoolsTable.socials,
+          color: highSchoolsTable.primaryColor,
+        })
+        .from(highSchoolsTable)
+        .where(eq(highSchoolsTable.id, id));
+      return row!;
+    };
+    await addDirectorySchools([
+      {
+        name: "Allen",
+        city: "Allen",
+        state: "TX",
+        details: details({
+          mascot: "Eagles",
+        }),
+      },
+    ]);
+    const [allen] = await schools();
+    expect(await stored(allen!.id)).toMatchObject({
+      mascot: "Eagles",
+      website: null,
+    });
+
+    const more = details({
+      mascot: "Hawks",
+      website: "https://allen.example.org",
+      socials: '{"footballTwitter":"AllenFB"}',
+    });
+    expect(await fillHighSchoolDetails([])).toBe(0);
+    expect(
+      await fillHighSchoolDetails([{ id: allen!.id, details: more }]),
+    ).toBe(1);
+    expect(await stored(allen!.id)).toEqual({
+      mascot: "Eagles",
+      website: "https://allen.example.org/",
+      socials: { footballTwitter: "https://x.com/AllenFB" },
+      color: null,
+    });
+    // Nothing left to fill.
+    expect(
+      await fillHighSchoolDetails([{ id: allen!.id, details: more }]),
+    ).toBe(0);
+
+    // A merge keeps what the duplicate knew.
+    const keep = await createHighSchool({ name: "Allen HS", state: "TX" });
+    await mergeHighSchools({ fromId: allen!.id, intoId: keep.id });
+    expect(await stored(keep.id)).toMatchObject({
+      mascot: "Eagles",
+      socials: { footballTwitter: "https://x.com/AllenFB" },
+    });
+  });
+
+  it("lets one of two opposite merges win without a deadlock", async () => {
+    for (let round = 0; round < 5; round++) {
+      const a = await createHighSchool({ name: `Opposite ${round} A` });
+      const b = await createHighSchool({ name: `Opposite ${round} B` });
+      const results = await Promise.allSettled([
+        mergeHighSchools({ fromId: a.id, intoId: b.id }),
+        mergeHighSchools({ fromId: b.id, intoId: a.id }),
+      ]);
+      const lost = results.filter((result) => result.status === "rejected");
+      expect(lost).toHaveLength(1);
+      expect(lost[0]!.reason).toMatchObject({ code: "high_school_not_found" });
+    }
   });
 
   it("pages, filters and sorts the list", async () => {

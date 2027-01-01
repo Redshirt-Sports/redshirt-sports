@@ -181,6 +181,9 @@ const SCHOOL_ABBREVIATIONS: Record<string, string> = {
   acad: "academy",
   hs: "high",
   co: "county",
+  hts: "heights",
+  tech: "technical",
+  twp: "township",
 };
 
 /**
