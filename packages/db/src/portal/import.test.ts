@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   csvRecordToRow,
+  importRecordToRow,
   localDateToIso,
-  PORTAL_IMPORT_COLUMNS,
   PORTAL_IMPORT_TEMPLATE,
   parseCsv,
   parsePortalCsv,
@@ -152,6 +152,27 @@ describe("csvRecordToRow", () => {
     }
   });
 
+  it("chains several earlier schools, each leading to the one after it", () => {
+    const { pastTransfers } = csvRecordToRow(
+      record({
+        origin_school: "Syracuse",
+        past_from_school: "Toledo",
+        past_2_from_school: "Wisconsin",
+        past_2_from_school_id: "wis-1",
+        past_3_from_school: "Iowa",
+        past_4_from_school: "Ohio",
+        past_4_to_school: "Elsewhere",
+      }),
+      iso,
+    );
+    expect(pastTransfers.map(({ from, to }) => [from, to])).toEqual([
+      ["Toledo", null],
+      [{ schoolId: "wis-1" }, "Toledo"],
+      ["Iowa", { schoolId: "wis-1" }],
+      ["Ohio", "Elsewhere"],
+    ]);
+  });
+
   it("prefers a school id, and leaves bad numbers for the server", () => {
     const row = csvRecordToRow(
       record({
@@ -215,7 +236,7 @@ describe("parsePortalCsv", () => {
     );
     expect(parsed.missingColumns).toEqual([]);
     expect(parsed.unknownColumns).toEqual(["nickname"]);
-    expect(parsed.rows[0]).toMatchObject({
+    expect(importRecordToRow(parsed.records[0]!)).toMatchObject({
       firstName: "Jalen",
       lastName: "Brooks",
       origin: "Montana",
@@ -231,18 +252,22 @@ describe("parsePortalCsv", () => {
 
   it("reads its own template into a row the server accepts", () => {
     const [header, example] = parseCsv(PORTAL_IMPORT_TEMPLATE);
-    expect(header).toHaveLength(PORTAL_IMPORT_COLUMNS.length);
-    expect(example).toHaveLength(PORTAL_IMPORT_COLUMNS.length);
+    expect(example).toHaveLength(header!.length);
     const parsed = parsePortalCsv(PORTAL_IMPORT_TEMPLATE);
     expect(parsed.unknownColumns).toEqual([]);
-    const row = portalImportRowSchema.parse(parsed.rows[0]);
+    const row = portalImportRowSchema.parse(
+      importRecordToRow(parsed.records[0]!),
+    );
     expect(row).toMatchObject({
       status: "announced",
       heightIn: 72,
       origin: "Weber State",
       originStartYear: 2026,
       sourceType: "social",
-      pastTransfers: [{ from: "Idaho State", classAtEntry: "SO" }],
+      pastTransfers: [
+        { from: "Idaho State", classAtEntry: "SO", to: null },
+        { from: "Montana State", to: "Idaho State", fromStartYear: 2023 },
+      ],
     });
   });
 });

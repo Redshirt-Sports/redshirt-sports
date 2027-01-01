@@ -52,17 +52,22 @@ export function SchoolPicker({
   label,
   value,
   onChange,
+  onClear,
+  placeholder = "Pick a school",
 }: {
   label: string;
   value: SchoolValue;
   onChange: (value: SchoolValue) => void;
+  /** Offers "None", for a school that's optional. */
+  onClear?: () => void;
+  placeholder?: string;
 }) {
   return (
     <SearchPicker<College>
       label={label}
       valueLabel={value.label}
       selectedKey={value.schoolId}
-      placeholder="Pick a school"
+      placeholder={placeholder}
       searchLabel="Search schools"
       load={findPortalSchools}
       itemKey={(school) => school.id}
@@ -89,6 +94,7 @@ export function SchoolPicker({
       onCreate={(query) =>
         onChange({ schoolId: null, schoolName: query, label: query })
       }
+      onClear={onClear}
       hint={
         value.schoolId === null && value.schoolName
           ? "Not in our schools; shows with a generic crest."

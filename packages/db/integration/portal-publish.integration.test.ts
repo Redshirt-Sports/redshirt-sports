@@ -12,9 +12,13 @@ import { createPlayer, PORTAL_PUSH_LOCK_SQL } from "../src/queries/players";
 import {
   addPastEnrollment,
   updateEnrollmentStartYear,
+  updatePlayerBio,
   updateRecruitmentDetails,
 } from "../src/queries/portal-admin";
-import { importPortalRows } from "../src/queries/portal-import";
+import {
+  importPortalRows,
+  updateImportedPortalRow,
+} from "../src/queries/portal-import";
 import {
   expirePendingPortalPushes,
   getPortalPendingSummary,
@@ -1136,7 +1140,10 @@ describe("importPortalRows", () => {
       apply: false,
     });
     expect(preview!.past).toEqual([
-      { outcome: "recorded", note: "Idaho → origin: with the new player" },
+      {
+        outcome: "recorded",
+        note: "Idaho → origin: adds the school; no transfer without past_entered_at",
+      },
     ]);
     const [result] = await importPortalRows([row({ pastTransfers: [past] })], {
       apply: true,
@@ -1235,5 +1242,256 @@ describe("importPortalRows", () => {
         note: "Idaho → origin: committed and signed dates need past_entered_at",
       },
     ]);
+  });
+
+  /** Montana now, Sacramento State before it, Idaho before that. */
+  const threeSchools = () => [
+    {
+      from: { schoolId: school.sacState },
+      fromStartYear: 2024,
+      enteredAt: "2025-12-08T15:00:00.000Z",
+    },
+    {
+      from: { schoolId: school.idaho },
+      to: { schoolId: school.sacState },
+      fromStartYear: 2022,
+      enteredAt: "2023-12-08T15:00:00.000Z",
+    },
+  ];
+  const careerSchools = async () =>
+    (
+      await db
+        .select({
+          schoolId: playerEnrollmentsTable.schoolId,
+          startYear: playerEnrollmentsTable.startYear,
+          endYear: playerEnrollmentsTable.endYear,
+          viaRecruitmentId: playerEnrollmentsTable.viaRecruitmentId,
+        })
+        .from(playerEnrollmentsTable)
+        .orderBy(asc(playerEnrollmentsTable.startYear))
+    ).map((stint) => [
+      stint.schoolId,
+      stint.startYear,
+      stint.endYear,
+      stint.viaRecruitmentId !== null,
+    ]);
+
+  it.each([
+    ["latest first", false],
+    ["oldest first", true],
+  ])("imports two earlier transfers listed %s", async (_, reversed) => {
+    const pastTransfers = reversed ? threeSchools().reverse() : threeSchools();
+    const rows = [row({ pastTransfers })];
+    const [preview] = await importPortalRows(rows, { apply: false });
+    expect(outcomes(preview!.past)).toEqual(["recorded", "recorded"]);
+    const [result] = await importPortalRows(rows, { apply: true });
+    expect(outcomes(result!.past)).toEqual(["recorded", "recorded"]);
+    expect(await careerSchools()).toEqual([
+      [school.idaho, 2022, 2023, false],
+      [school.sacState, 2024, 2025, true],
+      [school.montana, 2026, null, true],
+    ]);
+    const [again] = await importPortalRows(rows, { apply: true });
+    expect(outcomes(again!.past)).toEqual(["unchanged", "unchanged"]);
+  });
+
+  it("previews problems in a new player's earlier schools", async () => {
+    const [result] = await importPortalRows(
+      [
+        row({
+          pastTransfers: [
+            { from: "Nowhere Tech", fromStartYear: 2024 },
+            { from: "Idaho", fromStartYear: 2025, fromEndYear: 2026 },
+            { from: "Boise State" },
+          ],
+        }),
+      ],
+      { apply: false },
+    );
+    expect(outcomes(result!.past)).toEqual(["skipped", "skipped", "skipped"]);
+    expect(result!.past[0]!.note).toContain("isn't on our school list");
+    expect(result!.past[1]!.note).toContain("overlaps");
+    expect(result!.past[2]!.note).toContain("past_from_start_year");
+  });
+
+  describe("editing an imported row", () => {
+    async function importOne(overrides: Record<string, unknown> = {}) {
+      const before = row(overrides);
+      const [result] = await importPortalRows([before], { apply: true });
+      const playerId = result!.playerId!;
+      const edit = (after: unknown, from: unknown = before) =>
+        updateImportedPortalRow({ playerId, line: 1, before: from, after }, {});
+      return { playerId, edit };
+    }
+    const committed = (name: string, at = "2026-12-05T15:00:00.000Z") => ({
+      type: "committed",
+      occurredAt: at,
+      school: name,
+    });
+    const entryRow = async () =>
+      (
+        await db
+          .select({
+            id: recruitmentsTable.id,
+            status: recruitmentsTable.status,
+            enteredAt: recruitmentsTable.enteredAt,
+            originSchoolId: recruitmentsTable.originSchoolId,
+            destinationSchoolId: recruitmentsTable.destinationSchoolId,
+            classAtEntry: recruitmentsTable.classAtEntry,
+            eligibilityYears: recruitmentsTable.eligibilityYears,
+          })
+          .from(recruitmentsTable)
+      )[0]!;
+
+    it("saves bio, size, class, first season and origin school", async () => {
+      const { playerId, edit } = await importOne({
+        hometownCity: "Boise",
+        weightLb: 200,
+      });
+      const result = await edit(
+        row({
+          lastName: "Brookes",
+          origin: "Idaho",
+          originStartYear: 2025,
+          position: "QB",
+          heightIn: 74,
+          classAtEntry: "SR",
+          eligibilityYears: 1,
+          espnId: "123",
+        }),
+      );
+      expect(result).toMatchObject({ outcome: "updated", playerId });
+      const [player] = await db
+        .select({
+          lastName: playersTable.lastName,
+          hometownCity: playersTable.hometownCity,
+        })
+        .from(playersTable);
+      // The hometown was in the sheet and is now blank: cleared.
+      expect(player).toEqual({ lastName: "Brookes", hometownCity: null });
+      expect(await entryRow()).toMatchObject({
+        originSchoolId: school.idaho,
+        classAtEntry: "SR",
+        eligibilityYears: 1,
+      });
+      expect(await careerSchools()).toEqual([
+        [school.idaho, 2025, null, false],
+      ]);
+    });
+
+    it("leaves alone what was never in the sheet, and a no-op writes nothing", async () => {
+      const { playerId, edit } = await importOne();
+      await updatePlayerBio({
+        playerId,
+        firstName: "Jalen",
+        lastName: "Brooks",
+        hometownCity: "Missoula",
+      });
+      const audits = async () =>
+        (
+          await db
+            .select({ id: playerAuditLogTable.id })
+            .from(playerAuditLogTable)
+        ).length;
+      const count = await audits();
+      expect(await edit(row())).toMatchObject({ outcome: "unchanged" });
+      expect(await audits()).toBe(count);
+      await edit(row({ suffix: "Jr." }));
+      const [player] = await db
+        .select({
+          suffix: playersTable.suffix,
+          hometownCity: playersTable.hometownCity,
+        })
+        .from(playersTable);
+      expect(player).toEqual({ suffix: "Jr.", hometownCity: "Missoula" });
+    });
+
+    it("swaps, moves and removes what happened after entering", async () => {
+      const first = { events: [committed("Boise State")] };
+      const { edit } = await importOne(first);
+      const second = {
+        // Same instant as the new entry date: order still holds.
+        enteredAt: "2026-12-04T07:00:00.000Z",
+        events: [
+          committed("Idaho", "2026-12-04T07:00:00.000Z"),
+          {
+            type: "enrolled",
+            occurredAt: "2026-12-04T07:00:00.000Z",
+            school: "Idaho",
+          },
+        ],
+      };
+      expect(await edit(row(second))).toMatchObject({
+        outcome: "updated",
+        note: "Saved moves",
+      });
+      expect(await entryRow()).toMatchObject({
+        status: "enrolled",
+        enteredAt: new Date("2026-12-04T07:00:00.000Z"),
+        destinationSchoolId: school.idaho,
+      });
+      expect((await careerSchools()).map(([id]) => id)).toEqual([
+        school.montana,
+        school.idaho,
+      ]);
+      await edit(row({ status: "announced" }), row(second));
+      const entry = await entryRow();
+      expect(entry).toMatchObject({
+        status: "announced",
+        destinationSchoolId: null,
+      });
+      expect(await careerSchools()).toEqual([
+        [school.montana, 2026, null, false],
+      ]);
+      const live = (await getRecruitmentEvents(entry.id)).filter(
+        (event) => event.voidedAt === null,
+      );
+      expect(live.map((event) => event.type)).toEqual(["announced"]);
+    });
+
+    it("keeps an offer added since, and refuses an edit that contradicts one", async () => {
+      const { edit } = await importOne({ events: [committed("Boise State")] });
+      const { id } = await entryRow();
+      await recordRecruitmentEvent({
+        recruitmentId: id,
+        type: "offered",
+        occurredAt: new Date("2026-12-03T15:00:00.000Z"),
+        school: { schoolId: school.idaho },
+      });
+      await edit(row({ events: [] }));
+      expect(await entryRow()).toMatchObject({ status: "entered" });
+      const live = async () =>
+        (await getRecruitmentEvents(id))
+          .filter((event) => event.voidedAt === null)
+          .map((event) => event.type);
+      expect(await live()).toEqual(["entered", "offered"]);
+      // The entry can't come after the offer: nothing changes.
+      const refused = await edit(
+        row({ enteredAt: "2026-12-10T15:00:00.000Z" }),
+        row(),
+      );
+      expect(refused.outcome).toBe("failed");
+      expect(await live()).toEqual(["entered", "offered"]);
+    });
+
+    it("adds earlier schools, then won't move the origin under a recorded transfer", async () => {
+      const { edit } = await importOne();
+      const withPast = row({ pastTransfers: threeSchools() });
+      const result = await edit(withPast);
+      expect(outcomes(result.past)).toEqual(["recorded", "recorded"]);
+      expect(
+        await edit(row({ origin: "Boise State" }), withPast),
+      ).toMatchObject({ outcome: "failed" });
+      expect(await entryRow()).toMatchObject({
+        originSchoolId: school.montana,
+      });
+    });
+
+    it("names what's invalid without saving", async () => {
+      const { edit } = await importOne();
+      const result = await edit(row({ lastName: "Changed", heightIn: 7 }));
+      expect(result.outcome).toBe("skipped");
+      expect(result.note).toContain("heightIn");
+    });
   });
 });

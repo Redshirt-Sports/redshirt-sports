@@ -1,11 +1,14 @@
 "use client";
 
 import {
+  importRecordToRow,
   type ParsedPortalCsv,
   PORTAL_IMPORT_BATCH_SIZE,
   PORTAL_IMPORT_COLUMNS,
+  PORTAL_IMPORT_PAST_PREFIXES,
   PORTAL_IMPORT_TEMPLATE,
   type PortalImportOutcome,
+  type PortalImportRecord,
   type PortalImportResult,
   parsePortalCsv,
 } from "@redshirt-sports/db/portal";
@@ -23,11 +26,13 @@ import {
 } from "@redshirt-sports/ui/components/table";
 import { toast } from "@redshirt-sports/ui/components/toast";
 import Link from "next/link";
-import { useId, useMemo, useState } from "react";
+import { useId, useLayoutEffect, useMemo, useState } from "react";
 
+import { ImportRowDialog } from "@/features/portal/components/import-row-dialog";
 import {
   applyPortalImport,
   previewPortalImport,
+  updatePortalImport,
 } from "@/features/portal/portal-actions";
 
 type Phase =
@@ -74,7 +79,7 @@ const OUTCOME: Record<
 
 /** Run `rows` through `action` in batches, reporting progress. */
 async function inBatches(
-  rows: ParsedPortalCsv["rows"],
+  rows: Array<ReturnType<typeof importRecordToRow>>,
   action: typeof previewPortalImport,
   allowUnlistedSchools: boolean,
   onProgress: (done: number) => void,
@@ -105,16 +110,34 @@ function downloadTemplate() {
   URL.revokeObjectURL(url);
 }
 
+/**
+ * Each visit starts with no file. Next keeps a page's state when you leave it
+ * and shows it again when you come back, so leaving swaps in a fresh import.
+ * An import still running finishes either way.
+ */
 export function PortalImport() {
+  const [visit, setVisit] = useState(0);
+  useLayoutEffect(() => () => setVisit((current) => current + 1), []);
+  return <ImportDesk key={visit} />;
+}
+
+const replaceAt = <T,>(items: T[], index: number, next: T) =>
+  items.map((item, i) => (i === index ? next : item));
+
+const NEEDS_FIXING: PortalImportOutcome[] = ["skipped", "failed"];
+
+function ImportDesk() {
   const fileId = useId();
   const unlistedId = useId();
   const [fileName, setFileName] = useState<string | null>(null);
   const [parsed, setParsed] = useState<ParsedPortalCsv | null>(null);
   const [allowUnlisted, setAllowUnlisted] = useState(false);
   const [phase, setPhase] = useState<Phase>({ step: "pick" });
+  /** The row being edited, by its place in the file from 0. */
+  const [editing, setEditing] = useState<number | null>(null);
 
   const busy = phase.step === "previewing" || phase.step === "importing";
-  const rows = parsed?.rows ?? [];
+  const records = parsed?.records ?? [];
   const ready = parsed !== null && parsed.missingColumns.length === 0;
 
   async function pick(file: File | undefined) {
@@ -133,7 +156,7 @@ export function PortalImport() {
     setPhase({ step: apply ? "importing" : "previewing", done: 0 });
     try {
       const results = await inBatches(
-        rows,
+        records.map((record) => importRecordToRow(record)),
         apply ? applyPortalImport : previewPortalImport,
         allowUnlisted,
         (done) => setPhase({ step: apply ? "importing" : "previewing", done }),
@@ -148,6 +171,61 @@ export function PortalImport() {
       );
     }
   }
+
+  const results =
+    phase.step === "previewed" || phase.step === "imported"
+      ? phase.results
+      : null;
+  const imported = phase.step === "imported";
+
+  /** Save an edited row, and say what's still wrong with it, if anything. */
+  async function saveRow(index: number, record: PortalImportRecord) {
+    const last = results?.[index];
+    const before = records[index];
+    if (!last || !before) return null;
+    const row = importRecordToRow(record);
+    const line = index + 1;
+    const onFile = imported && last.playerId !== undefined;
+    const [result] = onFile
+      ? [
+          await updatePortalImport({
+            playerId: last.playerId,
+            line,
+            before: importRecordToRow(before),
+            after: row,
+            allowUnlistedSchools: allowUnlisted,
+          }),
+        ]
+      : await (imported ? applyPortalImport : previewPortalImport)({
+          rows: [row],
+          firstLine: line,
+          allowUnlistedSchools: allowUnlisted,
+        });
+    if (!result) return "The row didn't come back. Try again.";
+    const refused = NEEDS_FIXING.includes(result.outcome);
+    // A refused edit to a saved player leaves the row as it was last saved:
+    // the next try is compared with that.
+    if (onFile && refused) return result.note;
+
+    setParsed((current) =>
+      current
+        ? { ...current, records: replaceAt(current.records, index, record) }
+        : current,
+    );
+    setPhase((current) =>
+      "results" in current
+        ? { ...current, results: replaceAt(current.results, index, result) }
+        : current,
+    );
+    if (refused) return result.note;
+    toast.success(
+      imported ? `${result.name}: ${result.note}.` : `Row ${line} updated.`,
+    );
+    return null;
+  }
+
+  const editedResult = editing === null ? undefined : results?.[editing];
+  const editedRecord = editing === null ? undefined : records[editing];
 
   return (
     <div className="flex flex-col gap-6">
@@ -176,8 +254,8 @@ export function PortalImport() {
         {parsed ? (
           <div className="flex flex-col gap-2 text-sm">
             <p>
-              <span className="font-medium">{fileName}</span>: {rows.length}{" "}
-              {rows.length === 1 ? "player" : "players"}
+              <span className="font-medium">{fileName}</span>: {records.length}{" "}
+              {records.length === 1 ? "player" : "players"}
             </p>
             {parsed.missingColumns.length > 0 ? (
               <p className="text-destructive">
@@ -212,7 +290,7 @@ export function PortalImport() {
         <div className="flex flex-wrap items-center gap-2">
           <Button
             variant={phase.step === "previewed" ? "outline" : "default"}
-            disabled={!ready || rows.length === 0 || busy}
+            disabled={!ready || records.length === 0 || busy}
             onClick={() => void run(false)}
           >
             Preview
@@ -221,19 +299,35 @@ export function PortalImport() {
             disabled={phase.step !== "previewed" || busy}
             onClick={() => void run(true)}
           >
-            Import {rows.length} {rows.length === 1 ? "row" : "rows"}
+            Import {records.length} {records.length === 1 ? "row" : "rows"}
           </Button>
           {busy ? (
             <p className="text-muted-foreground text-sm" aria-live="polite">
               {phase.step === "importing" ? "Importing" : "Checking"}{" "}
-              {phase.done} of {rows.length}…
+              {phase.done} of {records.length}…
             </p>
           ) : null}
         </div>
       </section>
 
-      {phase.step === "previewed" || phase.step === "imported" ? (
-        <Results results={phase.results} imported={phase.step === "imported"} />
+      {results ? (
+        <Results results={results} imported={imported} onEdit={setEditing} />
+      ) : null}
+      {editing !== null && editedResult && editedRecord ? (
+        <ImportRowDialog
+          key={editing}
+          line={editing + 1}
+          name={editedResult.name}
+          record={editedRecord}
+          problem={
+            NEEDS_FIXING.includes(editedResult.outcome)
+              ? editedResult.note
+              : null
+          }
+          saved={imported && editedResult.playerId ? editedResult : null}
+          onSave={(record) => saveRow(editing, record)}
+          onClose={() => setEditing(null)}
+        />
       ) : null}
 
       <Columns />
@@ -244,9 +338,11 @@ export function PortalImport() {
 function Results({
   results,
   imported,
+  onEdit,
 }: {
   results: PortalImportResult[];
   imported: boolean;
+  onEdit: (index: number) => void;
 }) {
   const counts = useMemo(() => {
     const tally = new Map<PortalImportOutcome, number>();
@@ -290,10 +386,11 @@ function Results({
             <Link href="/portal" className="underline">
               Push to site
             </Link>{" "}
-            from the portal desk to publish.
+            from the portal desk to publish. Edit a row to correct it. Leaving
+            this page clears the list.
           </>
         ) : (
-          "Nothing saved yet. Fix skipped rows in the sheet and preview again, or import and they'll be left out."
+          "Nothing saved yet. Edit a row to fix it here, or import and the skipped ones are left out."
         )}
       </p>
       <div className="rounded-xl border">
@@ -304,10 +401,13 @@ function Results({
               <TableHead>Player</TableHead>
               <TableHead className="w-36">Result</TableHead>
               <TableHead>Details</TableHead>
+              <TableHead className="w-20">
+                <span className="sr-only">Edit</span>
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {results.map((result) => (
+            {results.map((result, index) => (
               <TableRow key={result.line}>
                 <TableCell className="text-muted-foreground tabular-nums">
                   {result.line}
@@ -316,9 +416,11 @@ function Results({
                   {result.playerId ? (
                     <Link
                       href={`/portal/players/${result.playerId}`}
+                      target="_blank"
                       className="hover:underline"
                     >
                       {result.name}
+                      <span className="sr-only"> (opens in a new tab)</span>
                     </Link>
                   ) : (
                     result.name
@@ -336,14 +438,27 @@ function Results({
                 </TableCell>
                 <TableCell className="text-sm whitespace-normal">
                   {result.note}
-                  {result.past.map((past) => (
+                  {result.past.map((past, pastIndex) => (
                     <span
-                      key={past.note}
+                      key={pastIndex}
                       className={`block ${past.outcome === "skipped" || past.outcome === "failed" ? "text-destructive" : "text-muted-foreground"}`}
                     >
                       Earlier transfer, {past.outcome}: {past.note}
                     </span>
                   ))}
+                </TableCell>
+                <TableCell>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => onEdit(index)}
+                  >
+                    Edit
+                    <span className="sr-only">
+                      {" "}
+                      row {result.line}, {result.name}
+                    </span>
+                  </Button>
                 </TableCell>
               </TableRow>
             ))}
@@ -363,7 +478,12 @@ function Columns() {
         origin_school are required. Leave the rest blank when you don&apos;t
         know them. A row matches an existing player by espn_id, else by name at
         the same school; set player_id or new_player when the preview says the
-        name is ambiguous.
+        name is ambiguous. For a player with several earlier schools, fill in
+        one set of past_ columns per school, latest first:{" "}
+        {PORTAL_IMPORT_PAST_PREFIXES.map(
+          (prefix) => `${prefix}from_school`,
+        ).join(", ")}
+        . Each is assumed to lead to the school after it.
       </p>
       <dl className="mt-3 grid grid-cols-[minmax(10rem,auto)_1fr] gap-x-4 gap-y-1">
         {PORTAL_IMPORT_COLUMNS.map(([name, help]) => (
