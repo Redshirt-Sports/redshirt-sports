@@ -6,7 +6,7 @@ import { noIndexRobots } from "@/lib/seo";
 
 export const metadata: Metadata = {
   title: "Onboarding",
-  description: "Finish setting up your Redshirt Sports account.",
+  description: "Tell us which organization you vote for.",
   robots: noIndexRobots,
 };
 

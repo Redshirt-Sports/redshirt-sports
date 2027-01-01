@@ -184,7 +184,7 @@ describe("proxy routing", () => {
     expect(mockAuthProxy).toHaveBeenCalledWith(vote, event);
   });
 
-  it("runs on top-level paths, player and section pages, and the auth paths only", () => {
+  it("runs on top-level paths, player, section and fantasy pages, and the auth paths only", () => {
     expect(config.matcher).toEqual([
       "/:slug",
       "/players/:slugId",
@@ -195,6 +195,9 @@ describe("proxy routing", () => {
       "/admin/:path*",
       "/vote/:path*",
       "/onboarding/:path*",
+      "/fantasy",
+      "/fantasy/:path*",
+      "/api/fantasy/:path*",
       "/api/vote/:path*",
     ]);
   });

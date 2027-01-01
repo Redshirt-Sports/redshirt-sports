@@ -41,6 +41,7 @@
       "!**/.pnpm-store",
       "!**/.agents",
       "!**/.temp",
+      "!**/.cache",
       "!**/.branches",
       "!**/supabase/seed",
       "!**/*.svg"

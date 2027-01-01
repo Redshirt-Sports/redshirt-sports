@@ -219,6 +219,9 @@ export async function syncWeek(input: {
               dedupeKey: sql`excluded.dedupe_key`,
               updatedAt: sql`now()`,
             },
+            // Re-syncing an unchanged week rewrites nothing, so updated_at
+            // marks the last real change (live scoring reads it).
+            setWhere: sql`(${gamesTable.seasonId}, ${gamesTable.weekId}, ${gamesTable.seasonType}, ${gamesTable.homeSchoolId}, ${gamesTable.awaySchoolId}, ${gamesTable.homeExternalId}, ${gamesTable.awayExternalId}, ${gamesTable.homeName}, ${gamesTable.awayName}, ${gamesTable.homeShortName}, ${gamesTable.awayShortName}, ${gamesTable.homeLevel}, ${gamesTable.awayLevel}, ${gamesTable.homeScore}, ${gamesTable.awayScore}, ${gamesTable.neutralSite}, ${gamesTable.overtime}, ${gamesTable.status}, ${gamesTable.kickoffAt}, ${gamesTable.dedupeKey}) is distinct from (excluded.season_id, excluded.week_id, excluded.season_type, excluded.home_school_id, excluded.away_school_id, excluded.home_external_id, excluded.away_external_id, excluded.home_name, excluded.away_name, excluded.home_short_name, excluded.away_short_name, excluded.home_level, excluded.away_level, excluded.home_score, excluded.away_score, excluded.neutral_site, excluded.overtime, excluded.status, excluded.kickoff_at, excluded.dedupe_key)`,
           });
       } else {
         // NCAA never overwrites an ESPN game; it only fills gaps.
