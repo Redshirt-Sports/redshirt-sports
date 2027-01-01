@@ -53,7 +53,6 @@ Redshirt Sports is a college sports news website built as a Turborepo monorepo w
 - `pnpm db:push` - Push schema changes to database
 - `pnpm db:studio` - Open Drizzle Studio
 - `pnpm db:sync-from-prod` - Rebuild local Postgres from production (see `docs/local-database.md`)
-- `pnpm high-schools --list <file.csv>` - Add US high schools from a collected CSV to `high_schools`; `--private <file.csv>` adds them from the federal directory (NCES) instead. A dry run unless `--apply`; `packages/db/cli/high-schools.mts` says where the file comes from. Editors can import the collected CSV at `/portal/high-schools/import` in admin
 
 **Packages**:
 
@@ -157,6 +156,8 @@ Pages compose and never fetch. A page renders static chrome and `<Suspense>`, re
 ### Admin App Structure (`apps/admin`)
 
 Internal dashboard for managing ballots and development tools. Shares UI components from `packages/ui` and uses the same authentication system (Clerk) as the web app.
+
+The high school list is imported only here: **High schools → Import CSV** (`/portal/high-schools/import`, `/recruiting/high-schools/import`) previews a collected CSV, then adds new schools and fills in blanks. `packages/db/src/high-schools/` reads the file and decides what's new.
 
 ### Styling
 

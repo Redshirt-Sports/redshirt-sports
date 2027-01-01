@@ -5,6 +5,7 @@ import {
   type DirectorySchool,
   directoryCity,
   expandSchoolName,
+  tidy,
 } from "./directory";
 
 // A hand-collected list of high schools: a CSV with `name`, `city` and
@@ -31,8 +32,7 @@ export interface SkippedSchool {
   reason: SkippedReason;
 }
 
-const FOREIGN =
-  /\((?:[^)]*\b)?(?:alberta|british columbia|ontario|australian?)\)/i;
+const FOREIGN = /\([^()]*\b(?:alberta|british columbia|ontario|australian?)\)/i;
 /** The longest name the list takes. One longer row would stop the whole import. */
 const MAX_NAME = 120;
 const PLACEHOLDER = /^unknown$|\bdelete$/i;
@@ -44,8 +44,12 @@ const UPPER_SCHOOL = /\b(?:high|hs|senior|sr|secondary|college|k-?12)\b/i;
 const TEAM =
   / (?:black|blue|gold|gray|green|maroon|navy|orange|purple|red|royal|silver|teal|white|state|national|junior national|post ?-?grad(?:uate)?|jv|varsity)$/i;
 
+/**
+ * Not "a" or "day", which are usually an initial ("John A Coleman") or part of
+ * the name ("Greenwich Country Day"): only "City on a Hill" and "Seventh-day".
+ */
 const SMALL_WORDS =
-  /(?<=\S[ -])(?:a|and|at|by|day|for|in|of|on|the|to)(?=[ -]|$)/gi;
+  /(?<=\S[ -])(?:and|at|by|for|in|of|on|the|to)(?=[ -]|$)|(?<=\bon )a(?= )|(?<=\bseventh-)day\b/gi;
 
 /** "Tri-city Academy Of Arts" to "Tri-City Academy of Arts". */
 function fixCase(text: string) {
@@ -62,11 +66,10 @@ function fixCase(text: string) {
 }
 
 export function collectedSchoolName(raw: string) {
-  const name = raw
-    .trim()
+  const name = tidy(raw)
     .replace(/''/g, "'")
-    .replace(/\s+-\s+\d+$/, "")
-    .replace(/\s*\(American Samoa\)$/i, "")
+    .replace(/ - \d+$/, "")
+    .replace(/ ?\(American Samoa\)$/i, "")
     .replace(/^(.*\S), the$/i, "The $1")
     // Cut short where "High School" was taken off: "Manistique Middle And".
     .replace(/ (?:middle|elementary|elem) (?:and|&)(?: schl)?$/i, "")
@@ -125,7 +128,6 @@ export function parseCollectedHighSchools(csv: string): {
       name: collectedSchoolName(raw.name),
       city: directoryCity(fixCase(raw.city)),
       state: /\(American Samoa\)/i.test(raw.name) ? "AS" : raw.state,
-      source: "collected",
       details: readHighSchoolDetails(
         (name) => row[columns.get(name) ?? -1] ?? "",
       ),

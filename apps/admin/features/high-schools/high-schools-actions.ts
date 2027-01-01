@@ -176,14 +176,24 @@ export async function mergeHighSchoolsAction(
 async function readImport(form: FormData) {
   const file = form.get("file");
   if (!(file instanceof Blob)) return { problem: "Pick a CSV file." };
-  let csv: string;
+  let bytes: Buffer;
   try {
-    csv = gunzipSync(await file.arrayBuffer(), {
+    bytes = gunzipSync(await file.arrayBuffer(), {
       maxOutputLength: MAX_IMPORT_BYTES,
-    }).toString("utf8");
+    });
   } catch {
     return {
       problem: "Couldn't read that file. Save it as a CSV, up to 20 MB.",
+    };
+  }
+  let csv: string;
+  try {
+    csv = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    // Excel's plain "CSV" is another encoding: "Peñitas" would read "Pe�itas".
+    return {
+      problem:
+        "That file isn't saved as UTF-8, so accented names would come out wrong. In Excel, save it as “CSV UTF-8”, then pick it again.",
     };
   }
   try {

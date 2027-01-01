@@ -5,10 +5,10 @@ import {
 import type { HighSchoolDetails } from "./details";
 import type { DirectorySchool } from "./directory";
 
-// Deciding which directory schools are new. A school an editor already has
-// keeps its name, town and players. When it might be a directory school but
-// that isn't certain, the directory school is held back for an editor rather
-// than added beside it.
+// Deciding which schools in a file (the directory) are new. A school an editor
+// already has keeps its name, town and players. When it might be one in the
+// file but that isn't certain, the file's school is held back for an editor
+// rather than added beside it.
 
 export interface ListedSchool {
   id: number;
@@ -77,6 +77,9 @@ const plainName = (name: string) =>
     .trim()
     .replace(/\s+/g, " ");
 
+const sameName = (a: string, b: string) =>
+  a.trim().toLowerCase() === b.trim().toLowerCase();
+
 /** One name's words all in the other: "Oscar Smith", "Oscar F. Smith". */
 function wordsContained(a: string, b: string) {
   const x = new Set(highSchoolNameWords(a));
@@ -142,7 +145,12 @@ export function planHighSchoolImport(
       );
       return plain.length > 0 ? plain : candidates;
     };
-    const certain = closest(inTown);
+    // "Asheville" and "Asheville School" are two schools in one town, so the
+    // very same name settles it before the looser comparison is tried.
+    const exact = inTown.filter((candidate) =>
+      sameName(candidate.name, school.name),
+    );
+    const certain = exact.length > 0 ? exact : closest(inTown);
     if (certain.length === 1) {
       const match = certain[0]!;
       claimed.add(match);

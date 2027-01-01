@@ -17,7 +17,6 @@
     "test:integration": "vitest run --config vitest.integration.config.mts",
     "db:sync-from-prod": "tsx cli/db-sync-from-prod.ts",
     "team-ids": "tsx cli/team-ids.mts",
-    "high-schools": "tsx cli/high-schools.mts",
     "ratings": "tsx cli/ratings.mts",
     "ratings:calibrate": "tsx cli/ratings-calibrate.mts"
   },

@@ -121,14 +121,20 @@ const nameStarts = (needle: string) =>
     ),
   );
 
+/** Every way the list might write a whole name, with and without its ending. */
+const nameSpellings = (name: string) =>
+  searchNames(name).flatMap((short) => [
+    short,
+    `${short} HS`,
+    `${short} High School`,
+  ]);
+
 /** The whole name, when "High School" was typed after it: no more is coming. */
 function wholeName(needle: string) {
   if (!HIGH_SCHOOL_ENDING.test(needle)) return null;
   return anyOf(
-    searchNames(needle).flatMap((name) =>
-      [name, `${name} HS`, `${name} High School`].map(
-        (whole) => sql`${highSchoolsTable.name} ilike ${whole}`,
-      ),
+    nameSpellings(needle).map(
+      (whole) => sql`${highSchoolsTable.name} ilike ${whole}`,
     ),
   );
 }
@@ -204,9 +210,9 @@ export async function createHighSchool(input: HighSchoolInput) {
 /**
  * The high school a player write should link to. An id links that school and
  * copies its name. A name alone (an older form, a submission, an import) links
- * the school with that name in the player's town, then the only one in their
- * state, then the only one anywhere (a boarding school). Hundreds of schools
- * share a name, so when it could be more than one it's added to the list in
+ * the school with that name, however it's written ("Allen HS" finds "Allen"),
+ * in the player's town, then the only one in their state, then the only one
+ * anywhere (a boarding school). Hundreds of schools share a name, so when it could be more than one it's added to the list in
  * the player's town, for an editor to merge. Neither means no high school.
  */
 export async function resolveHighSchool(
@@ -237,6 +243,8 @@ export async function resolveHighSchool(
 
   const sameState = sql<boolean>`lower(coalesce(${highSchoolsTable.state}, '')) = lower(${state ?? ""})`;
   const sameCity = sql<boolean>`lower(coalesce(${highSchoolsTable.city}, '')) = lower(${city ?? ""})`;
+  const sameName = sql<boolean>`lower(${highSchoolsTable.name}) = lower(${name})`;
+  const spellings = [...new Set([name, ...nameSpellings(name)])];
   const find = async () => {
     // Two in the state, or two in all, is enough to know it's not certain.
     const found = await tx
@@ -247,10 +255,16 @@ export async function resolveHighSchool(
         sameCity,
       })
       .from(highSchoolsTable)
-      .where(sql`lower(${highSchoolsTable.name}) = lower(${name})`)
+      .where(
+        sql`lower(${highSchoolsTable.name}) in (${sql.join(
+          spellings.map((spelling) => sql`lower(${spelling})`),
+          sql`, `,
+        )})`,
+      )
       .orderBy(
         sql`${sameState} desc`,
         sql`${sameCity} desc`,
+        sql`${sameName} desc`,
         asc(highSchoolsTable.id),
       )
       .limit(2);
@@ -273,9 +287,9 @@ export async function resolveHighSchool(
   return find();
 }
 
-// ---------- The federal directory ----------
+// ---------- Importing a list ----------
 
-/** Every school's name and town, for matching the directory against. */
+/** Every school's name and town, for matching a file against. */
 export function listAllHighSchools() {
   return db
     .select({

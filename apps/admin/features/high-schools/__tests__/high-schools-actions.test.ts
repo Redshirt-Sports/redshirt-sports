@@ -141,9 +141,10 @@ describe("high school actions", () => {
 });
 
 describe("high school CSV import", () => {
-  const upload = (csv: string, zip = true) => {
+  const upload = (csv: string | Uint8Array, zip = true) => {
     const form = new FormData();
-    form.set("file", new Blob([zip ? gzipSync(csv) : csv]), "schools.csv.gz");
+    const body = zip ? new Uint8Array(gzipSync(csv)) : String(csv);
+    form.set("file", new Blob([body]), "schools.csv.gz");
     return form;
   };
   const CSV = [
@@ -201,6 +202,26 @@ describe("high school CSV import", () => {
       { id: 1, details: expect.objectContaining({ mascot: "Eagles" }) },
     ]);
     expect(mockRevalidatePath).toHaveBeenCalledWith("/portal", "layout");
+  });
+
+  it("refuses a file in another encoding, and reads an accented one", async () => {
+    const csv = "name,city,state\nPeñitas,Peñitas,TX";
+    // How Excel on Windows writes a plain "CSV".
+    const old = upload(Buffer.from(csv, "latin1"));
+    for (const call of [previewHighSchoolImport, importHighSchools]) {
+      expect(await call(old)).toEqual({
+        ok: false,
+        message: expect.stringContaining("CSV UTF-8"),
+      });
+    }
+    expect(db.addDirectorySchools).not.toHaveBeenCalled();
+    // "CSV UTF-8" starts with a byte order mark.
+    expect(await importHighSchools(upload(`\uFEFF${csv}`))).toMatchObject({
+      ok: true,
+    });
+    expect(db.addDirectorySchools).toHaveBeenCalledWith([
+      expect.objectContaining({ name: "Peñitas", city: "Peñitas" }),
+    ]);
   });
 
   it("refuses a file it can't read", async () => {

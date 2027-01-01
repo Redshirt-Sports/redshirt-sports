@@ -139,6 +139,62 @@ describe("high schools", () => {
     expect(await add("Still")).toBe(nowhere);
   });
 
+  it("links a typed name however the list writes it", async () => {
+    const link = async (
+      highSchoolName: string,
+      hometownCity: string,
+      hometownState: string,
+    ) => {
+      const { id } = await createPortalPlayer({
+        firstName: highSchoolName,
+        lastName: hometownCity,
+        hometownCity,
+        hometownState,
+        highSchoolName,
+      });
+      return player(id);
+    };
+    // The same name in another state, written exactly as typed, doesn't win.
+    await createHighSchool({
+      name: "Allen High School",
+      city: "Allen",
+      state: "KS",
+    });
+    const allen = await createHighSchool({
+      name: "Allen",
+      city: "Allen",
+      state: "TX",
+    });
+    const mary = await createHighSchool({
+      name: "St. Mary's",
+      city: "Orchard Lake",
+      state: "MI",
+    });
+    for (const typed of ["Allen High School", "allen hs", "Allen"]) {
+      expect(await link(typed, "Allen", "TX")).toMatchObject({
+        highSchoolId: allen.id,
+        highSchoolName: "Allen",
+      });
+    }
+    expect(
+      (await link("Saint Mary's High School", "Detroit", "MI")).highSchoolId,
+    ).toBe(mary.id);
+    expect(await schools()).toHaveLength(3);
+
+    // Two it could be in the state, written differently: added, not guessed.
+    await createHighSchool({
+      name: "Allen High School",
+      city: "Houston",
+      state: "TX",
+    });
+    const unsure = await link("Allen HS", "Dallas", "TX");
+    expect(unsure.highSchoolName).toBe("Allen HS");
+    expect(await schools()).toHaveLength(5);
+    // "School" is part of the name: a different school.
+    await link("Allen School", "Allen", "TX");
+    expect(await schools()).toHaveLength(6);
+  });
+
   it("links a picked school by id, copying its name, and clears it", async () => {
     const school = await createHighSchool({
       name: "Bishop Gorman",
@@ -359,7 +415,7 @@ describe("high schools", () => {
     expect((await listHighSchoolsPage({ query: "Allen HS" })).total).toBe(3);
   });
 
-  it("adds directory schools once and leaves listed ones alone", async () => {
+  it("adds imported schools once and leaves listed ones alone", async () => {
     const listed = await createHighSchool({
       name: "Allen High School",
       city: "Allen",

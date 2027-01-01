@@ -12,7 +12,6 @@ const school = (
   name,
   city,
   state,
-  source: "public",
 });
 let id = 0;
 const listed = (
@@ -67,6 +66,45 @@ describe("planHighSchoolImport", () => {
       add: ["Owasso Preparatory Academy, Owasso"],
       matched: 1,
       held: [],
+    });
+  });
+
+  it("matches two schools of one town to their own entries on a second import", () => {
+    const directory = [
+      school("Asheville", "Asheville", "NC"),
+      school("Asheville School", "Asheville", "NC"),
+    ];
+    const result = planHighSchoolImport(
+      directory.map((s, index) => ({
+        ...s,
+        details: readHighSchoolDetails((column) =>
+          column === "mascot" ? ["Cougars", "Blues"][index]! : "",
+        ),
+      })),
+      [
+        { id: 1, name: "Asheville School", city: "Asheville", state: "NC" },
+        { id: 2, name: "Asheville", city: "Asheville", state: "NC" },
+      ],
+    );
+    expect(result).toMatchObject({ add: [], matched: 2, held: [] });
+    expect(result.details).toMatchObject([
+      { id: 1, details: { mascot: "Blues" } },
+      { id: 2, details: { mascot: "Cougars" } },
+    ]);
+  });
+
+  it("still holds every school in another town, however its name is written", () => {
+    expect(
+      plan(
+        [
+          school("Riverview", "Riverview", "FL"),
+          school("Riverview High School", "Sarasota", "FL"),
+        ],
+        [listed("Riverview", "Tampa", "FL")],
+      ),
+    ).toMatchObject({
+      add: [],
+      held: [["several", ["Riverview", "Sarasota"]]],
     });
   });
 

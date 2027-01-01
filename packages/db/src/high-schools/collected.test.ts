@@ -11,6 +11,9 @@ describe("collectedSchoolName", () => {
     ["New Auburn Jr-sr", "New Auburn Junior-Senior"],
     ["Kingdom Academy Of Bluffton", "Kingdom Academy of Bluffton"],
     ["Holbrook Seventh-day School", "Holbrook Seventh-day School"],
+    ["Greenwich Country Day", "Greenwich Country Day"],
+    ["John A Coleman", "John A Coleman"],
+    ["City On A Hill", "City on a Hill"],
     ["Graham School, The", "The Graham School"],
     ["St Paul''s School", "St. Paul's School"],
     ["Manistique Middle And", "Manistique"],
@@ -22,6 +25,14 @@ describe("collectedSchoolName", () => {
     ["Kaimukī", "Kaimukī"],
   ])("writes %s as %s", (raw, name) => {
     expect(collectedSchoolName(raw)).toBe(name);
+  });
+
+  it("isn't slowed by a long run of spaces or brackets", () => {
+    const started = performance.now();
+    collectedSchoolName(`Allen${" ".repeat(100_000)}HS`);
+    parse(`${"(".repeat(100_000)},Allen,TX`);
+    // Seconds to minutes when a pattern backtracks over it.
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 });
 
