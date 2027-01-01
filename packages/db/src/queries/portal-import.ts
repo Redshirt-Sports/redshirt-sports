@@ -57,7 +57,8 @@ import {
  * Safe to run twice. A row matches an existing player by ESPN id, else by
  * exact name; a name-only match must also share the origin school. A matching
  * entry (same sport, cycle, kind) is reused, and only moves it lacks are
- * added. A name that matches a player we can't tie to the row is skipped as a
+ * added. One who had only announced is entered when the row's status says so.
+ * A name that matches a player we can't tie to the row is skipped as a
  * possible duplicate: `playerId` picks that player, `newPlayer` makes another.
  */
 
@@ -254,6 +255,7 @@ function importer(options: PortalImportOptions) {
         recruitmentId: recruitmentsTable.id,
         playerId: playerSportsTable.playerId,
         status: recruitmentsTable.status,
+        statusAt: recruitmentsTable.statusAt,
         schoolId: recruitmentsTable.originSchoolId,
         schoolName: recruitmentsTable.originSchoolName,
       })
@@ -476,6 +478,53 @@ function importer(options: PortalImportOptions) {
         return { ...at, outcome: "staged", note: "Entered → announced" };
       }
       const pending = await newEvents(existing.recruitmentId, events);
+      // Withdrawing is the one move an announced player can make.
+      const onlyWithdrew =
+        pending.length > 0 &&
+        pending.every((event) => event.type === "withdrew");
+      if (
+        existing.status === "announced" &&
+        (row.statusGiven || !onlyWithdrew)
+      ) {
+        // No playerId on these: editing the row then imports it again.
+        if (!row.statusGiven) {
+          return {
+            outcome: "skipped",
+            note: `Player ${existing.playerId} has only announced. Fill in status: entered to enter them, announced to leave them`,
+          };
+        }
+        if (row.enteredAt < existing.statusAt) {
+          return {
+            outcome: "skipped",
+            note: `entered_at is before player ${existing.playerId} announced. If it was the same day, add the time`,
+          };
+        }
+        if (apply) {
+          // All or none, so a refused move doesn't leave them half imported.
+          await replaceRecruitmentEvents({
+            recruitmentId: existing.recruitmentId,
+            voidEventIds: [],
+            add: [
+              {
+                type: "entered" as const,
+                occurredAt: row.enteredAt,
+                school: null,
+              },
+              ...pending,
+            ].map((event) => ({ ...event, ...source })),
+            actorUserId,
+          });
+        }
+        const sameTime =
+          row.enteredAt.getTime() === existing.statusAt.getTime()
+            ? " (entered_at is the time they announced: check it)"
+            : "";
+        return {
+          ...at,
+          outcome: "entered",
+          note: `Announced → entered${moves(pending)}${sameTime}`,
+        };
+      }
       if (pending.length === 0) {
         return {
           ...at,

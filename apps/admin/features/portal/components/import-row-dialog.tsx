@@ -287,7 +287,9 @@ export function ImportRowDialog({
               "status",
               "Status",
               STATUS_OPTIONS,
-              (value) => value.toLowerCase() || "entered",
+              // Once saved, a blank was taken as entered. Before that it
+              // stays blank: it won't enter a player who has announced.
+              (value) => value.toLowerCase() || (saved ? "entered" : ""),
               "w-36",
             )}
             {field("entered_at", "Entered or announced", {
